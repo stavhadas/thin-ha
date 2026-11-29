@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onboarding — thin-HA mock</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="stage">
+  <div class="annot">
+    <b>Onboarding (first run)</b>
+    Five short steps; target ≤ 4 min of the 15-min G-16 budget. Restore is offered on the first screen for people moving to a new Pi.
+    <div class="state-switch" style="margin-top:6px">
+      <button data-s="welcome">1 Welcome</button><button data-s="admin">2 Admin</button><button data-s="location">3 Location</button><button data-s="coordinator">4 Zigbee stick</button><button data-s="no-stick">4b No stick</button><button data-s="done">5 Done</button><button data-s="restore">Restore</button>
+    </div>
+  </div>
+
+  <div class="frame">
+    <!-- 1 -->
+    <div data-state="welcome" class="content" style="padding-top:48px">
+      <div class="steps"><span class="done"></span><span></span><span></span><span></span><span></span></div>
+      <div class="center"><div style="font-size:56px">🏠</div><h1>Welcome to thin-HA</h1>
+      <p class="muted">Your smart home, on this little box. No cloud, no account.</p></div>
+      <div class="spacer"></div><div class="spacer"></div>
+      <a class="btn primary block" href="#admin">Set up a new home</a>
+      <div class="spacer"></div>
+      <a class="btn block" href="#restore">Restore from a backup</a>
+    </div>
+
+    <!-- 2 -->
+    <div data-state="admin" class="content" style="padding-top:24px">
+      <div class="steps"><span class="done"></span><span class="done"></span><span></span><span></span><span></span></div>
+      <h1>Create your account</h1>
+      <p class="muted">You'll be the administrator. You can add family members later.</p>
+      <div class="field"><label>Your name</label><input value="Stav"></div>
+      <div class="field"><label>Username</label><input value="stav"></div>
+      <div class="field"><label>Password (at least 10 characters)</label><input type="password" value="••••••••••••"></div>
+      <div class="spacer"></div>
+      <a class="btn primary block" href="#location">Continue</a>
+    </div>
+
+    <!-- 3 -->
+    <div data-state="location" class="content" style="padding-top:24px">
+      <div class="steps"><span class="done"></span><span class="done"></span><span class="done"></span><span></span><span></span></div>
+      <h1>Where is your home?</h1>
+      <p class="muted">Used only for sunrise and sunset times. It never leaves this device.</p>
+      <div class="card" style="height:150px; display:flex; align-items:center; justify-content:center" ><span class="muted">[ map / “use my location” ]</span></div>
+      <div class="field"><label>Time zone</label><select><option>Asia/Jerusalem (detected)</option></select></div>
+      <div class="field"><label>Units</label><div class="chips"><span class="chip active">Metric (°C)</span><span class="chip">Imperial (°F)</span></div></div>
+      <a class="btn primary block" href="#coordinator">Continue</a>
+    </div>
+
+    <!-- 4 -->
+    <div data-state="coordinator" class="content" style="padding-top:24px">
+      <div class="steps"><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span></span></div>
+      <h1>Zigbee stick</h1>
+      <div class="banner ok">✓ Found <b>SONOFF Zigbee 3.0 USB Dongle Plus</b><br><span class="small">Zigbee network started · channel 15</span></div>
+      <p class="muted small">Tip: use a short USB extension cable to keep the stick away from the Pi — it improves range.</p>
+      <div class="spacer"></div>
+      <a class="btn primary block" href="#done">Continue</a>
+    </div>
+
+    <!-- 4b -->
+    <div data-state="no-stick" class="content" style="padding-top:24px">
+      <div class="steps"><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span></span></div>
+      <h1>Zigbee stick</h1>
+      <div class="banner warn">No Zigbee stick found. Plug it into a USB port — this page updates by itself.</div>
+      <p class="muted small">Supported: Silicon Labs (e.g. SONOFF -E), TI (e.g. SONOFF -P), ConBee II/III. <a href="#no-stick">Full list</a></p>
+      <div class="spacer"></div>
+      <a class="btn block" href="#done">Skip for now</a>
+    </div>
+
+    <!-- 5 -->
+    <div data-state="done" class="content" style="padding-top:48px">
+      <div class="steps"><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span></div>
+      <div class="center"><div style="font-size:56px">🎉</div><h1>You're all set</h1>
+      <p class="muted">Next: add your first device. Put it in pairing mode (usually: hold the button 5 s, or switch a bulb on/off 5 times).</p></div>
+      <div class="spacer"></div>
+      <a class="btn primary block" href="add-device.html#scan">Add your first device</a>
+      <div class="spacer"></div>
+      <a class="btn block" href="home.html#empty">Later</a>
+    </div>
+
+    <!-- restore -->
+    <div data-state="restore" class="content" style="padding-top:24px">
+      <h1>Restore from a backup</h1>
+      <p class="muted">Choose a <code>thin-ha-….tar.gz</code> file. Your devices, automations and users come back — no need to pair devices again if you use the same kind of Zigbee stick.</p>
+      <div class="card center" style="padding:28px; border-style:dashed">📁 Choose backup file</div>
+      <div class="spacer"></div>
+      <div class="card">
+        <div class="row"><span class="grow">thin-ha-2027-03-30.tar.gz</span><span class="badge ok">valid</span></div>
+        <p class="small muted">Made with thin-HA 1.2.1 · 41 devices · 18 automations · 3 users</p>
+      </div>
+      <div class="spacer"></div>
+      <a class="btn primary block" href="login.html">Restore</a>
+      <p class="small muted center">thin-HA restarts when it's done (about 1–2 min). Then log in with your old account.</p>
+    </div>
+  </div>
+
+  <div class="annot">
+    <b>Covers</b> FR-60 (first admin, no default credentials), FR-70 (wizard), FR-01 (stick detected), FR-72, FR-81 (restore). API: <code>getOnboarding</code>, <code>onboardingCreateAdmin</code>, <code>onboardingSetLocation</code>, <code>getZigbee</code>, <code>onboardingComplete</code>, <code>restoreBackup</code>.
+    <div class="nav"><a href="index.html">← All screens</a><a href="add-device.html#scan">Add device →</a></div>
+  </div>
+</div>
+<script src="mock.js"></script>
+</body>
+</html>

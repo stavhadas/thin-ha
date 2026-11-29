@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inbox — thin-HA mock</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="stage">
+  <div class="annot">
+    <b>Inbox</b>
+    In-app notifications from automations (“notify” action) and from the system (update available, device offline for long, automation paused by loop protection). Works with no internet. Push to the phone comes in v1.x (FR-27).
+  </div>
+
+  <div class="frame">
+    <div class="top"><h1>Inbox</h1><a class="btn small" href="inbox.html">Mark all read</a></div>
+    <div class="content">
+      <h2>New</h2>
+      <div class="list">
+        <div><span>🚪</span><span class="grow"><b>Door opened</b><br><span class="small">Front door is open at 21:40</span><br><span class="small muted">from “Door alert” · 5 min ago</span></span><span class="badge warn">new</span></div>
+        <a href="update.html#available"><span>⬆</span><span class="grow"><b>Update available: 1.4.0</b><br><span class="small muted">from System · today 09:12</span></span><span class="badge warn">new</span></a>
+      </div>
+      <h2>Earlier</h2>
+      <div class="list">
+        <a href="automations.html"><span>⏸</span><span class="grow"><b>“Blink test” was paused</b><br><span class="small">It ran more than 20 times in 10 seconds.</span><br><span class="small muted">from System · yesterday</span></span></a>
+        <div><span>💧</span><span class="grow"><b>Leak!</b><br><span class="small">Kitchen leak sensor is wet</span><br><span class="small muted">from “Water leak alarm” · Mar 28</span></span></div>
+      </div>
+    </div>
+    <nav class="tabs">
+      <a href="home.html"><span class="ico">⌂</span>Home</a>
+      <a href="automations.html"><span class="ico">⚡</span>Automations</a>
+      <a href="inbox.html" class="active"><span class="ico">✉</span>Inbox <span class="count">2</span></a>
+      <a href="settings.html#general"><span class="ico">⚙</span>Settings</a>
+    </nav>
+  </div>
+
+  <div class="annot">
+    <b>Covers</b> FR-26 (inbox, unread count). API: <code>listNotifications</code> (<code>unread_count</code>), <code>updateNotification</code>, <code>markAllNotificationsRead</code>, WS topic <code>notification</code>.
+    <div class="nav"><a href="index.html">← All screens</a><a href="settings.html#general">Settings →</a></div>
+  </div>
+</div>
+</body>
+</html>

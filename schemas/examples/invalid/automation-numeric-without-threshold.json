@@ -1,0 +1,1 @@
+{ "version": 1, "name": "No threshold", "triggers": [ { "type": "numeric", "entity": "sensor.0x00158d0001a2b3c4_temperature" } ], "actions": [ { "type": "delay", "duration": "1s" } ] }

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automation editor — thin-HA mock</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="stage">
+  <div class="annot">
+    <b>Automation editor</b>
+    Three blocks in plain language: <b>When</b> (triggers, any of), <b>Only if</b> (conditions, all of), <b>Then</b> (actions, in order). Every “＋” opens a picker; every row opens a small form. No text editing (G-17). Saving validates on the server and shows errors next to the row.
+    <div class="state-switch" style="margin-top:6px"><button data-s="edit">Editing</button><button data-s="picker">“＋ Add action” picker</button><button data-s="error">Validation error</button></div>
+  </div>
+
+  <div class="frame">
+    <div class="top"><a class="back" href="automations.html">‹</a><h1>Hallway light at night</h1><a class="btn small primary" href="automations.html">Save</a></div>
+    <div class="content">
+      <div data-state="error"><div class="banner err"><b>Can't save — 1 problem.</b> See the highlighted step.</div></div>
+
+      <div data-state="edit">
+        <div class="block">
+          <div class="head"><span>When</span><span class="muted small">any of these</span></div>
+          <div class="item"><span>🚶</span><span class="grow"><span class="kind">Device changes</span><br><b>Hallway motion</b> becomes <b>detected</b></span><span class="muted">⋯</span></div>
+          <div class="add">＋ Add trigger</div>
+        </div>
+        <div class="block">
+          <div class="head"><span>Only if</span><span class="muted small">all of these</span></div>
+          <div class="item"><span>🌙</span><span class="grow"><span class="kind">Sun</span><br>between <b>sunset</b> and <b>sunrise</b></span><span class="muted">⋯</span></div>
+          <div class="item"><span>👤</span><span class="grow"><span class="kind">State</span><br><b>Guest mode</b> is <b>off</b></span><span class="muted">⋯</span></div>
+          <div class="add">＋ Add condition</div>
+        </div>
+        <div class="block">
+          <div class="head"><span>Then</span><span class="muted small">in this order</span></div>
+          <div class="item"><span>💡</span><span class="grow"><span class="kind">Control</span><br>Turn on <b>Hallway ceiling</b> at <b>40%</b></span><span class="muted">⋯</span></div>
+          <div class="item"><span>⏳</span><span class="grow"><span class="kind">Wait until</span><br><b>Hallway motion</b> is <b>clear</b> for <b>2 min</b><br><span class="small muted">give up after 1 h, then continue</span></span><span class="muted">⋯</span></div>
+          <div class="item"><span>💡</span><span class="grow"><span class="kind">Control</span><br>Turn off <b>Hallway ceiling</b></span><span class="muted">⋯</span></div>
+          <a class="add" href="#picker" style="display:block; text-decoration:none">＋ Add action</a>
+        </div>
+        <h2>Options</h2>
+        <div class="list">
+          <div><span class="grow">If it triggers again while running<br><span class="small muted">Start over (restart)</span></span><span class="muted">›</span></div>
+          <div><span class="grow">Enabled</span><span class="toggle on"></span></div>
+          <a href="automation-trace.html" class="chev"><span class="grow">Last run · 21:14 · ✓ completed</span></a>
+          <div><span class="grow"><a class="btn small" href="automation-trace.html">▶ Run now</a></span><a class="btn small danger" href="automations.html">Delete</a></div>
+        </div>
+      </div>
+
+      <div data-state="picker">
+        <div class="sheet">
+          <div class="grabber"></div>
+          <h3>Add action</h3>
+          <div class="list" style="margin-top:10px">
+            <a href="#edit"><span>💡</span><span class="grow"><b>Control a device</b><br><span class="small muted">Turn on/off, dim, set temperature, open blinds…</span></span></a>
+            <a href="#edit"><span>🎬</span><span class="grow"><b>Apply a scene</b></span></a>
+            <a href="#edit"><span>⏱</span><span class="grow"><b>Wait a while</b><br><span class="small muted">Delay, up to 24 h</span></span></a>
+            <a href="#edit"><span>⏳</span><span class="grow"><b>Wait until…</b><br><span class="small muted">Something becomes true, with a time limit</span></span></a>
+            <a href="#edit"><span>✉</span><span class="grow"><b>Send a notification</b></span></a>
+            <a href="#edit"><span>🔀</span><span class="grow"><b>If / otherwise</b></span></a>
+            <a href="#edit"><span>👤</span><span class="grow"><b>Set a helper</b><br><span class="small muted">Toggle on/off, start or cancel a timer</span></span></a>
+          </div>
+        </div>
+      </div>
+
+      <div data-state="error">
+        <div class="block">
+          <div class="head"><span>Then</span></div>
+          <div class="item" style="outline:2px solid var(--err); outline-offset:-2px"><span>💡</span><span class="grow"><span class="kind">Control</span><br>Set <b>Bedroom lamp</b> colour to <b>red</b><br><span class="small" style="color:var(--err)">This lamp only supports white light.</span></span><span class="muted">⋯</span></div>
+          <div class="add">＋ Add action</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="annot">
+    <b>Covers</b> FR-30 (visual editor, G-17), FR-31–33 (all trigger / condition / action types via pickers), FR-34 (run mode), FR-35 (run now, last run). “Set a helper” is a <code>command</code> on <code>toggle.*</code>/<code>timer.*</code> (rule-format §5). API: <code>validateAutomation</code> (live), <code>createAutomation</code>/<code>replaceAutomation</code> with <code>If-Match</code>, <code>runAutomation</code>.
+    <div class="nav"><a href="index.html">← All screens</a><a href="automation-trace.html">Trace →</a></div>
+  </div>
+</div>
+<script src="mock.js"></script>
+</body>
+</html>

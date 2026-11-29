@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Update — thin-HA mock</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="stage">
+  <div class="annot">
+    <b>Update</b>
+    Admin-only, never automatic. Release notes first, always with “Breaking changes: none” within a major. A backup is taken before every update; if the new version doesn't come up healthy it rolls back by itself (arch §16).
+    <div class="state-switch" style="margin-top:6px"><button data-s="available">Available</button><button data-s="progress">Installing</button><button data-s="done">Done</button><button data-s="rolledback">Rolled back</button><button data-s="upload">Offline upload</button><button data-s="uptodate">Up to date</button></div>
+  </div>
+
+  <div class="frame">
+    <div class="top"><a class="back" href="settings.html#general">‹</a><h1>Updates</h1></div>
+    <div class="content">
+      <div data-state="available">
+        <div class="card"><span class="muted small">Installed</span><br><b>1.3.2</b> <span class="muted small">· stable</span></div>
+        <div class="spacer"></div>
+        <div class="card">
+          <div class="row"><b class="grow" style="font-size:18px">1.4.0</b><span class="badge">feature release</span></div>
+          <p class="small muted">Released Apr 2 · 86 MB</p>
+          <p><b>Breaking changes:</b> none.</p>
+          <p class="small"><b>Added</b> — Fan support · “Wait until” now shows remaining time · …</p>
+          <p class="small"><b>Bundled</b> — Zigbee2MQTT 2.x.y → 2.x.z</p>
+          <a class="small" href="#available">Full release notes</a>
+        </div>
+        <div class="spacer"></div>
+        <a class="btn primary block" href="#progress">Update to 1.4.0</a>
+        <p class="small muted center">Takes about 3 minutes. Devices keep their state; automations pause briefly.</p>
+        <div class="list small"><a href="#upload" class="chev"><span class="grow">Install from a file instead…</span></a><a href="#uptodate" class="chev"><span class="grow">Check again</span></a></div>
+      </div>
+
+      <div data-state="progress">
+        <div class="center"><div class="big" style="font-size:32px">Updating to 1.4.0</div></div>
+        <div class="list small" style="margin-top:16px">
+          <div><span>✓</span><span class="grow">Downloaded</span></div>
+          <div><span>✓</span><span class="grow">Checked signature</span></div>
+          <div><span>✓</span><span class="grow">Backed up your data</span></div>
+          <div><span>⏳</span><span class="grow"><b>Installing</b></span></div>
+          <div class="muted"><span>○</span><span class="grow">Restarting &amp; health check</span></div>
+        </div>
+        <div class="spacer"></div>
+        <div class="steps"><span class="done"></span><span class="done"></span><span class="done"></span><span></span><span></span></div>
+        <p class="small muted center">This page reconnects by itself when thin-HA is back.</p>
+        <a class="btn block" href="#done">(mock) finish →</a>
+      </div>
+
+      <div data-state="done">
+        <div class="center"><div style="font-size:56px">✅</div><h3>Updated to 1.4.0</h3><p class="muted">Everything is running. The previous version is kept so you can go back if needed.</p></div>
+        <a class="btn primary block" href="home.html">Done</a>
+        <div class="spacer"></div>
+        <a class="btn block" href="#rolledback">Go back to 1.3.2…</a>
+      </div>
+
+      <div data-state="rolledback">
+        <div class="banner warn"><b>The update to 1.4.0 didn't work, so thin-HA went back to 1.3.2.</b><br>Your data was restored from the backup taken just before. Nothing else changed.</div>
+        <p class="small muted">The problem was logged. You can try again later, or download the logs to report it.</p>
+        <a class="btn block" href="settings.html#logs">View logs</a>
+      </div>
+
+      <div data-state="upload">
+        <p class="muted">No internet on this network? Download the update file on another computer and upload it here.</p>
+        <div class="card center" style="padding:28px; border-style:dashed">📁 Choose <code>thin-ha_…_linux-arm64.tar.gz</code></div>
+        <div class="spacer"></div>
+        <div class="card small"><div class="row"><span class="grow">thin-ha_1.4.0_linux-arm64.tar.gz</span><span class="badge ok">signature OK</span></div></div>
+        <div class="spacer"></div>
+        <a class="btn primary block" href="#progress">Install 1.4.0</a>
+      </div>
+
+      <div data-state="uptodate">
+        <div class="center"><div style="font-size:48px">👍</div><h3>You're up to date</h3><p class="muted">1.3.2 · checked just now</p></div>
+        <div class="list small">
+          <div><span class="grow">Check for updates daily</span><span class="toggle on"></span></div>
+          <div><span class="grow">Channel</span><span class="muted">Stable ›</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="annot">
+    <b>Covers</b> FR-90 (admin-triggered), FR-91 (pre-update backup, auto rollback), FR-92 (release notes, breaking changes), FR-93 (offline upload). API: <code>getUpdates</code>, <code>checkForUpdates</code>, <code>installUpdate</code>, <code>uploadUpdate</code>, <code>rollbackUpdate</code>, <code>getOperation</code> / WS topic <code>operation</code>.
+    <div class="nav"><a href="index.html">← All screens</a><a href="home.html">Home →</a></div>
+  </div>
+</div>
+<script src="mock.js"></script>
+</body>
+</html>

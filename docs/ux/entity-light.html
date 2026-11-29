@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Light — thin-HA mock</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="stage">
+  <div class="annot">
+    <b>Light details</b>
+    Opens as a bottom sheet over Home (phone) or a side panel (desktop). Controls only show what the bulb supports (dimmable / colour temperature / colour).
+    <div class="state-switch" style="margin-top:6px">
+      <button data-s="ct">White ambiance</button><button data-s="rgb">Colour bulb</button><button data-s="na">Unavailable</button>
+    </div>
+  </div>
+
+  <div class="frame">
+    <div class="top"><a class="back" href="home.html">‹</a><h1>Hallway ceiling</h1><a href="#ct" class="muted">✎</a></div>
+    <div class="content">
+      <div data-state="ct">
+        <div class="row"><span class="grow"><span class="muted small">Hallway · Philips LWA017</span><br><b style="font-size:22px">On · 40%</b></span><span class="toggle on"></span></div>
+        <h2>Brightness</h2><input type="range" value="40">
+        <h2>Colour temperature</h2><input type="range" value="30"><div class="row small muted"><span class="grow">Warm 2200 K</span><span>Cool 6500 K</span></div>
+      </div>
+      <div data-state="rgb">
+        <div class="row"><span class="grow"><span class="muted small">Living room · IKEA LED2109G6</span><br><b style="font-size:22px">On · 75%</b></span><span class="toggle on"></span></div>
+        <h2>Brightness</h2><input type="range" value="75">
+        <h2>Colour</h2>
+        <div class="chips"><span class="chip" style="background:#ff7a00;color:#000">●</span><span class="chip" style="background:#ff3b5c;color:#000">●</span><span class="chip" style="background:#7b61ff;color:#fff">●</span><span class="chip" style="background:#2bb3ff;color:#000">●</span><span class="chip">White…</span><span class="chip">＋</span></div>
+      </div>
+      <div data-state="na">
+        <div class="banner warn"><b>Unavailable</b> since 18:02 (3 h ago). The bulb may be switched off at the wall.</div>
+        <div class="row"><span class="grow"><b style="font-size:22px; opacity:.5">—</b></span><span class="toggle" style="opacity:.4"></span></div>
+      </div>
+
+      <h2>Last 24 hours</h2>
+      <div class="timeline"><span class="t-off" style="width:30%"></span><span class="t-on" style="width:12%"></span><span class="t-off" style="width:35%"></span><span class="t-na" style="width:5%"></span><span class="t-on" style="width:18%"></span></div>
+      <div class="row small muted"><span class="grow">yesterday 21:00</span><span>now</span></div>
+
+      <h2>Recent</h2>
+      <div class="list small">
+        <div><span class="grow">Turned on by <b>Hallway light at night</b></span><span class="muted">21:14</span></div>
+        <div><span class="grow">Turned off by Stav</span><span class="muted">07:42</span></div>
+      </div>
+
+      <h2>Used by</h2>
+      <div class="list">
+        <a href="automation-editor.html" class="chev"><span class="grow">⚡ Hallway light at night</span></a>
+        <a href="scenes.html" class="chev"><span class="grow">🎬 Evening</span></a>
+      </div>
+
+      <h2>Settings</h2>
+      <div class="list">
+        <div><span class="grow">Show in Favorites</span><span class="toggle on"></span></div>
+        <div><span class="grow">Hide from Home</span><span class="toggle"></span></div>
+        <a href="settings.html#devices" class="chev"><span class="grow">Device: Philips Hue White Ambiance</span></a>
+      </div>
+    </div>
+  </div>
+
+  <div class="annot">
+    <b>Covers</b> FR-11 (rename, favorite, hide), FR-22 (controls, only supported features), FR-24 (history, recent events, used by), FR-51. API: <code>getEntity</code> (<code>used_by_automations</code>), WS <code>command</code>, <code>getHistory</code>, <code>getLogbook?entity_id=</code>, <code>updateEntity</code>.
+    <div class="nav"><a href="index.html">← All screens</a><a href="entity-sensor.html">Sensor →</a></div>
+  </div>
+</div>
+<script src="mock.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "name": "Hallway light at night",
+  "mode": "restart",
+  "triggers": [
+    { "type": "state", "entity": "binary_sensor.0x00158d0001a2b3c4_occupancy", "to": "on" }
+  ],
+  "conditions": [
+    { "type": "sun", "after": "sunset", "before": "sunrise" },
+    { "type": "state", "entity": "toggle.guest_mode", "is": "off" }
+  ],
+  "actions": [
+    { "type": "command", "entity": "light.0x0017880102a1b2c3_light", "command": "turn_on", "params": { "brightness_pct": 40 } },
+    { "type": "wait", "until": { "type": "state", "entity": "binary_sensor.0x00158d0001a2b3c4_occupancy", "is": "off", "for": "2m" }, "timeout": "1h", "on_timeout": "continue" },
+    { "type": "command", "entity": "light.0x0017880102a1b2c3_light", "command": "turn_off", "params": { "transition": 2 } }
+  ]
+}

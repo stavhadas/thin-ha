@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thin-ha.invalid/schemas/automation.v1.json",
+  "title": "thin-HA automation document, rule format 1",
+  "description": "Semantics in docs/rule-format.md. Limits not expressible here (nesting depth ≤ 3, entity existence, offset ranges) are checked by the server and reported as validation_failed.",
+  "type": "object",
+  "properties": {
+    "version": { "const": 1 },
+    "name": { "$ref": "common.json#/$defs/name" },
+    "description": { "type": "string", "maxLength": 500 },
+    "enabled": { "type": "boolean", "default": true },
+    "mode": { "enum": ["single", "restart"], "default": "single" },
+    "triggers": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/trigger" },
+      "minItems": 1,
+      "maxItems": 10
+    },
+    "conditions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/condition" },
+      "maxItems": 20
+    },
+    "actions": { "$ref": "#/$defs/action_list" }
+  },
+  "required": ["version", "name", "triggers", "actions"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "trigger": {
+      "type": "object",
+      "required": ["type"],
+      "oneOf": [
+        { "$ref": "#/$defs/trigger_state" },
+        { "$ref": "#/$defs/trigger_event" },
+        { "$ref": "#/$defs/trigger_time" },
+        { "$ref": "#/$defs/trigger_sun" },
+        { "$ref": "#/$defs/trigger_numeric" }
+      ]
+    },
+    "trigger_state": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "state" },
+        "entity": { "$ref": "common.json#/$defs/entity_id" },
+        "attribute": { "$ref": "common.json#/$defs/attribute_name" },
+        "from": { "$ref": "common.json#/$defs/state_match" },
+        "to": { "$ref": "common.json#/$defs/state_match" },
+        "for": { "$ref": "common.json#/$defs/duration" }
+      },
+      "required": ["type", "entity"],
+      "additionalProperties": false
+    },
+    "trigger_event": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "event" },
+        "entity": {
+          "allOf": [
+            { "$ref": "common.json#/$defs/entity_id" },
+            { "pattern": "^(event|timer)\\." }
+          ]
+        },
+        "event_type": { "$ref": "common.json#/$defs/state_match" }
+      },
+      "required": ["type", "entity"],
+      "additionalProperties": false
+    },
+    "trigger_time": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "time" },
+        "at": { "$ref": "common.json#/$defs/time_of_day" },
+        "weekdays": { "$ref": "common.json#/$defs/weekdays" }
+      },
+      "required": ["type", "at"],
+      "additionalProperties": false
+    },
+    "trigger_sun": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "sun" },
+        "event": { "enum": ["sunrise", "sunset"] },
+        "offset": { "$ref": "common.json#/$defs/signed_duration" }
+      },
+      "required": ["type", "event"],
+      "additionalProperties": false
+    },
+    "trigger_numeric": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "numeric" },
+        "entity": { "$ref": "common.json#/$defs/entity_id" },
+        "attribute": { "$ref": "common.json#/$defs/attribute_name" },
+        "above": { "type": "number" },
+        "below": { "type": "number" },
+        "for": { "$ref": "common.json#/$defs/duration" }
+      },
+      "required": ["type", "entity"],
+      "anyOf": [{ "required": ["above"] }, { "required": ["below"] }],
+      "additionalProperties": false
+    },
+
+    "condition": {
+      "type": "object",
+      "required": ["type"],
+      "oneOf": [
+        { "$ref": "#/$defs/condition_state" },
+        { "$ref": "#/$defs/condition_numeric" },
+        { "$ref": "#/$defs/condition_time" },
+        { "$ref": "#/$defs/condition_sun" },
+        { "$ref": "#/$defs/condition_group" }
+      ]
+    },
+    "condition_list": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/condition" },
+      "minItems": 1,
+      "maxItems": 20
+    },
+    "condition_state": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "state" },
+        "entity": { "$ref": "common.json#/$defs/entity_id" },
+        "attribute": { "$ref": "common.json#/$defs/attribute_name" },
+        "is": { "$ref": "common.json#/$defs/state_match" },
+        "for": { "$ref": "common.json#/$defs/duration" }
+      },
+      "required": ["type", "entity", "is"],
+      "additionalProperties": false
+    },
+    "condition_numeric": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "numeric" },
+        "entity": { "$ref": "common.json#/$defs/entity_id" },
+        "attribute": { "$ref": "common.json#/$defs/attribute_name" },
+        "above": { "type": "number" },
+        "below": { "type": "number" }
+      },
+      "required": ["type", "entity"],
+      "anyOf": [{ "required": ["above"] }, { "required": ["below"] }],
+      "additionalProperties": false
+    },
+    "condition_time": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "time" },
+        "after": { "$ref": "common.json#/$defs/time_of_day" },
+        "before": { "$ref": "common.json#/$defs/time_of_day" },
+        "weekdays": { "$ref": "common.json#/$defs/weekdays" }
+      },
+      "required": ["type"],
+      "anyOf": [{ "required": ["after"] }, { "required": ["before"] }, { "required": ["weekdays"] }],
+      "additionalProperties": false
+    },
+    "condition_sun": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "sun" },
+        "after": { "enum": ["sunrise", "sunset"] },
+        "after_offset": { "$ref": "common.json#/$defs/signed_duration" },
+        "before": { "enum": ["sunrise", "sunset"] },
+        "before_offset": { "$ref": "common.json#/$defs/signed_duration" }
+      },
+      "required": ["type"],
+      "anyOf": [{ "required": ["after"] }, { "required": ["before"] }],
+      "dependentRequired": {
+        "after_offset": ["after"],
+        "before_offset": ["before"]
+      },
+      "additionalProperties": false
+    },
+    "condition_group": {
+      "type": "object",
+      "properties": {
+        "type": { "enum": ["and", "or", "not"] },
+        "conditions": { "$ref": "#/$defs/condition_list" }
+      },
+      "required": ["type", "conditions"],
+      "additionalProperties": false
+    },
+
+    "action_list": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/action" },
+      "minItems": 1,
+      "maxItems": 50
+    },
+    "action": {
+      "type": "object",
+      "required": ["type"],
+      "oneOf": [
+        { "$ref": "#/$defs/action_command" },
+        { "$ref": "#/$defs/action_scene" },
+        { "$ref": "#/$defs/action_delay" },
+        { "$ref": "#/$defs/action_wait" },
+        { "$ref": "#/$defs/action_notify" },
+        { "$ref": "#/$defs/action_if" }
+      ]
+    },
+    "action_command": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "command" },
+        "continue_on_error": { "type": "boolean", "default": false }
+      },
+      "required": ["type"],
+      "allOf": [{ "$ref": "command.v1.json#/$defs/targeted" }],
+      "unevaluatedProperties": false
+    },
+    "action_scene": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "scene" },
+        "scene": { "$ref": "common.json#/$defs/scene_id" },
+        "continue_on_error": { "type": "boolean", "default": false }
+      },
+      "required": ["type", "scene"],
+      "additionalProperties": false
+    },
+    "action_delay": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "delay" },
+        "duration": { "$ref": "common.json#/$defs/duration" }
+      },
+      "required": ["type", "duration"],
+      "additionalProperties": false
+    },
+    "action_wait": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "wait" },
+        "until": { "$ref": "#/$defs/condition" },
+        "timeout": { "$ref": "common.json#/$defs/duration" },
+        "on_timeout": { "enum": ["continue", "stop"], "default": "stop" }
+      },
+      "required": ["type", "until", "timeout"],
+      "additionalProperties": false
+    },
+    "action_notify": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "notify" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "continue_on_error": { "type": "boolean", "default": false }
+      },
+      "required": ["type", "title"],
+      "additionalProperties": false
+    },
+    "action_if": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "if" },
+        "conditions": { "$ref": "#/$defs/condition_list" },
+        "then": { "$ref": "#/$defs/action_list" },
+        "else": { "$ref": "#/$defs/action_list" }
+      },
+      "required": ["type", "conditions", "then"],
+      "additionalProperties": false
+    }
+  }
+}

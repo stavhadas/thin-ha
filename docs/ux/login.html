@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login — thin-HA mock</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="stage">
+  <div class="annot">
+    <b>Login</b>
+    Shown when there is no valid session. After 10 failed attempts in 5 min from one IP, login is locked for 15 min (FR-65).
+    <div class="state-switch" style="margin-top:6px">
+      <button data-s="form">Form</button><button data-s="wrong">Wrong password</button><button data-s="locked">Locked out</button>
+    </div>
+  </div>
+
+  <div class="frame">
+    <div class="content" style="padding-top:60px">
+      <div class="center"><div style="font-size:48px">🏠</div><h1>thin-HA</h1><p class="muted">thin-ha.local</p></div>
+      <div class="spacer"></div>
+      <div data-state="wrong"><div class="banner err">Wrong username or password.</div></div>
+      <div data-state="locked"><div class="banner warn">Too many attempts. Try again in 14 minutes.</div></div>
+      <div class="field"><label>Username</label><input value="stav"></div>
+      <div class="field"><label>Password</label><input type="password" value="••••••••••"></div>
+      <div class="spacer"></div>
+      <a class="btn primary block" href="home.html">Log in</a>
+      <p class="muted small center" style="margin-top:16px">Forgot the password? Ask an admin, or run<br><code>sudo thin-ha reset-password</code> on the device.</p>
+    </div>
+  </div>
+
+  <div class="annot">
+    <b>Covers</b> FR-62 (sessions), FR-65 (rate limit). API: <code>login</code>.
+    <div class="nav"><a href="index.html">← All screens</a><a href="home.html">Home →</a></div>
+  </div>
+</div>
+<script src="mock.js"></script>
+</body>
+</html>

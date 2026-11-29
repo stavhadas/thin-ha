@@ -1,0 +1,1 @@
+{ "version": 1, "name": "No templates", "triggers": [ { "type": "time", "at": "{{ now() }}" } ], "actions": [ { "type": "delay", "duration": "1s" } ] }

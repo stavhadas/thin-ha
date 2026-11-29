@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automations — thin-HA mock</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="stage">
+  <div class="annot">
+    <b>Automations list</b>
+    Each row: name, a one-line plain-language summary, the last run result, and an on/off switch. Rows that need attention (broken references, loop protection) float to the top.
+    <div class="state-switch" style="margin-top:6px"><button data-s="list">List</button><button data-s="empty">Empty</button></div>
+  </div>
+
+  <div class="frame">
+    <div class="top"><h1>Automations</h1><a class="btn small primary" href="automation-editor.html">＋ New</a></div>
+    <div class="content">
+      <div data-state="list">
+        <div class="chips" style="margin-bottom:10px"><a class="chip active" href="#list">Automations</a><a class="chip" href="scenes.html">Scenes</a><a class="chip" href="settings.html#helpers">Helpers</a></div>
+        <h2>Needs attention</h2>
+        <div class="list">
+          <a href="automation-editor.html"><span class="grow"><b>Water leak alarm</b><br><span class="small muted">When leak sensor is wet → notify</span><br><span class="badge err">Uses a device that was removed</span></span><span class="toggle on"></span></a>
+        </div>
+        <h2>All</h2>
+        <div class="list">
+          <a href="automation-editor.html"><span class="grow"><b>Hallway light at night</b><br><span class="small muted">When motion in hallway, after sunset → light 40%, off 2 min after clear</span><br><span class="badge ok">✓ ran 21:14</span></span><span class="toggle on"></span></a>
+          <a href="automation-editor.html"><span class="grow"><b>Morning blinds</b><br><span class="small muted">Weekdays 07:30 → open blinds</span><br><span class="badge ok">✓ ran 07:30</span></span><span class="toggle on"></span></a>
+          <a href="automation-editor.html"><span class="grow"><b>Radiator boost</b><br><span class="small muted">When living room below 18.5 °C for 10 min → heat 21 °C</span><br><span class="badge">conditions not met 06:10</span></span><span class="toggle on"></span></a>
+          <a href="automation-editor.html"><span class="grow"><b>Vacation lights</b><br><span class="small muted">At sunset → Evening scene</span><br><span class="badge">disabled</span></span><span class="toggle"></span></a>
+        </div>
+      </div>
+      <div data-state="empty" class="center">
+        <div class="spacer"></div><div style="font-size:48px">⚡</div>
+        <h3>No automations yet</h3>
+        <p class="muted">Automations do things for you: “When the front door opens after sunset, turn on the hallway light.”</p>
+        <a class="btn primary block" href="automation-editor.html">Create your first automation</a>
+      </div>
+    </div>
+    <nav class="tabs">
+      <a href="home.html"><span class="ico">⌂</span>Home</a>
+      <a href="automations.html" class="active"><span class="ico">⚡</span>Automations</a>
+      <a href="inbox.html"><span class="ico">✉</span>Inbox <span class="count">2</span></a>
+      <a href="settings.html#general"><span class="ico">⚙</span>Settings</a>
+    </nav>
+  </div>
+
+  <div class="annot">
+    <b>Covers</b> FR-30 (enable/disable, create), FR-35 (last result), rule-format §6.5 (broken references). API: <code>listAutomations</code> (<code>problems</code>, <code>last_result</code>), <code>setAutomationEnabled</code>, WS topic <code>automation_run</code>.
+    <div class="nav"><a href="index.html">← All screens</a><a href="automation-editor.html">Editor →</a></div>
+  </div>
+</div>
+<script src="mock.js"></script>
+</body>
+</html>

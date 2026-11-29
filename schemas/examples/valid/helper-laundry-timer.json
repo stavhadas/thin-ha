@@ -1,0 +1,1 @@
+{ "version": 1, "type": "timer", "name": "Laundry", "slug": "laundry", "default_duration": "1h30m" }

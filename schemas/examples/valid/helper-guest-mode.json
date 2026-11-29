@@ -1,0 +1,1 @@
+{ "version": 1, "type": "toggle", "name": "Guest mode", "slug": "guest_mode", "initial": "off" }

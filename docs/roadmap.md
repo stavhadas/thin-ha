@@ -1,0 +1,172 @@
+# thin-home-assistant — Roadmap to 1.0
+
+| | |
+|---|---|
+| Status | Draft v0.1 (re-estimated at the end of every milestone) |
+| Date | 2026-11-29 |
+| Capacity | **1 developer, part-time, ~8–10 h/week** |
+| Related | [requirements.md](requirements.md) · [dev-flow.md](dev-flow.md) · [testing.md](testing.md) · [cicd.md](cicd.md) |
+
+The order in which v1 gets built. Each milestone ends with a usable `0.x` release on the reference rig, with its guidelines measured. A milestone has **no calendar date**: it has an estimate in working weeks, and the actual dates are recorded when it finishes (§4).
+
+---
+
+## 1. Shape of the plan
+
+```
+ Spikes S-1..S-4 ─┐
+                  ├─► M0 Bootstrap ─► M1 Thin slice ─► M2 Automations ─► M3 Devices & data
+ Decisions (D-*) ─┘                     (0.1.0)          (0.2.0)            (0.3.0)
+                                                                                │
+   1.0.0 ◄─ RC + soak ◄─ M7 Hardening ◄─ M6 Packaging & updates ◄─ M5 Operations ◄─ M4 Users & security
+                        (1.0.0-rc.1)        (0.6.0)                  (0.5.0)          (0.4.0)
+```
+
+**Why this order:**
+- **M1 is a thin slice through every layer:** radio → adapter → state → API → UI → automation. It proves the architecture end to end and gives the first real G-01/G-05 numbers before most of the code exists.
+- **Automations (M2) come before more device types (M3).** The automation engine is the riskiest logic (timing, restarts), and it can be built entirely against the simulator.
+- **Security (M4) comes before anything that adds remote or destructive operations (M5, M6).** Until M4, the rig runs on a trusted LAN only.
+- **Packaging and updates (M6) come late** because they need a stable product to package, but they must be done before the soak, since the soak runs the real installed package.
+
+---
+
+## 2. Milestones
+
+Every v1 MUST requirement is listed in **exactly one** milestone: the one where it is **completed** (earlier milestones may do part of it). Estimates are in **working weeks of ~8–10 h**.
+
+### Pre-work: spikes & decisions (dev-flow steps 6–7)
+| | |
+|---|---|
+| **Scope** | S-1 footprint, S-2 Z2M writes, S-3 backup/restore round-trip, S-4 Z2M start time ([stack.md §8](stack.md#8-spikes-before-implementation)); decision records for the results, license (Q-4), hosting, SD image for 1.0 (Q-5) |
+| **Exit** | Each spike has a result file and a recorded decision. Any guideline change is recorded. |
+| **Estimate** | 2 wk (can overlap with M0) |
+
+### M0: Bootstrap (dev-flow step 14)
+| | |
+|---|---|
+| **Scope** | Repo layout (arch §15), `go.mod`, `.golangci.yml`, `web/` scaffold (Svelte + Vite + generated API types), `sim/` skeleton that publishes `bridge/state` and one device, `internal/testkit`, `pr.yml` + `main.yml` with every gate wired (empty checks pass), PR template, CHANGELOG, `docs/dependencies.md`, controller host + `rig` runner |
+| **Exit** | An empty PR passes every `pr.yml` gate. A `-dev` package builds, installs on the rig and answers `/health`. |
+| **Estimate** | 2 wk |
+
+### M1: Thin slice → `0.1.0`
+| | |
+|---|---|
+| **Scope** | `store` + first migrations, `registry`, `state` + bus, `broker`, `supervisor` (start Z2M), `adapter/z2m` for `light`, `switch`, `binary_sensor`, WS protocol (hello, `subscribe_states`, `command`), minimal Home screen (one area, tiles, tap to toggle), pairing (permit-join only, no naming UI), **one hard-coded automation path** (`state` trigger → `command` action) to prove the engine wiring |
+| **Completes** | FR-01, FR-02, FR-10, FR-20, FR-23, FR-101 |
+| **Exit** | A real bulb is paired on the rig and toggled from a phone. A contact sensor turns the bulb on through an automation. **First rig numbers recorded** for G-01, G-04, G-05 (they don't have to pass yet; the trend is tracked from here on). CI proxies for G-05/G-06 pass. |
+| **Estimate** | 6 wk |
+
+### M2: Automations → `0.2.0`
+| | |
+|---|---|
+| **Scope** | Full rule format (all trigger, condition and action types), `scheduler` (time, sun, DST), `for` timers, persistence across restarts, run modes, loop protection, traces, `validateAutomation`, the **visual editor**, the automations list, scenes (capture, apply, edit), helpers (toggle, timer) |
+| **Completes** | FR-30, FR-31, FR-32, FR-33, FR-34, FR-35, FR-36, FR-40, FR-41, FR-42 |
+| **Exit** | Every example in rule-format.md is an automated test. G-17 e2e (every type built through the editor) passes. G-06 p95 ≤ 100 ms on the rig. Restart and DST tests pass with the fake clock. |
+| **Estimate** | 7 wk |
+
+### M3: Devices & data → `0.3.0`
+| | |
+|---|---|
+| **Scope** | Remaining domains (`sensor`, `event`, `cover`, `climate`, `lock`) and all FR-03 classes, availability tracking, the add-device flow with naming and areas, area management, entity pages, favorites/hidden, themes, the history recorder (deadband, batching, retention), the history graph and logbook |
+| **Completes** | FR-03, FR-04, FR-05, FR-11, FR-12, FR-21, FR-22, FR-24, FR-25, FR-50, FR-51, FR-52 |
+| **Exit** | Every reference device class works on the rig (testing.md §6.2). G-07 (1 h extrapolation) ≤ 50 MB/day with `home-50`. G-22 load runs without errors (targets checked, not yet gating). |
+| **Estimate** | 5 wk |
+
+### M4: Users & security → `0.4.0`
+| | |
+|---|---|
+| **Scope** | Onboarding wizard, users and roles, login, sessions, API tokens, rate limiting, CSRF, TLS (self-signed + upload), mDNS name, auth on every route |
+| **Completes** | FR-60, FR-61, FR-62, FR-63, FR-64, FR-65, FR-70, FR-71, FR-102 |
+| **Exit** | G-19 authscan passes (0 open routes outside the public list). Security checklist review done (with a 24 h wait, dev-guidelines §9.3). Onboarding e2e passes. |
+| **Estimate** | 4 wk |
+
+### M5: Operations → `0.5.0`
+| | |
+|---|---|
+| **Scope** | Backup (manual + scheduled) and restore, including Z2M network state and core-owned keys, settings, the notifications inbox, the logs viewer, system health, the complete OpenAPI surface |
+| **Completes** | FR-06, FR-26, FR-53, FR-72, FR-80, FR-81, FR-82, FR-100 |
+| **Exit** | G-20: restore onto a second SD card in ≤ 5 min with no re-pairing. G-09 fault subset passes (coordinator unplug, kill core, kill Z2M). CT-3 shows the router and OpenAPI match completely. |
+| **Estimate** | 4 wk |
+
+### M6: Packaging & updates → `0.6.0`
+| | |
+|---|---|
+| **Scope** | `release.yml`, reproducible package, manifest, signing (key ceremony, cicd.md §9.1), `install.sh`, systemd units, the updater (index check, verify, install, health gate, rollback), offline upload, the update UI |
+| **Completes** | FR-90, FR-91, FR-92, FR-93 |
+| **Exit** | G-03 ≤ 300 MB installed. G-21: a broken test package rolls back in ≤ 2 min. A fresh install from the package on a clean SD card works. The first signed beta is published to the beta channel. |
+| **Estimate** | 4 wk |
+
+### M7: Hardening → `1.0.0-rc.1` → `1.0.0`
+| | |
+|---|---|
+| **Scope** | Fix everything the full G-xx suite finds; the full fault matrix (testing.md §9); the power-cut cycles; the **G-16 usability test** with 5 people; the install guide, user guide and remote-access page (NFR-12); performance tuning against G-01 (Node heap cap, `GOMEMLIMIT`) |
+| **Completes** | NFR-01…NFR-12 confirmed; all G-01…G-22 green |
+| **Exit** | `1.0.0-rc.1` passes the RC gate and then the 30-day soak (cicd.md §8). Tag `1.0.0`. |
+| **Estimate** | 4 wk of work + ~5 wk elapsed for RC and soak (developer time can go to v1.x prep meanwhile) |
+
+---
+
+## 3. Totals
+
+| | Weeks |
+|---|---|
+| Pre-work + M0 (overlapping) | 3 |
+| M1 – M7 work | 34 |
+| RC + soak (elapsed, little work) | 5 |
+| **Raw total** | **~42 weeks** |
+| **With 20 % buffer** | **~50 weeks ≈ 11–12 months** at 8–10 h/week |
+
+These are first estimates by the plan author, not measurements. The first real data point is M1's actual duration. After M1, every remaining estimate is scaled by `actual(M1) / estimate(M1)`.
+
+---
+
+## 4. Tracking
+
+Fill in as milestones finish. Keep the original estimates; don't overwrite them.
+
+| Milestone | Est. (wk) | Started | Finished | Actual (wk) | Release | Notes |
+|---|---|---|---|---|---|---|
+| Spikes & decisions | 2 | | | | — | |
+| M0 Bootstrap | 2 | | | | — | |
+| M1 Thin slice | 6 | | | | 0.1.0 | |
+| M2 Automations | 7 | | | | 0.2.0 | |
+| M3 Devices & data | 5 | | | | 0.3.0 | |
+| M4 Users & security | 4 | | | | 0.4.0 | |
+| M5 Operations | 4 | | | | 0.5.0 | |
+| M6 Packaging & updates | 4 | | | | 0.6.0 | |
+| M7 Hardening | 4 + soak | | | | 1.0.0 | |
+
+---
+
+## 5. Rules for changing the plan
+
+1. **Re-estimate at the end of every milestone,** using the scale factor above, and update §3.
+2. **If a milestone overruns by more than 50 %,** cut scope before moving the next milestone: move SHOULD-level work, and parts of MUST requirements that have a v1.x fallback, out of v1. Record the cut in `docs/decisions/`.
+3. **New ideas don't go into the current milestone.** They go to the v1.x list (§7) through the feature admission rule (requirements §2.3).
+4. **A failed guideline gets a fix or a recorded decision** in the milestone where it first fails. It is never deferred quietly to M7.
+
+---
+
+## 6. Risks
+
+| Risk | Likelihood | Impact | Mitigation |
+|---|---|---|---|
+| Z2M + Node too heavy for 1 GB (G-01) | Medium | High | Spike S-1 first; Node heap cap; turn off Z2M features; if it still fails, raise G-01 by a recorded decision or reconsider the stack ([stack.md §4](stack.md#4-footprint-budget)) |
+| Solo bus factor (illness, time) | High | High | Small milestones, each releasable; docs kept current (DC-1); no knowledge only in your head |
+| Scope creep ("just one more integration") | High | Medium | Feature admission rule; §5.3; Never/Later lists in requirements §3 |
+| A Z2M breaking change mid-project | Medium | Medium | Pinned version; adapter contract tests + fixtures (testing.md §5.4); upgrade only between milestones |
+| Hardware not available (coordinators, devices, hub) | Medium | Low | The simulator covers logic; buy hardware by the milestone that needs it (testing.md §6) |
+| Usability test fails G-16 | Medium | Medium | Mockups tested on paper with 1–2 people before M3; SD image decision in the pre-work |
+| 30-day soak finds a leak late | Medium | Medium | A 72 h mini-soak at the end of M5 and M6 |
+| Burn-out at 8–10 h/week for a year | Medium | High | Each milestone is a usable release you can run at home. Celebrate them. The buffer is real. |
+
+---
+
+## 7. After 1.0 (v1.x candidates)
+
+SHOULD items from requirements §4. Each is scheduled into a minor release (at most one per quarter, G-11) after 1.0:
+- FR-27 Web Push · FR-07 network map · FR-08 OTA updates · FR-09 groups and bindings
+- FR-103 MQTT adapter + HA-compatible discovery export
+- FR-37 automation templates · FR-38 scripts
+- FR-66 TOTP · FR-83 encrypted backups
+- `fan` domain · schedule helper · a ready-made SD image (if not in 1.0)

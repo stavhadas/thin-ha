@@ -1,0 +1,1 @@
+{ "version": 1, "name": "No triggers", "triggers": [], "actions": [ { "type": "delay", "duration": "1s" } ] }

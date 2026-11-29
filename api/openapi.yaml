@@ -1,0 +1,2329 @@
+openapi: 3.1.0
+info:
+  title: thin-HA REST API
+  version: "1.0.0-draft"
+  summary: Local REST API of thin-home-assistant (contract item C-1).
+  description: |
+    Public contract of the thin-HA core. Conventions (IDs, time, durations, errors,
+    pagination, ETags, compatibility rules) are in docs/contracts.md. Entity states and
+    commands are in docs/entity-model.md; automation, scene and helper documents in
+    docs/rule-format.md and schemas/. Live updates use the WebSocket API (docs/ws-protocol.md).
+
+    Every operation has an `x-role`: `public` (no auth), `user` or `admin`.
+    Clients must ignore unknown response fields and accept unknown enum values.
+  license:
+    name: TBD (requirements Q-4)
+    identifier: NOASSERTION
+servers:
+  - url: https://thin-ha.local/api/v1
+security:
+  - cookieAuth: []
+  - bearerAuth: []
+
+tags:
+  - { name: auth, description: "Login, sessions, API tokens (FR-60–65)" }
+  - { name: onboarding, description: "First-run setup (FR-60, FR-70)" }
+  - { name: users, description: "User management (FR-61)" }
+  - { name: areas, description: "Rooms/zones" }
+  - { name: devices, description: "Physical devices (FR-04)" }
+  - { name: entities, description: "Entities, states and commands (FR-10–12, FR-22)" }
+  - { name: zigbee, description: "Zigbee network and pairing (FR-01–03)" }
+  - { name: automations, description: "Automations (FR-30–36)" }
+  - { name: scenes, description: "Scenes (FR-40)" }
+  - { name: helpers, description: "Toggle and timer helpers (FR-41, FR-42)" }
+  - { name: history, description: "History and logbook (FR-50–52)" }
+  - { name: notifications, description: "In-app notifications (FR-26)" }
+  - { name: settings, description: "System settings (FR-72)" }
+  - { name: backups, description: "Backup and restore (FR-80–82)" }
+  - { name: updates, description: "Updates (FR-90–93)" }
+  - { name: system, description: "System info, health, logs (FR-53, NFR-07)" }
+  - { name: operations, description: "Long-running operations" }
+
+paths:
+  # ───────────────────────────── auth ─────────────────────────────
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      x-role: public
+      security: []
+      summary: Log in and get a session cookie
+      description: Rate limited to 10 failed attempts per 5 min per IP (FR-65); then `rate_limited` for 15 min.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: Logged in. Sets the `thinha_session` cookie (HttpOnly; Secure; SameSite=Strict).
+          headers:
+            Set-Cookie: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      x-role: user
+      summary: End the current session
+      responses:
+        "204": { description: Logged out; cookie cleared. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      x-role: user
+      summary: Current user
+      responses:
+        "200":
+          description: The authenticated user.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/sessions:
+    get:
+      tags: [auth]
+      operationId: listSessions
+      x-role: user
+      summary: List my active sessions (admins may pass `user_id`)
+      parameters:
+        - name: user_id
+          in: query
+          schema: { $ref: "../schemas/common.json#/$defs/user_id" }
+      responses:
+        "200":
+          description: Sessions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions: { type: array, items: { $ref: "#/components/schemas/Session" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /auth/sessions/{session_id}:
+    delete:
+      tags: [auth]
+      operationId: revokeSession
+      x-role: user
+      summary: Revoke a session (own sessions; admins any)
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema: { $ref: "../schemas/common.json#/$defs/session_id" }
+      responses:
+        "204": { description: Revoked. Open WebSockets of that session are closed with 4403. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /tokens:
+    get:
+      tags: [auth]
+      operationId: listTokens
+      x-role: admin
+      summary: List API tokens (FR-63)
+      responses:
+        "200":
+          description: Tokens (secrets are never returned).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tokens]
+                properties:
+                  tokens: { type: array, items: { $ref: "#/components/schemas/Token" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [auth]
+      operationId: createToken
+      x-role: admin
+      summary: Create an API token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TokenCreate" }
+      responses:
+        "201":
+          description: Created. The secret is returned **only once**.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenCreated" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /tokens/{token_id}:
+    delete:
+      tags: [auth]
+      operationId: revokeToken
+      x-role: admin
+      summary: Revoke an API token
+      parameters:
+        - name: token_id
+          in: path
+          required: true
+          schema: { $ref: "../schemas/common.json#/$defs/token_id" }
+      responses:
+        "204": { description: Revoked. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ─────────────────────────── onboarding ───────────────────────────
+  /onboarding:
+    get:
+      tags: [onboarding]
+      operationId: getOnboarding
+      x-role: public
+      security: []
+      summary: Onboarding progress
+      responses:
+        "200":
+          description: Which onboarding steps are done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Onboarding" }
+  /onboarding/admin:
+    post:
+      tags: [onboarding]
+      operationId: onboardingCreateAdmin
+      x-role: public
+      security: []
+      summary: Create the first admin (only while no user exists)
+      description: Logs the new admin in (sets the session cookie). After this step all other onboarding endpoints require that session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UserCreate" }
+      responses:
+        "201":
+          description: Admin created and logged in.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /onboarding/location:
+    post:
+      tags: [onboarding]
+      operationId: onboardingSetLocation
+      x-role: admin
+      summary: Set location, timezone and units
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OnboardingLocation" }
+      responses:
+        "204": { description: Saved. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /onboarding/complete:
+    post:
+      tags: [onboarding]
+      operationId: onboardingComplete
+      x-role: admin
+      summary: Finish onboarding
+      description: After this, every `/onboarding/*` write returns `403 onboarding_completed`.
+      responses:
+        "204": { description: Done. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  # ───────────────────────────── users ─────────────────────────────
+  /users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      x-role: admin
+      summary: List users
+      responses:
+        "200":
+          description: Users.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users]
+                properties:
+                  users: { type: array, items: { $ref: "#/components/schemas/User" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [users]
+      operationId: createUser
+      x-role: admin
+      summary: Create a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UserCreate" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /users/{user_id}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    patch:
+      tags: [users]
+      operationId: updateUser
+      x-role: admin
+      summary: Change a user's display name or role
+      description: The last admin cannot be demoted (`409 last_admin`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UserPatch" }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [users]
+      operationId: deleteUser
+      x-role: admin
+      summary: Delete a user (not the last admin)
+      responses:
+        "204": { description: Deleted; their sessions and tokens are revoked. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /users/{user_id}/password:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    post:
+      tags: [users]
+      operationId: setUserPassword
+      x-role: user
+      summary: Change a password (own, with current password; admins any user, without)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordChange" }
+      responses:
+        "204": { description: Changed. Other sessions of that user are revoked. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ───────────────────────────── areas ─────────────────────────────
+  /areas:
+    get:
+      tags: [areas]
+      operationId: listAreas
+      x-role: user
+      summary: List areas in display order
+      responses:
+        "200":
+          description: Areas.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [areas]
+                properties:
+                  areas: { type: array, items: { $ref: "#/components/schemas/Area" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [areas]
+      operationId: createArea
+      x-role: admin
+      summary: Create an area
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AreaWrite" }
+      responses:
+        "201":
+          description: Created.
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Area" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /areas/order:
+    put:
+      tags: [areas]
+      operationId: setAreaOrder
+      x-role: admin
+      summary: Set the display order of all areas
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [area_ids]
+              properties:
+                area_ids:
+                  type: array
+                  items: { $ref: "../schemas/common.json#/$defs/area_id" }
+                  uniqueItems: true
+      responses:
+        "204": { description: Saved. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /areas/{area_id}:
+    parameters:
+      - $ref: "#/components/parameters/AreaId"
+    patch:
+      tags: [areas]
+      operationId: updateArea
+      x-role: admin
+      summary: Rename an area
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AreaWrite" }
+      responses:
+        "200":
+          description: Updated.
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Area" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+    delete:
+      tags: [areas]
+      operationId: deleteArea
+      x-role: admin
+      summary: Delete an area (its devices and entities become unassigned)
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ──────────────────────────── devices ────────────────────────────
+  /devices:
+    get:
+      tags: [devices]
+      operationId: listDevices
+      x-role: user
+      summary: List devices
+      parameters:
+        - { name: area_id, in: query, schema: { $ref: "../schemas/common.json#/$defs/area_id" } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/DeviceStatus" } }
+      responses:
+        "200":
+          description: Devices.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [devices]
+                properties:
+                  devices: { type: array, items: { $ref: "#/components/schemas/Device" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /devices/{device_id}:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    get:
+      tags: [devices]
+      operationId: getDevice
+      x-role: user
+      summary: Get a device with its entities
+      responses:
+        "200":
+          description: The device.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/Device" }
+                  - type: object
+                    required: [entities]
+                    properties:
+                      entities: { type: array, items: { $ref: "#/components/schemas/Entity" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [devices]
+      operationId: updateDevice
+      x-role: admin
+      summary: Rename a device or move it to an area (FR-04)
+      description: Entity IDs never change (C-4). Entities that follow the device's area move with it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DevicePatch" }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Device" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [devices]
+      operationId: removeDevice
+      x-role: admin
+      summary: Remove a device from the Zigbee network and thin-HA (FR-04)
+      parameters:
+        - name: force
+          in: query
+          description: Remove from thin-HA even if the device does not answer the leave request.
+          schema: { type: boolean, default: false }
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  # ──────────────────────────── entities ───────────────────────────
+  /entities:
+    get:
+      tags: [entities]
+      operationId: listEntities
+      x-role: user
+      summary: List entities (filters are ANDed)
+      parameters:
+        - { name: area_id, in: query, schema: { $ref: "../schemas/common.json#/$defs/area_id" } }
+        - { name: domain, in: query, schema: { $ref: "../schemas/common.json#/$defs/domain" } }
+        - { name: device_id, in: query, schema: { $ref: "../schemas/common.json#/$defs/device_id" } }
+        - { name: favorite, in: query, schema: { type: boolean } }
+        - { name: include_hidden, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: Entities with current state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entities]
+                properties:
+                  entities: { type: array, items: { $ref: "#/components/schemas/Entity" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /entities/{entity_id}:
+    parameters:
+      - $ref: "#/components/parameters/EntityId"
+    get:
+      tags: [entities]
+      operationId: getEntity
+      x-role: user
+      summary: Get one entity
+      responses:
+        "200":
+          description: The entity.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/Entity" }
+                  - type: object
+                    properties:
+                      used_by_automations:
+                        type: array
+                        description: Automations that reference this entity (FR-24).
+                        items: { $ref: "../schemas/common.json#/$defs/automation_id" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [entities]
+      operationId: updateEntity
+      x-role: admin
+      summary: Change entity metadata (FR-11)
+      description: "`favorite` may also be changed by `user` role (personal UI preference is system-wide in v1)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntityPatch" }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Entity" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /entities/{entity_id}/command:
+    parameters:
+      - $ref: "#/components/parameters/EntityId"
+    post:
+      tags: [entities]
+      operationId: commandEntity
+      x-role: user
+      summary: Send a domain command (FR-22)
+      description: |
+        Accepted = validated and dispatched to the device; the new state arrives via
+        WebSocket `state_changed`. Commands per domain: docs/entity-model.md §4.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schemas/command.v1.json#/$defs/command" }
+            example: { command: turn_on, params: { brightness_pct: 60 } }
+      responses:
+        "202":
+          description: Accepted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommandAccepted" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /states:
+    get:
+      tags: [entities]
+      operationId: listStates
+      x-role: user
+      summary: Current state of all (or selected) entities, compact form
+      parameters:
+        - name: entity_ids
+          in: query
+          style: form
+          explode: false
+          schema: { type: array, items: { $ref: "../schemas/common.json#/$defs/entity_id" }, maxItems: 200 }
+      responses:
+        "200":
+          description: States.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [states]
+                properties:
+                  states: { type: array, items: { $ref: "#/components/schemas/EntityState" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  # ───────────────────────────── zigbee ────────────────────────────
+  /zigbee:
+    get:
+      tags: [zigbee]
+      operationId: getZigbee
+      x-role: user
+      summary: Zigbee adapter, coordinator and permit-join status
+      responses:
+        "200":
+          description: Status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ZigbeeStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /zigbee/permit_join:
+    post:
+      tags: [zigbee]
+      operationId: startPermitJoin
+      x-role: admin
+      summary: Open the network for pairing (FR-02)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PermitJoinRequest" }
+      responses:
+        "200":
+          description: Pairing open. Progress via WebSocket topic `zigbee`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PermitJoinState" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      tags: [zigbee]
+      operationId: stopPermitJoin
+      x-role: admin
+      summary: Close pairing early
+      responses:
+        "200":
+          description: Pairing closed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PermitJoinState" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  # ─────────────────────────── automations ─────────────────────────
+  /automations:
+    get:
+      tags: [automations]
+      operationId: listAutomations
+      x-role: user
+      summary: List automations
+      responses:
+        "200":
+          description: Automations.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [automations]
+                properties:
+                  automations: { type: array, items: { $ref: "#/components/schemas/AutomationRecord" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [automations]
+      operationId: createAutomation
+      x-role: admin
+      summary: Create an automation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schemas/automation.v1.json" }
+      responses:
+        "201":
+          description: Created.
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationRecord" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /automations/validate:
+    post:
+      tags: [automations]
+      operationId: validateAutomation
+      x-role: admin
+      summary: Validate an automation document without saving (used by the editor)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: Validation result (always 200; check `valid`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /automations/{automation_id}:
+    parameters:
+      - $ref: "#/components/parameters/AutomationId"
+    get:
+      tags: [automations]
+      operationId: getAutomation
+      x-role: user
+      summary: Get an automation
+      responses:
+        "200":
+          description: The automation.
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationRecord" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [automations]
+      operationId: replaceAutomation
+      x-role: admin
+      summary: Replace the automation document
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schemas/automation.v1.json" }
+      responses:
+        "200":
+          description: Saved.
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationRecord" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+    patch:
+      tags: [automations]
+      operationId: setAutomationEnabled
+      x-role: admin
+      summary: Enable or disable an automation
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+              additionalProperties: false
+      responses:
+        "200":
+          description: Saved.
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationRecord" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+    delete:
+      tags: [automations]
+      operationId: deleteAutomation
+      x-role: admin
+      summary: Delete an automation (a running run is cancelled)
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /automations/{automation_id}/run:
+    parameters:
+      - $ref: "#/components/parameters/AutomationId"
+    post:
+      tags: [automations]
+      operationId: runAutomation
+      x-role: user
+      summary: Run now (FR-35; rule-format.md §6.6)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                check_conditions: { type: boolean, default: false }
+              additionalProperties: false
+      responses:
+        "202":
+          description: Run started. Result via `GET …/trace` or WebSocket topic `automation_run`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [run_id]
+                properties:
+                  run_id: { $ref: "../schemas/common.json#/$defs/ulid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /automations/{automation_id}/trace:
+    parameters:
+      - $ref: "#/components/parameters/AutomationId"
+    get:
+      tags: [automations]
+      operationId: getAutomationTrace
+      x-role: user
+      summary: Trace of the last run (rule-format.md §6.4)
+      responses:
+        "200":
+          description: Trace.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Trace" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ───────────────────────────── scenes ────────────────────────────
+  /scenes:
+    get:
+      tags: [scenes]
+      operationId: listScenes
+      x-role: user
+      summary: List scenes
+      responses:
+        "200":
+          description: Scenes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [scenes]
+                properties:
+                  scenes: { type: array, items: { $ref: "#/components/schemas/SceneRecord" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [scenes]
+      operationId: createScene
+      x-role: admin
+      summary: Create a scene
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schemas/scene.v1.json" }
+      responses:
+        "201":
+          description: Created.
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SceneRecord" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /scenes/capture:
+    post:
+      tags: [scenes]
+      operationId: captureScene
+      x-role: admin
+      summary: Build a scene document from current states (not saved)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, entity_ids]
+              properties:
+                name: { $ref: "../schemas/common.json#/$defs/name" }
+                entity_ids:
+                  type: array
+                  items: { $ref: "../schemas/common.json#/$defs/entity_id" }
+                  minItems: 1
+                  maxItems: 100
+              additionalProperties: false
+      responses:
+        "200":
+          description: Draft scene document and skipped entities.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [document, skipped]
+                properties:
+                  document: { $ref: "../schemas/scene.v1.json" }
+                  skipped:
+                    type: array
+                    items:
+                      type: object
+                      required: [entity_id, reason]
+                      properties:
+                        entity_id: { $ref: "../schemas/common.json#/$defs/entity_id" }
+                        reason: { type: string, description: "e.g. unavailable, no_commands, lock_not_captured" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /scenes/{scene_id}:
+    parameters:
+      - $ref: "#/components/parameters/SceneId"
+    get:
+      tags: [scenes]
+      operationId: getScene
+      x-role: user
+      summary: Get a scene
+      responses:
+        "200":
+          description: The scene.
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SceneRecord" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [scenes]
+      operationId: replaceScene
+      x-role: admin
+      summary: Replace a scene document
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schemas/scene.v1.json" }
+      responses:
+        "200":
+          description: Saved.
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SceneRecord" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+    delete:
+      tags: [scenes]
+      operationId: deleteScene
+      x-role: admin
+      summary: Delete a scene
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /scenes/{scene_id}/apply:
+    parameters:
+      - $ref: "#/components/parameters/SceneId"
+    post:
+      tags: [scenes]
+      operationId: applyScene
+      x-role: user
+      summary: Apply a scene
+      responses:
+        "200":
+          description: All targets dispatched; failures listed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [failed]
+                properties:
+                  failed:
+                    type: array
+                    items:
+                      type: object
+                      required: [entity_id, error]
+                      properties:
+                        entity_id: { $ref: "../schemas/common.json#/$defs/entity_id" }
+                        error: { $ref: "#/components/schemas/Problem" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  # ───────────────────────────── helpers ───────────────────────────
+  /helpers:
+    get:
+      tags: [helpers]
+      operationId: listHelpers
+      x-role: user
+      summary: List helpers (their state is in /entities)
+      responses:
+        "200":
+          description: Helpers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [helpers]
+                properties:
+                  helpers: { type: array, items: { $ref: "#/components/schemas/HelperRecord" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [helpers]
+      operationId: createHelper
+      x-role: admin
+      summary: Create a toggle or timer helper
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schemas/helper.v1.json" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HelperRecord" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /helpers/{entity_id}:
+    parameters:
+      - $ref: "#/components/parameters/EntityId"
+    patch:
+      tags: [helpers]
+      operationId: updateHelper
+      x-role: admin
+      summary: Change a helper's config (`type` and `slug` cannot change)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HelperPatch" }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HelperRecord" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [helpers]
+      operationId: deleteHelper
+      x-role: admin
+      summary: Delete a helper (its entity ID is never reused)
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ───────────────────────────── history ───────────────────────────
+  /history:
+    get:
+      tags: [history]
+      operationId: getHistory
+      x-role: user
+      summary: State history for entities (FR-51)
+      parameters:
+        - name: entity_ids
+          in: query
+          required: true
+          style: form
+          explode: false
+          schema: { type: array, items: { $ref: "../schemas/common.json#/$defs/entity_id" }, minItems: 1, maxItems: 20 }
+        - { name: from, in: query, required: true, schema: { $ref: "../schemas/common.json#/$defs/timestamp" } }
+        - { name: to, in: query, schema: { $ref: "../schemas/common.json#/$defs/timestamp" } }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: History points, oldest first. `limit` counts points across all entities.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HistoryPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /logbook:
+    get:
+      tags: [history]
+      operationId: getLogbook
+      x-role: user
+      summary: Event log, newest first (FR-52)
+      parameters:
+        - { name: from, in: query, schema: { $ref: "../schemas/common.json#/$defs/timestamp" } }
+        - { name: to, in: query, schema: { $ref: "../schemas/common.json#/$defs/timestamp" } }
+        - { name: area_id, in: query, schema: { $ref: "../schemas/common.json#/$defs/area_id" } }
+        - { name: device_id, in: query, schema: { $ref: "../schemas/common.json#/$defs/device_id" } }
+        - { name: entity_id, in: query, schema: { $ref: "../schemas/common.json#/$defs/entity_id" } }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Logbook entries.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LogbookPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  # ────────────────────────── notifications ────────────────────────
+  /notifications:
+    get:
+      tags: [notifications]
+      operationId: listNotifications
+      x-role: user
+      summary: In-app notifications, newest first
+      parameters:
+        - { name: unread, in: query, schema: { type: boolean } }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Notifications.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPage" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /notifications/read_all:
+    post:
+      tags: [notifications]
+      operationId: markAllNotificationsRead
+      x-role: user
+      summary: Mark all notifications as read
+      responses:
+        "204": { description: Done. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /notifications/{notification_id}:
+    parameters:
+      - name: notification_id
+        in: path
+        required: true
+        schema: { $ref: "../schemas/common.json#/$defs/notification_id" }
+    patch:
+      tags: [notifications]
+      operationId: updateNotification
+      x-role: user
+      summary: Mark read or unread
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [read]
+              properties:
+                read: { type: boolean }
+              additionalProperties: false
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Notification" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [notifications]
+      operationId: deleteNotification
+      x-role: user
+      summary: Delete a notification
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ───────────────────────────── settings ──────────────────────────
+  /settings:
+    get:
+      tags: [settings]
+      operationId: getSettings
+      x-role: user
+      summary: Get settings
+      responses:
+        "200":
+          description: Settings.
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    patch:
+      tags: [settings]
+      operationId: updateSettings
+      x-role: admin
+      summary: Change settings (JSON merge patch semantics)
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SettingsPatch" }
+      responses:
+        "200":
+          description: Saved.
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+
+  # ───────────────────────────── backups ───────────────────────────
+  /backups:
+    get:
+      tags: [backups]
+      operationId: listBackups
+      x-role: admin
+      summary: List backups on the device, newest first
+      responses:
+        "200":
+          description: Backups.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [backups]
+                properties:
+                  backups: { type: array, items: { $ref: "#/components/schemas/Backup" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [backups]
+      operationId: createBackup
+      x-role: admin
+      summary: Create a backup now (FR-80)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                include_history: { type: boolean, default: false }
+              additionalProperties: false
+      responses:
+        "202": { $ref: "#/components/responses/OperationStarted" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /backups/restore:
+    post:
+      tags: [backups]
+      operationId: restoreBackup
+      x-role: admin
+      summary: Restore from an uploaded file or an existing backup (FR-81)
+      description: |
+        Also allowed during onboarding before the admin exists (restore instead of setup).
+        The core restarts at the end; clients will see the WebSocket close with `shutdown`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+        - {}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, contentMediaType: application/gzip }
+          application/json:
+            schema:
+              type: object
+              required: [backup_id]
+              properties:
+                backup_id: { $ref: "../schemas/common.json#/$defs/backup_id" }
+              additionalProperties: false
+      responses:
+        "202": { $ref: "#/components/responses/OperationStarted" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+  /backups/{backup_id}:
+    parameters:
+      - $ref: "#/components/parameters/BackupId"
+    delete:
+      tags: [backups]
+      operationId: deleteBackup
+      x-role: admin
+      summary: Delete a backup
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /backups/{backup_id}/download:
+    parameters:
+      - $ref: "#/components/parameters/BackupId"
+    get:
+      tags: [backups]
+      operationId: downloadBackup
+      x-role: admin
+      summary: Download a backup file
+      responses:
+        "200":
+          description: The backup archive (`thin-ha-<ts>.tar.gz`).
+          content:
+            application/gzip:
+              schema: { type: string, contentMediaType: application/gzip }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ───────────────────────────── updates ───────────────────────────
+  /updates:
+    get:
+      tags: [updates]
+      operationId: getUpdates
+      x-role: admin
+      summary: Current version, available updates, rollback availability
+      responses:
+        "200":
+          description: Update status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpdateStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /updates/check:
+    post:
+      tags: [updates]
+      operationId: checkForUpdates
+      x-role: admin
+      summary: Check the release index now (package.md §6)
+      responses:
+        "200":
+          description: Updated status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpdateStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502":
+          description: The release index could not be fetched or verified.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /updates/install:
+    post:
+      tags: [updates]
+      operationId: installUpdate
+      x-role: admin
+      summary: Download, verify and install a version from the index (FR-90, FR-91)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: string, description: "SemVer from `available[].version`" }
+              additionalProperties: false
+      responses:
+        "202": { $ref: "#/components/responses/OperationStarted" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /updates/upload:
+    post:
+      tags: [updates]
+      operationId: uploadUpdate
+      x-role: admin
+      summary: Upload a release package and install it (FR-93)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, contentMediaType: application/gzip }
+                allow_beta: { type: boolean, default: false }
+      responses:
+        "202": { $ref: "#/components/responses/OperationStarted" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+  /updates/rollback:
+    post:
+      tags: [updates]
+      operationId: rollbackUpdate
+      x-role: admin
+      summary: Go back to the previous release (restores the pre-update backup; versioning.md §5.4)
+      responses:
+        "202": { $ref: "#/components/responses/OperationStarted" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  # ──────────────────────────── operations ─────────────────────────
+  /operations/{operation_id}:
+    get:
+      tags: [operations]
+      operationId: getOperation
+      x-role: admin
+      summary: Status of a long-running operation
+      parameters:
+        - name: operation_id
+          in: path
+          required: true
+          schema: { $ref: "../schemas/common.json#/$defs/operation_id" }
+      responses:
+        "200":
+          description: The operation.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Operation" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ───────────────────────────── system ────────────────────────────
+  /system/tls:
+    get:
+      tags: [system]
+      operationId: getTls
+      x-role: admin
+      summary: Current HTTPS certificate (FR-64)
+      responses:
+        "200":
+          description: Certificate info.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TlsInfo" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: [system]
+      operationId: uploadTls
+      x-role: admin
+      summary: Upload your own certificate and key (PEM)
+      description: Takes effect after the HTTPS listener reloads (connections drop once).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [certificate, private_key]
+              properties:
+                certificate: { type: string, description: PEM certificate chain }
+                private_key: { type: string, description: PEM private key (never returned) }
+      responses:
+        "200":
+          description: Installed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TlsInfo" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      tags: [system]
+      operationId: resetTls
+      x-role: admin
+      summary: Go back to a newly generated self-signed certificate
+      responses:
+        "200":
+          description: Self-signed certificate in use.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TlsInfo" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /system/info:
+    get:
+      tags: [system]
+      operationId: getSystemInfo
+      x-role: user
+      summary: Versions and basic info (About page)
+      responses:
+        "200":
+          description: Info.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SystemInfo" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /system/health:
+    get:
+      tags: [system]
+      operationId: getSystemHealth
+      x-role: admin
+      summary: Detailed health (system health page; arch §12)
+      responses:
+        "200":
+          description: Health.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SystemHealth" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /system/logs:
+    get:
+      tags: [system]
+      operationId: getSystemLogs
+      x-role: admin
+      summary: Log lines from the in-memory ring buffers (FR-53)
+      parameters:
+        - name: source
+          in: query
+          schema: { type: string, enum: [core, zigbee], default: core }
+        - name: level
+          in: query
+          description: Minimum level.
+          schema: { type: string, enum: [debug, info, warn, error], default: info }
+        - $ref: "#/components/parameters/Limit"
+        - name: format
+          in: query
+          schema: { type: string, enum: [json, text], default: json }
+      responses:
+        "200":
+          description: Log lines, oldest first. `format=text` returns a downloadable text file.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LogPage" }
+            text/plain:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  # ───────────────────────────── public ────────────────────────────
+  /health:
+    servers:
+      - url: https://thin-ha.local
+        description: "/health is served at the root, outside /api/v1."
+    get:
+      tags: [system]
+      operationId: getHealth
+      x-role: public
+      security: []
+      summary: Liveness and version (no auth; used by the update health gate)
+      responses:
+        "200":
+          description: Healthy or degraded.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+        "503":
+          description: Down.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: thinha_session
+      description: Session cookie set by `login` or `onboardingCreateAdmin`. Writes also need a same-origin `Origin` / `Sec-Fetch-Site` (CSRF).
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: API token from `createToken`.
+
+  headers:
+    ETag:
+      description: Opaque version of the resource; send back in `If-Match`.
+      schema: { type: string }
+
+  parameters:
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: ETag from the last read. Strongly recommended; a mismatch returns 412 `conflict`.
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 1000, default: 100 }
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque `next_cursor` from the previous page.
+      schema: { type: string, maxLength: 200 }
+    UserId:
+      name: user_id
+      in: path
+      required: true
+      schema: { $ref: "../schemas/common.json#/$defs/user_id" }
+    AreaId:
+      name: area_id
+      in: path
+      required: true
+      schema: { $ref: "../schemas/common.json#/$defs/area_id" }
+    DeviceId:
+      name: device_id
+      in: path
+      required: true
+      schema: { $ref: "../schemas/common.json#/$defs/device_id" }
+    EntityId:
+      name: entity_id
+      in: path
+      required: true
+      schema: { $ref: "../schemas/common.json#/$defs/entity_id" }
+    AutomationId:
+      name: automation_id
+      in: path
+      required: true
+      schema: { $ref: "../schemas/common.json#/$defs/automation_id" }
+    SceneId:
+      name: scene_id
+      in: path
+      required: true
+      schema: { $ref: "../schemas/common.json#/$defs/scene_id" }
+    BackupId:
+      name: backup_id
+      in: path
+      required: true
+      schema: { $ref: "../schemas/common.json#/$defs/backup_id" }
+
+  responses:
+    BadRequest:
+      description: "`validation_failed` or another request error."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unauthorized:
+      description: "`unauthenticated`: no valid session or token."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Forbidden:
+      description: "`forbidden` (role too low) or `onboarding_completed`."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotFound:
+      description: "`not_found`, `entity_not_found`, …"
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Conflict:
+      description: "State conflict, e.g. `operation_in_progress`, `last_admin`, `entity_unavailable`, `slug_taken`."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    PreconditionFailed:
+      description: "`conflict`: the If-Match ETag is stale."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    TooLarge:
+      description: "`payload_too_large`."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    RateLimited:
+      description: "`rate_limited`. `Retry-After` gives seconds."
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unavailable:
+      description: "`adapter_unavailable`: the Zigbee adapter is not ready."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    OperationStarted:
+      description: Long-running operation started. Poll `GET /operations/{id}` or follow WebSocket topic `operation`.
+      headers:
+        Location: { schema: { type: string }, description: "/api/v1/operations/{id}" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Operation" }
+
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details with a stable `code` (docs/contracts.md §2.5).
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, description: "URI, e.g. https://thin-ha.invalid/problems/validation_failed" }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, description: Stable machine-readable code. Clients must handle unknown codes. }
+        detail: { type: string }
+        instance: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [path, code, message]
+            properties:
+              path: { type: string, description: JSON Pointer into the request body }
+              code: { type: string }
+              message: { type: string }
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 1, maxLength: 64 }
+        password: { type: string, minLength: 1, maxLength: 256 }
+      additionalProperties: false
+    Me:
+      type: object
+      required: [user]
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+    Role:
+      type: string
+      enum: [admin, user]
+    User:
+      type: object
+      required: [id, username, display_name, role, created_at]
+      properties:
+        id: { $ref: "../schemas/common.json#/$defs/user_id" }
+        username: { type: string }
+        display_name: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        created_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+    UserCreate:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, pattern: "^[a-z0-9._-]{1,64}$" }
+        display_name: { type: string, maxLength: 100 }
+        password: { type: string, minLength: 10, maxLength: 256 }
+        role: { allOf: [{ $ref: "#/components/schemas/Role" }], default: user, description: Ignored by onboardingCreateAdmin (always admin). }
+      additionalProperties: false
+    UserPatch:
+      type: object
+      properties:
+        display_name: { type: string, maxLength: 100 }
+        role: { $ref: "#/components/schemas/Role" }
+      additionalProperties: false
+    PasswordChange:
+      type: object
+      required: [new_password]
+      properties:
+        current_password: { type: string, description: Required when changing your own password. }
+        new_password: { type: string, minLength: 10, maxLength: 256 }
+      additionalProperties: false
+    Session:
+      type: object
+      required: [id, user_id, created_at, last_seen_at, current]
+      properties:
+        id: { $ref: "../schemas/common.json#/$defs/session_id" }
+        user_id: { $ref: "../schemas/common.json#/$defs/user_id" }
+        created_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+        last_seen_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+        user_agent: { type: string }
+        ip: { type: string }
+        current: { type: boolean }
+    Token:
+      type: object
+      required: [id, name, user_id, created_at]
+      properties:
+        id: { $ref: "../schemas/common.json#/$defs/token_id" }
+        name: { type: string }
+        user_id: { $ref: "../schemas/common.json#/$defs/user_id" }
+        created_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+        last_used_at: { oneOf: [{ $ref: "../schemas/common.json#/$defs/timestamp" }, { type: "null" }] }
+    TokenCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: "../schemas/common.json#/$defs/name" }
+        user_id: { $ref: "../schemas/common.json#/$defs/user_id", description: Defaults to the caller. }
+      additionalProperties: false
+    TokenCreated:
+      allOf:
+        - { $ref: "#/components/schemas/Token" }
+        - type: object
+          required: [secret]
+          properties:
+            secret: { type: string, description: "Shown once. Format: thha_<base64url>" }
+
+    Onboarding:
+      type: object
+      required: [admin_created, location_set, completed]
+      properties:
+        admin_created: { type: boolean }
+        location_set: { type: boolean }
+        completed: { type: boolean }
+        coordinator_detected: { type: boolean }
+    OnboardingLocation:
+      type: object
+      required: [latitude, longitude, timezone]
+      properties:
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+        timezone: { type: string, description: IANA name, e.g. Europe/Berlin }
+        units: { type: string, enum: [metric, imperial], default: metric }
+      additionalProperties: false
+
+    Area:
+      type: object
+      required: [id, name, order]
+      properties:
+        id: { $ref: "../schemas/common.json#/$defs/area_id" }
+        name: { $ref: "../schemas/common.json#/$defs/name" }
+        order: { type: integer, minimum: 0 }
+    AreaWrite:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: "../schemas/common.json#/$defs/name" }
+      additionalProperties: false
+
+    DeviceStatus:
+      type: string
+      enum: [interviewing, ready, unsupported, removed]
+    Device:
+      type: object
+      required: [id, adapter, name, area_id, status, available, power_source]
+      properties:
+        id: { $ref: "../schemas/common.json#/$defs/device_id" }
+        adapter: { type: string, description: "zigbee" }
+        name: { $ref: "../schemas/common.json#/$defs/name" }
+        area_id: { oneOf: [{ $ref: "../schemas/common.json#/$defs/area_id" }, { type: "null" }] }
+        manufacturer: { type: [string, "null"] }
+        model: { type: [string, "null"] }
+        firmware: { type: [string, "null"] }
+        power_source: { type: string, enum: [mains, battery, unknown] }
+        status: { $ref: "#/components/schemas/DeviceStatus" }
+        available: { type: boolean }
+        last_seen_at: { oneOf: [{ $ref: "../schemas/common.json#/$defs/timestamp" }, { type: "null" }] }
+        link_quality: { type: [integer, "null"], minimum: 0, maximum: 255 }
+        entity_ids: { type: array, items: { $ref: "../schemas/common.json#/$defs/entity_id" } }
+    DevicePatch:
+      type: object
+      properties:
+        name: { $ref: "../schemas/common.json#/$defs/name" }
+        area_id: { oneOf: [{ $ref: "../schemas/common.json#/$defs/area_id" }, { type: "null" }] }
+      additionalProperties: false
+
+    EntityState:
+      type: object
+      required: [entity_id, state, attributes, available, last_changed, last_updated]
+      properties:
+        entity_id: { $ref: "../schemas/common.json#/$defs/entity_id" }
+        state: { $ref: "../schemas/common.json#/$defs/state_value" }
+        attributes: { type: object }
+        available: { type: boolean }
+        last_changed: { $ref: "../schemas/common.json#/$defs/timestamp" }
+        last_updated: { $ref: "../schemas/common.json#/$defs/timestamp" }
+    Entity:
+      type: object
+      description: docs/entity-model.md §2.
+      required: [id, domain, device_id, name, area_id, hidden, favorite, state, attributes, available, last_changed, last_updated]
+      properties:
+        id: { $ref: "../schemas/common.json#/$defs/entity_id" }
+        domain: { $ref: "../schemas/common.json#/$defs/domain" }
+        device_id: { oneOf: [{ $ref: "../schemas/common.json#/$defs/device_id" }, { type: "null" }] }
+        name: { $ref: "../schemas/common.json#/$defs/name" }
+        area_id: { oneOf: [{ $ref: "../schemas/common.json#/$defs/area_id" }, { type: "null" }] }
+        icon: { type: [string, "null"] }
+        hidden: { type: boolean }
+        favorite: { type: boolean }
+        device_class: { type: [string, "null"] }
+        state: { $ref: "../schemas/common.json#/$defs/state_value" }
+        attributes: { type: object }
+        available: { type: boolean }
+        last_changed: { $ref: "../schemas/common.json#/$defs/timestamp" }
+        last_updated: { $ref: "../schemas/common.json#/$defs/timestamp" }
+    EntityPatch:
+      type: object
+      properties:
+        name: { $ref: "../schemas/common.json#/$defs/name" }
+        area_id: { oneOf: [{ $ref: "../schemas/common.json#/$defs/area_id" }, { type: "null" }], description: "null = follow the device's area" }
+        icon: { type: [string, "null"], maxLength: 64 }
+        hidden: { type: boolean }
+        favorite: { type: boolean }
+      additionalProperties: false
+    CommandAccepted:
+      type: object
+      required: [accepted_at]
+      properties:
+        accepted_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+        notes:
+          type: array
+          description: "e.g. value_clamped"
+          items: { type: string }
+
+    ZigbeeStatus:
+      type: object
+      required: [adapter_status, permit_join]
+      properties:
+        adapter_status: { type: string, enum: [starting, ready, degraded, down] }
+        reason: { type: [string, "null"] }
+        coordinator:
+          type: [object, "null"]
+          properties:
+            family: { type: string, enum: [ezsp, zstack, deconz] }
+            firmware: { type: string }
+            port: { type: string }
+        network:
+          type: [object, "null"]
+          properties:
+            channel: { type: integer }
+            pan_id: { type: integer }
+        permit_join: { $ref: "#/components/schemas/PermitJoinState" }
+        device_counts:
+          type: object
+          properties:
+            total: { type: integer }
+            online: { type: integer }
+            offline: { type: integer }
+    PermitJoinRequest:
+      type: object
+      properties:
+        seconds: { type: integer, minimum: 1, maximum: 254, default: 120 }
+      additionalProperties: false
+    PermitJoinState:
+      type: object
+      required: [open]
+      properties:
+        open: { type: boolean }
+        until: { oneOf: [{ $ref: "../schemas/common.json#/$defs/timestamp" }, { type: "null" }] }
+
+    AutomationRecord:
+      type: object
+      required: [id, document, problems, created_at, updated_at]
+      properties:
+        id: { $ref: "../schemas/common.json#/$defs/automation_id" }
+        document: { $ref: "../schemas/automation.v1.json" }
+        problems:
+          type: array
+          description: Broken references etc. (rule-format.md §6.5)
+          items:
+            type: object
+            required: [code, path]
+            properties:
+              code: { type: string, description: "e.g. entity_not_found, scene_not_found" }
+              path: { type: string }
+              message: { type: string }
+        running: { type: boolean }
+        last_run_at: { oneOf: [{ $ref: "../schemas/common.json#/$defs/timestamp" }, { type: "null" }] }
+        last_result: { type: [string, "null"], description: Trace `result` of the last run. }
+        created_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+        updated_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+    ValidationResult:
+      type: object
+      required: [valid, errors]
+      properties:
+        valid: { type: boolean }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [path, code, message]
+            properties:
+              path: { type: string }
+              code: { type: string }
+              message: { type: string }
+        normalized:
+          description: The document as it would be saved (latest rule format version, defaults filled in).
+          $ref: "../schemas/automation.v1.json"
+    Trace:
+      type: object
+      description: rule-format.md §6.4
+      required: [automation_id, run_id, started_at, result, trigger, conditions, steps]
+      properties:
+        automation_id: { $ref: "../schemas/common.json#/$defs/automation_id" }
+        run_id: { $ref: "../schemas/common.json#/$defs/ulid" }
+        started_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+        finished_at: { oneOf: [{ $ref: "../schemas/common.json#/$defs/timestamp" }, { type: "null" }] }
+        result: { type: string }
+        trigger: { type: object }
+        conditions:
+          type: array
+          items:
+            type: object
+            required: [path, result]
+            properties:
+              path: { type: string }
+              result: { type: boolean }
+              reason: { type: string }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [path, type, result]
+            properties:
+              path: { type: string }
+              type: { type: string }
+              started_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+              finished_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+              result: { type: string }
+              error: { $ref: "#/components/schemas/Problem" }
+        notes: { type: array, items: { type: string } }
+
+    SceneRecord:
+      type: object
+      required: [id, document, created_at, updated_at]
+      properties:
+        id: { $ref: "../schemas/common.json#/$defs/scene_id" }
+        document: { $ref: "../schemas/scene.v1.json" }
+        problems:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string }
+              path: { type: string }
+        created_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+        updated_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+
+    HelperRecord:
+      type: object
+      required: [entity_id, document, created_at, updated_at]
+      properties:
+        entity_id: { $ref: "../schemas/common.json#/$defs/entity_id" }
+        document: { $ref: "../schemas/helper.v1.json" }
+        created_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+        updated_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+    HelperPatch:
+      type: object
+      properties:
+        name: { $ref: "../schemas/common.json#/$defs/name" }
+        initial: { type: string, enum: ["on", "off", "restore"], description: toggle only }
+        default_duration: { $ref: "../schemas/common.json#/$defs/duration", description: timer only }
+        restore: { type: boolean, description: timer only }
+      additionalProperties: false
+
+    HistoryPage:
+      type: object
+      required: [entities, next_cursor]
+      properties:
+        entities:
+          type: array
+          items:
+            type: object
+            required: [entity_id, points]
+            properties:
+              entity_id: { $ref: "../schemas/common.json#/$defs/entity_id" }
+              points:
+                type: array
+                items:
+                  type: object
+                  required: [t, state]
+                  properties:
+                    t: { $ref: "../schemas/common.json#/$defs/timestamp" }
+                    state: { $ref: "../schemas/common.json#/$defs/state_value" }
+                    attributes: { type: object, description: Numeric attributes only. }
+        next_cursor: { type: [string, "null"] }
+    LogbookPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [t, kind, message]
+            properties:
+              t: { $ref: "../schemas/common.json#/$defs/timestamp" }
+              kind: { type: string, description: "e.g. state_changed, event, automation_run, device_joined, user_login" }
+              entity_id: { $ref: "../schemas/common.json#/$defs/entity_id" }
+              device_id: { $ref: "../schemas/common.json#/$defs/device_id" }
+              message: { type: string, description: Human-readable, localised. }
+              data: { type: object }
+        next_cursor: { type: [string, "null"] }
+
+    Notification:
+      type: object
+      required: [id, created_at, title, read]
+      properties:
+        id: { $ref: "../schemas/common.json#/$defs/notification_id" }
+        created_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+        title: { type: string }
+        message: { type: string }
+        read: { type: boolean }
+        source:
+          type: object
+          description: What created it.
+          properties:
+            kind: { type: string, description: "automation, system, update, …" }
+            id: { type: string }
+    NotificationPage:
+      type: object
+      required: [items, unread_count, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Notification" } }
+        unread_count: { type: integer }
+        next_cursor: { type: [string, "null"] }
+
+    Settings:
+      type: object
+      required: [location, timezone, units, history, backup, update, network]
+      properties:
+        location:
+          type: object
+          required: [latitude, longitude]
+          properties:
+            latitude: { type: number, minimum: -90, maximum: 90 }
+            longitude: { type: number, minimum: -180, maximum: 180 }
+        timezone: { type: string }
+        units: { type: string, enum: [metric, imperial] }
+        history:
+          type: object
+          required: [retention_days]
+          properties:
+            retention_days: { type: integer, minimum: 1, maximum: 30 }
+        backup:
+          type: object
+          required: [schedule, keep, include_history]
+          properties:
+            schedule: { type: string, enum: ["daily", "weekly", "off"] }
+            time: { $ref: "../schemas/common.json#/$defs/time_of_day" }
+            keep: { type: integer, minimum: 1, maximum: 30 }
+            include_history: { type: boolean }
+        update:
+          type: object
+          required: [channel, check_enabled]
+          properties:
+            channel: { type: string, enum: [stable, beta] }
+            check_enabled: { type: boolean }
+            index_base_url: { type: string, format: uri }
+        network:
+          type: object
+          required: [http_enabled]
+          properties:
+            http_enabled: { type: boolean, description: Serve the UI over plain HTTP instead of redirecting. }
+    SettingsPatch:
+      description: JSON merge patch (RFC 7396) of Settings. Unknown keys are rejected.
+      type: object
+      properties:
+        location: { type: object }
+        timezone: { type: string }
+        units: { type: string, enum: [metric, imperial] }
+        history: { type: object }
+        backup: { type: object }
+        update: { type: object }
+        network: { type: object }
+      additionalProperties: false
+
+    Backup:
+      type: object
+      required: [id, created_at, kind, size, thin_ha_version, schema_version, backup_format, includes_history, filename]
+      properties:
+        id: { $ref: "../schemas/common.json#/$defs/backup_id" }
+        created_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+        kind: { type: string, enum: [manual, scheduled, pre_update] }
+        size: { type: integer }
+        thin_ha_version: { type: string }
+        schema_version: { type: integer }
+        backup_format: { type: integer }
+        includes_history: { type: boolean }
+        filename: { type: string }
+        restorable: { type: boolean, description: "false if made by a newer or incompatible version (versioning.md §5.3)" }
+
+    Operation:
+      type: object
+      required: [id, kind, status, progress, started_at]
+      properties:
+        id: { $ref: "../schemas/common.json#/$defs/operation_id" }
+        kind: { type: string, enum: [backup_create, backup_restore, update_install, update_rollback] }
+        status: { type: string, enum: [pending, running, succeeded, failed] }
+        progress: { type: integer, minimum: 0, maximum: 100 }
+        step: { type: string, description: "Human-readable current step, e.g. verifying package" }
+        started_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+        finished_at: { oneOf: [{ $ref: "../schemas/common.json#/$defs/timestamp" }, { type: "null" }] }
+        error: { oneOf: [{ $ref: "#/components/schemas/Problem" }, { type: "null" }] }
+        result: { type: [object, "null"], description: "e.g. {backup_id} for backup_create" }
+
+    ReleaseInfo:
+      type: object
+      required: [version, released, security, installable]
+      properties:
+        version: { type: string }
+        released: { $ref: "../schemas/common.json#/$defs/timestamp" }
+        size: { type: integer }
+        security: { type: boolean }
+        notes: { type: string, description: Markdown release notes (FR-92). }
+        installable: { type: boolean }
+        reason: { type: [string, "null"], description: "Why not installable, e.g. requires_intermediate_version" }
+    UpdateStatus:
+      type: object
+      required: [current_version, channel, available, rollback_available]
+      properties:
+        current_version: { type: string }
+        channel: { type: string, enum: [stable, beta] }
+        check_enabled: { type: boolean }
+        last_checked_at: { oneOf: [{ $ref: "../schemas/common.json#/$defs/timestamp" }, { type: "null" }] }
+        available: { type: array, items: { $ref: "#/components/schemas/ReleaseInfo" } }
+        rollback_available: { type: boolean }
+        previous_version: { type: [string, "null"] }
+        operation: { oneOf: [{ $ref: "#/components/schemas/Operation" }, { type: "null" }] }
+
+    SystemInfo:
+      type: object
+      required: [version, api_version, protocol, components]
+      properties:
+        version: { type: string }
+        channel: { type: string }
+        api_version: { type: integer }
+        protocol: { type: integer, description: WebSocket protocol version }
+        schema_version: { type: integer }
+        rule_format: { type: integer }
+        backup_format: { type: integer }
+        components:
+          type: object
+          properties:
+            z2m: { type: string }
+            node: { type: string }
+        hostname: { type: string }
+        os: { type: string }
+        uptime_s: { type: integer }
+    SystemHealth:
+      type: object
+      required: [status, problems]
+      properties:
+        status: { type: string, enum: [ok, degraded, down] }
+        problems: { type: array, items: { type: string } }
+        cpu_pct: { type: number }
+        memory:
+          type: object
+          properties:
+            core_rss: { type: integer }
+            zigbee_rss: { type: integer }
+            total: { type: integer }
+            available: { type: integer }
+        disk:
+          type: object
+          properties:
+            total: { type: integer }
+            free: { type: integer }
+            written_today: { type: integer, description: "Bytes written by thin-HA processes today (G-07)" }
+        zigbee: { $ref: "#/components/schemas/ZigbeeStatus" }
+        clock:
+          type: object
+          properties:
+            synchronized: { type: boolean }
+        last_backup_at: { oneOf: [{ $ref: "../schemas/common.json#/$defs/timestamp" }, { type: "null" }] }
+    TlsInfo:
+      type: object
+      required: [self_signed, subject, sans, not_after, fingerprint_sha256]
+      properties:
+        self_signed: { type: boolean }
+        subject: { type: string }
+        sans: { type: array, items: { type: string } }
+        not_after: { $ref: "../schemas/common.json#/$defs/timestamp" }
+        fingerprint_sha256: { type: string }
+    LogPage:
+      type: object
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          items:
+            type: object
+            required: [t, level, msg]
+            properties:
+              t: { $ref: "../schemas/common.json#/$defs/timestamp" }
+              level: { type: string }
+              msg: { type: string }
+              attrs: { type: object }
+    Health:
+      type: object
+      required: [status, version]
+      properties:
+        status: { type: string, enum: [ok, degraded, down] }
+        version: { type: string }
+        uptime_s: { type: integer }

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Last run — thin-HA mock</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="stage">
+  <div class="annot">
+    <b>Last run (trace)</b>
+    Answers “why did / didn't it run?” in plain language. Only the last run is kept (arch §7.4).
+    <div class="state-switch" style="margin-top:6px"><button data-s="ok">Completed</button><button data-s="cond">Conditions not met</button><button data-s="err">Stopped on error</button></div>
+  </div>
+
+  <div class="frame">
+    <div class="top"><a class="back" href="automation-editor.html">‹</a><h1>Last run</h1></div>
+    <div class="content">
+      <p class="muted small">Hallway light at night · today 21:14:02</p>
+
+      <div data-state="ok">
+        <div class="banner ok">✓ Completed in 2 min 31 s</div>
+        <div class="list small">
+          <div><span>⚡</span><span class="grow"><b>Triggered</b> — Hallway motion: clear → detected</span><span class="muted">21:14:02</span></div>
+          <div><span>✓</span><span class="grow">Between sunset and sunrise</span></div>
+          <div><span>✓</span><span class="grow">Guest mode is off</span></div>
+          <div><span>💡</span><span class="grow">Turned on Hallway ceiling at 40%</span><span class="muted">21:14:02</span></div>
+          <div><span>⏳</span><span class="grow">Waited until motion clear for 2 min</span><span class="muted">21:16:33</span></div>
+          <div><span>💡</span><span class="grow">Turned off Hallway ceiling</span><span class="muted">21:16:33</span></div>
+        </div>
+      </div>
+
+      <div data-state="cond">
+        <div class="banner info">Triggered, but didn't run: a condition was not met.</div>
+        <div class="list small">
+          <div><span>⚡</span><span class="grow"><b>Triggered</b> — Hallway motion: clear → detected</span><span class="muted">14:02:10</span></div>
+          <div><span>✗</span><span class="grow"><b>Between sunset and sunrise</b> — it was daytime (sunset 17:41)</span></div>
+          <div class="muted"><span>–</span><span class="grow">Guest mode is off (not checked)</span></div>
+        </div>
+      </div>
+
+      <div data-state="err">
+        <div class="banner err">Stopped at step 1: <b>Hallway ceiling is unavailable</b>.</div>
+        <div class="list small">
+          <div><span>⚡</span><span class="grow"><b>Triggered</b> — Hallway motion: clear → detected</span></div>
+          <div><span>✓</span><span class="grow">Both conditions met</span></div>
+          <div><span>✗</span><span class="grow">Turn on Hallway ceiling — <b>device offline</b></span></div>
+        </div>
+        <p class="small muted">Tip: turn on “Continue if this step fails” on a step to keep going.</p>
+      </div>
+
+      <div class="spacer"></div>
+      <a class="btn block" href="automation-editor.html">Edit automation</a>
+    </div>
+  </div>
+
+  <div class="annot">
+    <b>Covers</b> FR-35 (trace). API: <code>getAutomationTrace</code> (results: rule-format §6.4).
+    <div class="nav"><a href="index.html">← All screens</a><a href="scenes.html">Scenes →</a></div>
+  </div>
+</div>
+<script src="mock.js"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scenes — thin-HA mock</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="stage">
+  <div class="annot">
+    <b>Scenes</b>
+    Easiest way to make one: set the lights the way you like, then “Capture”. Locks are never captured (rule-format §7).
+    <div class="state-switch" style="margin-top:6px"><button data-s="list">List</button><button data-s="capture">Capture</button><button data-s="edit">Edit</button></div>
+  </div>
+
+  <div class="frame">
+    <div data-state="list">
+      <div class="top"><a class="back" href="automations.html">‹</a><h1>Scenes</h1><a class="btn small primary" href="#capture">＋ New</a></div>
+      <div class="content">
+        <div class="chips" style="margin-bottom:10px"><a class="chip" href="automations.html">Automations</a><a class="chip active" href="#list">Scenes</a><a class="chip" href="settings.html#helpers">Helpers</a></div>
+        <div class="list">
+          <div><span>🎬</span><span class="grow"><b>Evening</b><br><span class="small muted">4 lights · blinds</span></span><a class="btn small" href="#list">Apply</a><a class="muted" href="#edit">✎</a></div>
+          <div><span>🎬</span><span class="grow"><b>Movie</b><br><span class="small muted">2 lights</span></span><a class="btn small" href="#list">Apply</a><a class="muted" href="#edit">✎</a></div>
+          <div><span>🎬</span><span class="grow"><b>All off</b><br><span class="small muted">11 lights · 3 plugs</span></span><a class="btn small" href="#list">Apply</a><a class="muted" href="#edit">✎</a></div>
+        </div>
+      </div>
+    </div>
+
+    <div data-state="capture">
+      <div class="top"><a class="back" href="#list">‹</a><h1>New scene</h1></div>
+      <div class="content">
+        <div class="field"><label>Name</label><input value="Reading"></div>
+        <h2>Include these, as they are right now</h2>
+        <div class="list">
+          <div><span class="grow">💡 Floor lamp <span class="small muted">on · 60% · 2700 K</span></span><span class="toggle on"></span></div>
+          <div><span class="grow">💡 Reading lamp <span class="small muted">on · 100%</span></span><span class="toggle on"></span></div>
+          <div><span class="grow">🪟 Blinds <span class="small muted">50%</span></span><span class="toggle"></span></div>
+          <div class="muted"><span class="grow">🔒 Front lock <span class="small">never captured</span></span></div>
+        </div>
+        <div class="spacer"></div>
+        <a class="btn primary block" href="#edit">Capture</a>
+      </div>
+    </div>
+
+    <div data-state="edit">
+      <div class="top"><a class="back" href="#list">‹</a><h1>Reading</h1><a class="btn small primary" href="#list">Save</a></div>
+      <div class="content">
+        <div class="list">
+          <div><span class="grow">💡 Floor lamp<br><span class="small muted">Turn on · 60% · 2700 K</span></span><span class="muted">⋯</span></div>
+          <div><span class="grow">💡 Reading lamp<br><span class="small muted">Turn on · 100%</span></span><span class="muted">⋯</span></div>
+          <div style="color:var(--accent)">＋ Add device</div>
+        </div>
+        <div class="spacer"></div>
+        <div class="row"><a class="btn grow" href="#edit">▶ Try it</a><a class="btn danger" href="#list">Delete</a></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="annot">
+    <b>Covers</b> FR-40. API: <code>listScenes</code>, <code>captureScene</code> (returns <code>skipped</code>), <code>createScene</code>, <code>replaceScene</code>, <code>applyScene</code>, <code>deleteScene</code>.
+    <div class="nav"><a href="index.html">← All screens</a><a href="inbox.html">Inbox →</a></div>
+  </div>
+</div>
+<script src="mock.js"></script>
+</body>
+</html>

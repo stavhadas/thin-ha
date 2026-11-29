@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thin-ha.invalid/schemas/command.v1.json",
+  "title": "thin-HA entity commands, v1",
+  "description": "Domain-level commands. See docs/entity-model.md §4. Z2M payloads never appear here; the adapter translates.",
+  "$defs": {
+    "command": {
+      "description": "A command without a target (the target comes from context, e.g. POST /entities/{id}/command). The server validates it against the entity's domain.",
+      "type": "object",
+      "properties": {
+        "command": { "type": "string", "pattern": "^[a-z][a-z_]{0,31}$" },
+        "params": { "type": "object" }
+      },
+      "required": ["command"],
+      "additionalProperties": false
+    },
+
+    "targeted": {
+      "description": "A command with an explicit target entity. Used by automation command actions and scene targets. Validated per domain via the entity ID prefix. Callers close it with unevaluatedProperties.",
+      "type": "object",
+      "properties": {
+        "entity": { "$ref": "common.json#/$defs/entity_id" },
+        "command": { "type": "string" },
+        "params": { "type": "object" }
+      },
+      "required": ["entity", "command"],
+      "allOf": [
+        { "if": { "properties": { "entity": { "pattern": "^light\\." } } },  "then": { "$ref": "#/$defs/light" } },
+        { "if": { "properties": { "entity": { "pattern": "^switch\\." } } }, "then": { "$ref": "#/$defs/switch" } },
+        { "if": { "properties": { "entity": { "pattern": "^cover\\." } } },  "then": { "$ref": "#/$defs/cover" } },
+        { "if": { "properties": { "entity": { "pattern": "^climate\\." } } }, "then": { "$ref": "#/$defs/climate" } },
+        { "if": { "properties": { "entity": { "pattern": "^lock\\." } } },   "then": { "$ref": "#/$defs/lock" } },
+        { "if": { "properties": { "entity": { "pattern": "^toggle\\." } } }, "then": { "$ref": "#/$defs/toggle" } },
+        { "if": { "properties": { "entity": { "pattern": "^timer\\." } } },  "then": { "$ref": "#/$defs/timer" } },
+        {
+          "if": { "properties": { "entity": { "pattern": "^(sensor|binary_sensor|event)\\." } } },
+          "then": false
+        }
+      ]
+    },
+
+    "no_params": {
+      "type": "object",
+      "maxProperties": 0
+    },
+    "transition": {
+      "description": "Transition time in seconds.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 300
+    },
+
+    "light": {
+      "oneOf": [
+        {
+          "properties": {
+            "command": { "const": "turn_on" },
+            "params": {
+              "type": "object",
+              "properties": {
+                "brightness_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+                "color_temp_kelvin": { "type": "integer", "minimum": 1000, "maximum": 10000 },
+                "rgb": {
+                  "type": "array",
+                  "items": { "type": "integer", "minimum": 0, "maximum": 255 },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "transition": { "$ref": "#/$defs/transition" }
+              },
+              "additionalProperties": false,
+              "not": { "required": ["rgb", "color_temp_kelvin"] }
+            }
+          }
+        },
+        {
+          "properties": {
+            "command": { "const": "turn_off" },
+            "params": {
+              "type": "object",
+              "properties": { "transition": { "$ref": "#/$defs/transition" } },
+              "additionalProperties": false
+            }
+          }
+        },
+        {
+          "properties": {
+            "command": { "const": "toggle" },
+            "params": { "$ref": "#/$defs/no_params" }
+          }
+        }
+      ]
+    },
+
+    "switch": {
+      "properties": {
+        "command": { "enum": ["turn_on", "turn_off", "toggle"] },
+        "params": { "$ref": "#/$defs/no_params" }
+      }
+    },
+
+    "toggle": {
+      "properties": {
+        "command": { "enum": ["turn_on", "turn_off", "toggle"] },
+        "params": { "$ref": "#/$defs/no_params" }
+      }
+    },
+
+    "cover": {
+      "oneOf": [
+        {
+          "properties": {
+            "command": { "enum": ["open", "close", "stop"] },
+            "params": { "$ref": "#/$defs/no_params" }
+          }
+        },
+        {
+          "properties": {
+            "command": { "const": "set_position" },
+            "params": {
+              "type": "object",
+              "properties": { "position": { "type": "integer", "minimum": 0, "maximum": 100 } },
+              "required": ["position"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["params"]
+        }
+      ]
+    },
+
+    "climate": {
+      "oneOf": [
+        {
+          "properties": {
+            "command": { "const": "set_temperature" },
+            "params": {
+              "type": "object",
+              "properties": { "temperature": { "type": "number", "minimum": 5, "maximum": 35 } },
+              "required": ["temperature"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["params"]
+        },
+        {
+          "properties": {
+            "command": { "const": "set_mode" },
+            "params": {
+              "type": "object",
+              "properties": { "mode": { "enum": ["off", "heat", "cool", "auto"] } },
+              "required": ["mode"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["params"]
+        }
+      ]
+    },
+
+    "lock": {
+      "properties": {
+        "command": { "enum": ["lock", "unlock"] },
+        "params": { "$ref": "#/$defs/no_params" }
+      }
+    },
+
+    "timer": {
+      "oneOf": [
+        {
+          "properties": {
+            "command": { "const": "start" },
+            "params": {
+              "type": "object",
+              "properties": { "duration": { "$ref": "common.json#/$defs/duration" } },
+              "additionalProperties": false
+            }
+          }
+        },
+        {
+          "properties": {
+            "command": { "enum": ["pause", "cancel"] },
+            "params": { "$ref": "#/$defs/no_params" }
+          }
+        }
+      ]
+    }
+  }
+}

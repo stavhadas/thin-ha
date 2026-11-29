@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "name": "Every trigger, condition and action type",
+  "description": "Fixture that exercises the whole v1 rule format.",
+  "enabled": false,
+  "mode": "single",
+  "triggers": [
+    { "type": "state", "entity": "binary_sensor.0x00158d0001a2b3c4_contact", "from": "off", "to": ["on"], "for": "30s" },
+    { "type": "event", "entity": "event.0x00158d0001d4e5f6_action", "event_type": ["single", "double"] },
+    { "type": "event", "entity": "timer.laundry", "event_type": "finished" },
+    { "type": "time", "at": "07:30", "weekdays": ["mon", "tue", "wed", "thu", "fri"] },
+    { "type": "sun", "event": "sunset", "offset": "-30m" },
+    { "type": "numeric", "entity": "sensor.0x00158d0001a2b3c4_temperature", "below": 18.5, "for": "10m" },
+    { "type": "numeric", "entity": "climate.0x84fd27fffe0a1b2c_climate", "attribute": "current_temperature", "above": 24 }
+  ],
+  "conditions": [
+    { "type": "state", "entity": "lock.0x0017880100aabbcc_lock", "is": ["locked", "jammed"] },
+    { "type": "numeric", "entity": "sensor.0x00158d0001a2b3c4_humidity", "above": 30, "below": 70 },
+    { "type": "time", "after": "22:00", "before": "06:00", "weekdays": ["sat", "sun"] },
+    { "type": "sun", "after": "sunrise", "after_offset": "1h" },
+    { "type": "or", "conditions": [
+      { "type": "state", "entity": "toggle.vacation", "is": "on" },
+      { "type": "not", "conditions": [ { "type": "state", "entity": "toggle.guest_mode", "is": "on" } ] }
+    ] }
+  ],
+  "actions": [
+    { "type": "command", "entity": "light.0x0017880102a1b2c3_light", "command": "turn_on", "params": { "color_temp_kelvin": 2700, "transition": 0.5 } },
+    { "type": "command", "entity": "light.0x0017880102a1b2c4_light", "command": "turn_on", "params": { "rgb": [255, 120, 0] } },
+    { "type": "command", "entity": "switch.0x00124b0022334455_switch", "command": "toggle" },
+    { "type": "command", "entity": "cover.0x00124b0099887766_cover", "command": "set_position", "params": { "position": 50 } },
+    { "type": "command", "entity": "climate.0x84fd27fffe0a1b2c_climate", "command": "set_temperature", "params": { "temperature": 20.5 } },
+    { "type": "command", "entity": "lock.0x0017880100aabbcc_lock", "command": "lock", "continue_on_error": true },
+    { "type": "command", "entity": "toggle.guest_mode", "command": "turn_off" },
+    { "type": "command", "entity": "timer.laundry", "command": "start", "params": { "duration": "1h15m" } },
+    { "type": "scene", "scene": "scn_01JDZ8K3Q4R5S6T7V8W9X0Y1Z2" },
+    { "type": "delay", "duration": "90s" },
+    { "type": "notify", "title": "Door opened", "message": "{trigger.entity_name} is {trigger.state} at {time}" },
+    { "type": "if",
+      "conditions": [ { "type": "state", "entity": "binary_sensor.0x00158d0001a2b3c4_contact", "is": "on" } ],
+      "then": [ { "type": "notify", "title": "Still open" } ],
+      "else": [ { "type": "command", "entity": "timer.laundry", "command": "cancel" } ]
+    }
+  ]
+}

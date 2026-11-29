@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thin-ha.invalid/schemas/helper.v1.json",
+  "title": "thin-HA helper document, helper format 1",
+  "description": "Semantics in docs/rule-format.md §8. The slug becomes the entity ID (<type>.<slug>) and can never change.",
+  "type": "object",
+  "required": ["version", "type", "name", "slug"],
+  "oneOf": [
+    { "$ref": "#/$defs/toggle" },
+    { "$ref": "#/$defs/timer" }
+  ],
+  "$defs": {
+    "toggle": {
+      "type": "object",
+      "properties": {
+        "version": { "const": 1 },
+        "type": { "const": "toggle" },
+        "name": { "$ref": "common.json#/$defs/name" },
+        "slug": { "$ref": "common.json#/$defs/helper_slug" },
+        "initial": { "enum": ["on", "off", "restore"], "default": "restore" }
+      },
+      "required": ["version", "type", "name", "slug"],
+      "additionalProperties": false
+    },
+    "timer": {
+      "type": "object",
+      "properties": {
+        "version": { "const": 1 },
+        "type": { "const": "timer" },
+        "name": { "$ref": "common.json#/$defs/name" },
+        "slug": { "$ref": "common.json#/$defs/helper_slug" },
+        "default_duration": { "$ref": "common.json#/$defs/duration" },
+        "restore": { "type": "boolean", "default": true }
+      },
+      "required": ["version", "type", "name", "slug", "default_duration"],
+      "additionalProperties": false
+    }
+  }
+}

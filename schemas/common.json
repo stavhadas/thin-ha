@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thin-ha.invalid/schemas/common.json",
+  "title": "thin-HA shared types",
+  "description": "Shared definitions used by every thin-HA contract. See docs/contracts.md §2.",
+  "$defs": {
+    "entity_id": {
+      "description": "<domain>.<object_id>. See docs/entity-model.md §1.",
+      "type": "string",
+      "pattern": "^[a-z][a-z_]{0,30}\\.[a-z0-9_]{1,100}$",
+      "maxLength": 132
+    },
+    "device_id": {
+      "description": "Zigbee IEEE address, lowercase hex with 0x prefix.",
+      "type": "string",
+      "pattern": "^0x[0-9a-f]{16}$"
+    },
+    "domain": {
+      "description": "Entity domain. Clients must accept values not listed in docs/entity-model.md.",
+      "type": "string",
+      "pattern": "^[a-z][a-z_]{0,30}$"
+    },
+    "helper_slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]{1,50}$"
+    },
+    "ulid": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "user_id":         { "type": "string", "pattern": "^usr_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "session_id":      { "type": "string", "pattern": "^ses_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "token_id":        { "type": "string", "pattern": "^tok_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "area_id":         { "type": "string", "pattern": "^area_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "automation_id":   { "type": "string", "pattern": "^aut_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "scene_id":        { "type": "string", "pattern": "^scn_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "backup_id":       { "type": "string", "pattern": "^bkp_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "notification_id": { "type": "string", "pattern": "^ntf_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "operation_id":    { "type": "string", "pattern": "^op_[0-9A-HJKMNP-TV-Z]{26}$" },
+
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "timestamp": {
+      "description": "RFC 3339, UTC, millisecond precision, e.g. 2027-04-02T10:00:00.000Z",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+    },
+    "duration": {
+      "description": "Go-style duration with h/m/s units in that order, at least one unit, e.g. 90s, 10m, 1h30m.",
+      "type": "string",
+      "pattern": "^(?=\\d)(\\d+h)?(\\d+m)?(\\d+s)?$",
+      "maxLength": 16
+    },
+    "signed_duration": {
+      "description": "Duration with an optional leading minus, e.g. -30m.",
+      "type": "string",
+      "pattern": "^-?(?=\\d)(\\d+h)?(\\d+m)?(\\d+s)?$",
+      "maxLength": 17
+    },
+    "time_of_day": {
+      "description": "Local time HH:MM in the configured timezone.",
+      "type": "string",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+    },
+    "weekday": {
+      "type": "string",
+      "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+    },
+    "weekdays": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/weekday" },
+      "minItems": 1,
+      "maxItems": 7,
+      "uniqueItems": true
+    },
+    "state_value": {
+      "description": "An entity state. Strings for most domains, numbers for numeric sensors.",
+      "type": ["string", "number", "null"]
+    },
+    "state_match": {
+      "description": "One state, or a list of states (matches any).",
+      "oneOf": [
+        { "type": "string", "minLength": 1, "maxLength": 100 },
+        {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "minItems": 1,
+          "maxItems": 20,
+          "uniqueItems": true
+        }
+      ]
+    },
+    "attribute_name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    }
+  }
+}

@@ -1,0 +1,606 @@
+# thin-home-assistant — Architecture
+
+| | |
+|---|---|
+| Status | Draft v0.1 |
+| Date | 2026-11-29 |
+| Related | [requirements.md](requirements.md) · [stack.md](stack.md) · [versioning.md](versioning.md) · [package.md](package.md) |
+
+This document describes how thin-HA v1 is built: its processes, components, data, main flows and failure handling. The technology choices and versions are in [stack.md](stack.md). The requirement IDs (G-xx, FR-xx, NFR-xx, AC-xx) refer to [requirements.md](requirements.md).
+
+---
+
+## 1. Overview & drivers
+
+thin-HA is **one Go service** (the *core*) plus **one helper process** (Zigbee2MQTT, *Z2M*) on a Raspberry Pi. The core owns everything the user sees: the UI, the API, users, areas, entities, automations, scenes, history, backups and updates. Z2M handles the Zigbee radio only, and the core talks to it over an MQTT broker that runs inside the core.
+
+Architecture drivers, in priority order:
+
+| Driver | Requirement IDs | Architectural response |
+|---|---|---|
+| Small, predictable footprint | G-01–G-04, AC-01, AC-02 | Two processes; static Go binary; no containers; embedded broker and DB |
+| Stability across releases | G-11, G-12, AC-05, AC-06 | Versioned schemas and API; declarative automations; Z2M hidden behind an adapter |
+| SD-card protection | G-07, NFR-03 | Writes batched and throttled; logs in RAM; Z2M write settings tuned |
+| Self-recovery | G-08, G-09, G-10, NFR-04, NFR-05 | systemd watchdog; core supervises Z2M; WAL; reconciliation on reconnect |
+| Usable without a terminal | G-16, G-17 | All configuration in the UI; core generates Z2M config |
+| Security by default | G-19, NFR-06 | Auth on everything; broker on localhost only; least-privilege service user |
+
+---
+
+## 2. System context
+
+```
+                 LAN (Wi-Fi / Ethernet)
+   ┌───────────┐       HTTPS / WSS        ┌─────────────────────────────────────┐
+   │ Phone PWA │◄────────────────────────►│  Raspberry Pi 4 (1 GB)              │
+   │ Browser   │                          │                                     │
+   └───────────┘                          │  ┌───────────────────────────────┐  │
+   ┌───────────┐   REST + token (opt.)    │  │ thin-ha core (Go)             │  │
+   │ Scripts / │◄────────────────────────►│  │  UI · API · engine · broker   │  │
+   │ Node-RED  │                          │  └──────────────▲────────────────┘  │
+   └───────────┘                          │                 │ MQTT 127.0.0.1    │
+                                          │  ┌──────────────┴────────────────┐  │
+     optional outbound only:              │  │ zigbee2mqtt (Node)            │  │
+     · NTP (OS)                           │  └──────────────┬────────────────┘  │
+     · update check (can be disabled)     │                 │ USB serial        │
+                                          └─────────────────┼───────────────────┘
+                                                  ┌─────────▼─────────┐
+                                                  │ Zigbee coordinator│
+                                                  └─────────┬─────────┘
+                                                   Zigbee mesh (2.4 GHz)
+                                         bulbs · plugs · sensors · remotes · TRVs
+```
+
+- No inbound connections from the internet. Remote access is outside the system (Tailscale or WireGuard, NFR-12).
+- The only outbound traffic is NTP and the optional update check (NFR-11, G-18).
+
+---
+
+## 3. Process & deployment view
+
+### 3.1 Processes
+| Process | Started by | Runs as | Notes |
+|---|---|---|---|
+| `thin-ha serve` (core) | systemd `thin-ha.service` | user `thinha` | `Type=notify`, `WatchdogSec=30s`, `Restart=always`, `RestartSec=2s` |
+| `node z2m/index.js` (Z2M) | the core's `supervisor` component | user `thinha` (inherited) | Child process; `Pdeathsig=SIGTERM`, so it dies with the core; stdout/stderr piped to the core |
+
+Why the core supervises Z2M instead of a second systemd unit:
+- The core writes Z2M's configuration before each start (§5.3). The settings exist in one place.
+- Backup, restore and coordinator changes have to stop Z2M, change its data and start it again, in an order the core controls (§8.5).
+- The core already monitors Z2M's health over MQTT and can restart it with backoff (§11).
+- If the core is killed, Z2M is killed with it, so no orphan process holds the serial port.
+
+### 3.2 systemd unit (summary)
+```ini
+[Service]
+Type=notify
+User=thinha
+Group=thinha
+SupplementaryGroups=dialout
+ExecStart=/opt/thin-ha/current/bin/thin-ha serve
+WatchdogSec=30s
+Restart=always
+RestartSec=2s
+# hardening
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/thin-ha
+DevicePolicy=closed
+DeviceAllow=char-ttyUSB rw
+DeviceAllow=char-ttyACM rw
+AmbientCapabilities=CAP_NET_BIND_SERVICE   # to bind :443/:80
+```
+
+### 3.3 Filesystem layout
+```
+/opt/thin-ha/
+  releases/
+    1.0.0/  bin/thin-ha  node/  z2m/  systemd/  VERSION
+    1.1.0/  ...
+  current -> releases/1.1.0          # atomic symlink switch on update
+/var/lib/thin-ha/
+  db/thin-ha.db (+ -wal, -shm)       # SQLite, single source of truth
+  z2m/                               # Z2M data dir: configuration.yaml (generated),
+                                     #   database.db, coordinator_backup.json, state.json
+  tls/cert.pem key.pem
+  backups/thin-ha-<ts>.tar.gz        # scheduled + pre-update backups (keep N)
+  update/                            # staging area for downloaded releases
+```
+Only `/var/lib/thin-ha` is writable by the service (G-07, NFR-06). At most 2 releases are kept on disk (the current one and the one before it, for rollback).
+
+### 3.4 Network ports
+| Port | Bind | Purpose |
+|---|---|---|
+| 443 | 0.0.0.0 | HTTPS: UI, REST, WebSocket |
+| 80 | 0.0.0.0 | Redirects to 443 (can be turned off; also serves the UI over plain HTTP if the user explicitly allows it) |
+| 1883 (configurable) | **127.0.0.1** | Embedded MQTT broker, only for Z2M |
+
+---
+
+## 4. Component view (core)
+
+```
+                       ┌────────────────────────── thin-ha core ──────────────────────────┐
+  Browser ───HTTPS────►│ httpapi ──► auth                                                  │
+  (REST, WS)           │    │                                                              │
+                       │    ▼                                                              │
+                       │ ┌─────────┐   commands   ┌─────────┐  adapter API  ┌───────────┐  │
+                       │ │ service │─────────────►│  state  │◄─────────────►│ adapter/  │  │
+                       │ │ layer   │◄─────────────│  + bus  │    events     │   z2m     │  │
+                       │ └────┬────┘   events     └────┬────┘               └─────┬─────┘  │
+                       │      │                        │ events                   │inline  │
+                       │      ▼                        ▼                          │client  │
+                       │ registry   scene   helper  automation ◄── scheduler      ▼        │
+                       │      │        │       │        │                     ┌────────┐   │
+                       │      └────────┴───────┴────────┴──► store (SQLite) ◄─│ broker │   │
+                       │                       history ────► (batched)        └───┬────┘   │
+                       │ backup · update · system · notify · supervisor · web     │        │
+                       └──────────────────────────────────────────────────────────┼────────┘
+                                                                         MQTT     │
+                                                                     zigbee2mqtt ◄┘
+```
+
+### 4.1 Packages
+| Package | Responsibility | Key requirements |
+|---|---|---|
+| `cmd/thin-ha` | Entry point, subcommands, wiring, startup order | G-04 |
+| `internal/httpapi` | REST routes `/api/v1/*`, WebSocket `/api/v1/ws`, static UI, `/health` | FR-100–102, FR-23 |
+| `internal/auth` | Users, roles, sessions, API tokens, login rate limiting, CSRF checks | FR-60–65 |
+| `internal/service` | Use cases called by the API (pair, rename, run automation, apply scene, …). Checks permissions. | — |
+| `internal/registry` | Areas, devices, entities (create/update/delete, naming, area assignment, visibility) | FR-04, FR-10–12 |
+| `internal/state` | In-memory current state of all entities; **event bus** (in-process pub/sub) | FR-23, G-05, G-06 |
+| `internal/adapter` | The `Adapter` interface and shared types (AC-04) | AC-04 |
+| `internal/adapter/z2m` | Z2M implementation: MQTT topic mapping, exposes → entities, commands, availability, Z2M backup | FR-01–09 |
+| `internal/broker` | Embedded mochi-mqtt broker: localhost listener, auth hook, inline client | AC-01 |
+| `internal/supervisor` | Writes the Z2M config, starts, stops and restarts Z2M, captures its logs, monitors it | G-09, NFR-05 |
+| `internal/automation` | Rule model, validation, trigger index, condition evaluator, action runner, run modes, traces | FR-30–36 |
+| `internal/scheduler` | Time, sun and delay timers; persistent pending timers; restored after restart | FR-31, FR-36, FR-42 |
+| `internal/scene` | Capture and apply scenes | FR-40 |
+| `internal/helper` | Toggle and timer helpers (they appear as normal entities) | FR-41, FR-42 |
+| `internal/history` | Recorder: coalescing, throttling, batched writes, retention purge, queries | FR-50–52, G-07 |
+| `internal/notify` | In-app notification inbox (Web Push sender in v1.x) | FR-26, FR-27 |
+| `internal/store` | SQLite connection, pragmas, migrations, transactions, `VACUUM INTO` snapshots | AC-03, AC-05, G-10 |
+| `internal/backup` | Create, verify and restore backup archives; scheduled backups; retention | FR-80–83, G-20 |
+| `internal/update` | Check for, download, verify, install and roll back releases | FR-90–93, G-21 |
+| `internal/system` | Settings, health metrics, log ring buffers, clock status, onboarding state | FR-53, FR-70–72, NFR-07, NFR-08 |
+| `internal/web` | The built PWA embedded with `go:embed` | FR-20, AC-07 |
+
+### 4.2 Dependency rules
+1. **Only `internal/adapter/z2m` knows about Z2M** (its topic names and payload formats). Everything else uses `internal/adapter` types. A CI import-lint check enforces this (AC-04).
+2. `httpapi` calls `service` only. It never calls `store` directly.
+3. `store` imports no other internal package.
+4. Packages talk through the `state` event bus or direct calls. No package imports itself in a cycle (enforced by the Go compiler).
+
+---
+
+## 5. Device adapter layer
+
+### 5.1 Adapter interface (sketch)
+```go
+package adapter
+
+type Adapter interface {
+    Name() string                                   // "zigbee"
+    Start(ctx context.Context) error                // connect; returns when ready or ctx done
+    Status() Status                                 // Starting | Ready | Degraded | Down (+ reason)
+
+    PermitJoin(ctx context.Context, d time.Duration) error
+    Devices() []Device                              // current device list with capabilities
+    Remove(ctx context.Context, deviceID string, force bool) error
+
+    Command(ctx context.Context, cmd Command) error  // set state on one device
+    Events() <-chan Event                           // StateReported, DeviceJoined, DeviceInterviewed,
+                                                    // DeviceLeft, AvailabilityChanged, ActionFired, StatusChanged
+    Backup(ctx context.Context, w io.Writer) error  // adapter-owned data (network state)
+    Restore(ctx context.Context, r io.Reader) error
+}
+
+type Device struct {
+    ID           string          // stable, protocol-level (Zigbee: IEEE "0x00158d0001a2b3c4")
+    Manufacturer, Model, Firmware string
+    PowerSource  PowerSource     // Mains | Battery
+    Capabilities []Capability    // → become entities (§5.4)
+    Supported    bool            // false = generic/unknown device
+}
+
+type Command struct {
+    DeviceID string
+    Values   map[string]any      // e.g. {"state":"ON","brightness":128,"transition":0.5}
+}
+```
+The core works only with this interface. A v1.x MQTT adapter or a future Matter or Z-Wave adapter would implement the same interface (§14).
+
+### 5.2 Z2M adapter: MQTT mapping
+Base topic: `thinha/z2m`. Each device's friendly name is its IEEE address (§5.3), so device topics are `thinha/z2m/<ieee>`.
+
+| Purpose | Topic | Direction | Notes |
+|---|---|---|---|
+| Bridge online/offline | `…/bridge/state` | Z2M → core | Retained; drives `Status()` |
+| Bridge info (coordinator, network) | `…/bridge/info` | Z2M → core | Retained; shown on the system health page |
+| Device list + exposes | `…/bridge/devices` | Z2M → core | Retained; full list; diffed against the registry |
+| Join and interview events | `…/bridge/event` | Z2M → core | `device_joined`, `device_interview`, `device_leave` |
+| Permit join | `…/bridge/request/permit_join` | core → Z2M | `{"time":120}`; reply on `…/bridge/response/permit_join` |
+| Remove device | `…/bridge/request/device/remove` | core → Z2M | `{"id":"<ieee>","force":false}` |
+| Network backup | `…/bridge/request/backup` | core → Z2M | Reply contains a zip of the data dir (base64) |
+| Device state | `…/<ieee>` | Z2M → core | JSON state report |
+| Device command | `…/<ieee>/set` | core → Z2M | JSON values |
+| Availability | `…/<ieee>/availability` | Z2M → core | `{"state":"online"|"offline"}` |
+
+Every request has a `transaction` ID. The adapter matches responses to requests, with a 10 s timeout. A timeout becomes an error in the UI.
+
+### 5.3 Z2M configuration (owned by the core)
+The `supervisor` component writes `/var/lib/thin-ha/z2m/configuration.yaml` **before every Z2M start**, from core settings (YAML is written as JSON, which is valid YAML, so no YAML library is needed). Z2M's own changes to the file are not used. The core's database is the only source of truth.
+
+| Setting | Value | Why |
+|---|---|---|
+| `mqtt.server`, `user`, `password`, `base_topic` | `mqtt://127.0.0.1:1883`, generated credentials, `thinha/z2m` | Localhost only (G-19) |
+| `serial.port`, `serial.adapter` | Detected from `/dev/serial/by-id/*` and known USB VID:PID values | FR-01 (no typed port) |
+| `advanced.network_key`, `pan_id`, `ext_pan_id`, `channel` | Generated by the core at first start, stored in `settings` | Network identity is in core backups (G-20, FR-06) |
+| `frontend.enabled` | `false` | RAM, attack surface |
+| `homeassistant.enabled` | `false` | Not used |
+| `availability.enabled` | `true`, timeouts from FR-05 | FR-05 |
+| `advanced.log_output` | `["console"]`, level `info` | Logs go to RAM through the core (G-07) |
+| `advanced.cache_state_persistent` / similar write-reducing options | Values chosen from spike S-2 | G-07 |
+| `ota.disable_automatic_update_check` | `true` | No polling; OTA only when the user starts it (FR-08) |
+| `devices.<ieee>.friendly_name` | `<ieee>` | Topics never change; user names live in the core (FR-11) |
+
+### 5.4 Mapping exposes → entities
+Z2M describes each device as a list of **exposes**. The adapter turns them into `Capability` values, and `registry` creates one entity for each capability:
+
+| Z2M expose | Entity domain | Notes |
+|---|---|---|
+| `light` (state, brightness, color_temp, color_xy/hs) | `light` | Features listed in entity attributes (dimmable, ct, color) |
+| `switch` (state) | `switch` | Plugs, relays |
+| `cover` (state, position) | `cover` | |
+| `climate` (setpoints, system_mode, local_temperature) | `climate` | TRVs, thermostats |
+| `lock` (state) | `lock` | The UI asks for confirmation before unlocking (FR-22) |
+| binary `contact`, `occupancy`, `water_leak`, `smoke`, `tamper`, … | `binary_sensor` | Device class taken from the property name |
+| numeric `temperature`, `humidity`, `illuminance`, `power`, `energy`, `voltage`, `battery`, `linkquality` | `sensor` | Unit from the expose; `linkquality` hidden by default |
+| enum `action` | `event` | Button presses become events, never state (FR-31 button trigger) |
+| anything else | not mapped in v1 | Raw values can be seen on the device page as diagnostics |
+
+**Entity ID scheme:** `<domain>.<ieee>_<property>`, e.g. `binary_sensor.0x00158d0001a2b3c4_contact`. It depends only on the device's IEEE address and the property, so it **does not change** when the user renames the device or moves it to another area (FR-11). Automations and scenes refer to entity IDs. The UI shows display names.
+
+The authoritative definitions of entity IDs and of each domain's states, attributes and commands are in [entity-model.md](entity-model.md). This table only shows how Z2M exposes map onto that model. The adapter also translates domain commands into Z2M payloads (e.g. `brightness_pct` 0–100 → `brightness` 0–254), so Z2M formats never reach the public contract.
+
+### 5.5 Reconciliation
+Each time `bridge/devices` arrives (always on connect, because it is retained):
+1. New IEEE address → create the device and its entities. They appear in the UI in "Unassigned" until the user picks an area (FR-02, FR-21).
+2. A known device whose capabilities changed (for example after a firmware or converter update) → add new entities. Missing entities are marked `unavailable` but kept, so automations that use them don't break (G-12).
+3. A known device missing from the list → mark it `removed`. It is deleted only when the user removes it (FR-04).
+
+---
+
+## 6. Data model
+
+### 6.1 SQLite tables
+| Table | Key columns | Notes |
+|---|---|---|
+| `schema_version` | `version`, `applied_at` | AC-05 |
+| `settings` | `key`, `value` (JSON) | Location, timezone, units, retention, backup schedule, Zigbee network identity, broker credentials |
+| `users` | `id`, `username`, `pw_hash`, `role` (`admin`/`user`), `created_at` | FR-60, FR-61 |
+| `sessions` | `id_hash`, `user_id`, `created_at`, `last_seen`, `user_agent`, `ip` | FR-62 |
+| `api_tokens` | `id`, `token_hash`, `user_id`, `name`, `created_at`, `last_used` | FR-63 |
+| `areas` | `id`, `name`, `sort` | |
+| `devices` | `id` (IEEE), `adapter`, `name`, `area_id`, `manufacturer`, `model`, `power_source`, `status` | |
+| `entities` | `id` (entity ID), `device_id`, `domain`, `property`, `name`, `icon`, `hidden`, `favorite`, `capabilities` (JSON) | |
+| `automations` | `id`, `name`, `enabled`, `mode`, `rule` (JSON), `rule_version`, `updated_at` | AC-06 |
+| `scenes` | `id`, `name`, `targets` (JSON), `scene_version` | FR-40 |
+| `helpers` | `id` (entity ID), `type` (`toggle`/`timer`), `config` (JSON), `state` (JSON) | FR-41, FR-42 |
+| `pending_timers` | `id`, `kind` (delay/wait/timer), `owner`, `fire_at`, `payload` (JSON) | FR-36 |
+| `traces` | `automation_id` (PK, last run only), `trace` (JSON) | FR-35 |
+| `notifications` | `id`, `created_at`, `title`, `body`, `read` | FR-26 |
+| `history_states` | `entity_id`, `ts`, `state`, `attrs` (JSON, numeric fields only) | FR-50, FR-51 |
+| `history_events` | `ts`, `kind`, `entity_id`, `data` (JSON) | FR-52 (logbook) |
+
+The current live state is **not** stored as a table that is updated on every report. It lives in memory (`state`). It is rebuilt at startup from the newest `history_states` row of each entity plus the retained and republished Z2M state. This keeps write volume low (G-07).
+
+### 6.2 Versioned payloads
+Automations, scenes and helper configs are stored as JSON with a `*_version` field. At startup, migrations bring old payloads up to the current version, so a config saved in v1.0 runs unchanged in v1.9 (G-12).
+
+### 6.3 Retention
+- `history_states` and `history_events`: purged every hour, in batches, older than `retention_days` (default 7, range 1–30, FR-50).
+- `notifications`: last 500.
+- `sessions`: expire after 30 days of inactivity.
+
+---
+
+## 7. Automation engine
+
+### 7.1 Rule format (AC-06)
+A declarative JSON document. There is no template language. Each trigger, condition and action is a typed object that is validated against a schema when saved. The authoritative spec is [rule-format.md](rule-format.md) (meaning) and [`schemas/automation.v1.json`](../schemas/automation.v1.json) (shape). This section is a summary.
+
+```json
+{
+  "version": 1,
+  "name": "Hallway light at night",
+  "mode": "restart",
+  "triggers": [
+    { "type": "state", "entity": "binary_sensor.0x00158d0001a2b3c4_occupancy", "to": "on" }
+  ],
+  "conditions": [
+    { "type": "sun", "after": "sunset", "before": "sunrise" },
+    { "type": "state", "entity": "toggle.guest_mode", "is": "off" }
+  ],
+  "actions": [
+    { "type": "command", "entity": "light.0x0017880102a1b2c3_light", "command": "turn_on", "params": { "brightness_pct": 40 } },
+    { "type": "wait", "until": { "type": "state", "entity": "binary_sensor.0x00158d0001a2b3c4_occupancy", "is": "off", "for": "2m" }, "timeout": "1h", "on_timeout": "continue" },
+    { "type": "command", "entity": "light.0x0017880102a1b2c3_light", "command": "turn_off" }
+  ]
+}
+```
+
+Supported types in v1 (FR-31–33):
+- **Triggers:** `state` (from/to/for), `event` (button press or timer finished), `time` (at, weekdays), `sun` (sunrise/sunset ± offset), `numeric` (crossing above/below, for).
+- **Conditions:** `state`, `numeric`, `time` (window and weekdays), `sun`, `and`, `or`, `not`.
+- **Actions:** `command` (any domain command, including helpers: `toggle.*` on/off, `timer.*` start/pause/cancel), `scene`, `delay`, `wait` (until a condition becomes true, with a timeout), `notify`, `if` (conditions → then/else action lists).
+
+The visual editor (FR-30) produces and edits exactly this format. Export and import of automation templates (FR-37, v1.x) uses the same format, with entity placeholders.
+
+### 7.2 Execution model
+- **Trigger index:** a map `entity_id → []trigger refs`, rebuilt when an automation is saved. A state change event looks up only the triggers indexed for that entity (O(1)), not every automation. This keeps G-06 within target as the number of automations grows (G-22).
+- **Time and sun triggers** are registered in the `scheduler`. It keeps one min-heap of fire times and recalculates sun times every day at 00:05 local time and whenever the location changes.
+- **`for` durations** (state or numeric condition holding for N minutes) use scheduler timers that are cancelled if the state changes before they fire.
+- **Runs:** each run is a goroutine with a context. Mode `single`: a new trigger is ignored while a run is in progress (and noted in the trace). Mode `restart`: the running context is cancelled and a new run starts (FR-34).
+- **Commands** go `automation → service → adapter.Command` without waiting for device confirmation. The action is done once the command has been dispatched (G-06 measures to dispatch).
+- **Loop protection:** if the same automation runs more than 20 times in 10 s, it is paused, and a notification and log entry are created.
+
+### 7.3 Persistence across restarts (FR-36)
+- When a run reaches `delay`, `wait` or `timer`, a `pending_timers` row is written (one small write) with `fire_at` and enough data to continue (automation ID and action index).
+- At startup, after the adapter is ready (or after a 60 s timeout), the scheduler loads the pending timers. Timers whose time has not come yet are re-armed. Timers that expired while the core was down by **≤ 5 min** fire immediately. Timers that are older than that are dropped, and the drop is logged in the trace. This avoids surprising actions after long outages.
+- `wait` rows keep their remaining timeout and re-subscribe to their condition.
+
+### 7.4 Traces (FR-35)
+Each run builds an in-memory trace: what triggered it, the result of each condition, and each action with its start, end and outcome. When the run ends, the trace replaces the previous one in `traces` (one row per automation, last run only), so traces cost one write per run.
+
+---
+
+## 8. Key flows
+
+### 8.1 Startup (target ≤ 15 s, G-04)
+```
+systemd ─► core
+  1. open SQLite, run migrations                         (~50 ms)
+  2. load registry, automations, scenes, helpers          (~50 ms)
+  3. start broker (127.0.0.1)                             (~10 ms)
+  4. start HTTP server → UI reachable, shows "Zigbee starting…"
+  5. sd_notify(READY=1)                                   (core ready ≤ 1 s)
+  6. supervisor: detect coordinator, write Z2M config, spawn Z2M
+  7. Z2M → bridge/state=online, bridge/devices (retained)
+  8. adapter: reconcile devices, status = Ready           (≤ 12 s, spike S-4)
+  9. scheduler: restore pending timers; automation engine enabled
+```
+Automations whose triggers depend on device state are enabled at step 9. Time and sun triggers are enabled at step 2. The UI works from step 4, and devices show as unavailable until step 8.
+
+### 8.2 Pairing (FR-02, FR-03)
+```
+UI "Add device" ─► POST /api/v1/zigbee/permit_join {seconds:120}
+  service ─► adapter.PermitJoin ─► MQTT bridge/request/permit_join
+  UI shows countdown (WS pushes remaining time)
+Device reset ─► Z2M: bridge/event device_joined ─► adapter Event DeviceJoined ─► UI "Found device…"
+Z2M interview ─► bridge/event device_interview(successful) ─► bridge/devices (updated)
+  adapter reconcile ─► registry creates device + entities ─► UI "Name it / choose area"
+```
+
+### 8.3 UI command → device (G-05: p95 ≤ 250 ms to dispatch)
+```
+Tap ─► WS {"id":9,"type":"command","entity":"light.…","command":"turn_on"}   (ws-protocol.md §3.3)
+  httpapi (auth already done for the session) ─► service (role check)
+  ─► adapter/z2m: map entity property → JSON ─► inline publish …/<ieee>/set
+  ─► Z2M ─► coordinator                                           [G-05 measured up to here]
+Device reports ─► …/<ieee> ─► adapter Event StateReported ─► state ─► WS push to all clients (FR-23)
+```
+The UI shows the change right away (optimistic update) and confirms it, or rolls it back, when the reported state arrives (timeout 5 s → error toast).
+
+### 8.4 Device report → automation (G-06: p95 ≤ 100 ms)
+```
+Z2M publishes …/<ieee> ─► broker inline subscriber ─► adapter decode ─► Event
+  ─► state.Apply (diff old/new, per entity) ─► bus.Publish(StateChanged…)
+       ├─► automation: trigger index lookup ─► conditions ─► actions dispatched   [G-06 ends]
+       ├─► history recorder (buffered, §9)
+       └─► httpapi WS fan-out
+```
+Only real changes are published as `StateChanged`. Repeated identical reports update `last_seen`/availability only.
+
+### 8.5 Backup & restore (FR-80–82, G-20)
+**Backup** (manual, scheduled, or before an update):
+1. Ask Z2M for a network backup (`bridge/request/backup`) → zip of its data dir, including `coordinator_backup.json`.
+2. `VACUUM INTO` a snapshot of the SQLite database (consistent, online). If the user chose to exclude history, the history tables are emptied in the snapshot.
+3. Write `thin-ha-<ts>.tar.gz` with `manifest.json` (thin-HA version, schema version, Z2M version, coordinator family, created at, sha256 of each part), `db.sqlite`, `z2m.zip`, `tls/` (optional).
+4. Keep the last N (FR-82). The user can download it from the UI.
+
+**Restore** (from the onboarding wizard or settings):
+1. Upload → check the manifest and hashes → refuse it if the backup's schema version is newer than the running version.
+2. Stop the automation engine and stop Z2M (supervisor).
+3. Replace the DB with the snapshot. Migrations bring it up to the current schema.
+4. Replace the Z2M data dir with the backed-up one. Regenerate the config from the restored `settings` (network key and PAN IDs come from the backup).
+5. Start Z2M. With a coordinator of the same family, zigbee-herdsman restores the network from `coordinator_backup.json`, so devices keep working without re-pairing (spike S-3).
+6. Restart the core process (systemd brings it back) so everything starts in a clean state.
+
+### 8.6 Update with rollback
+Serves FR-90–93 and G-21. The overview is in §16. The package format and verification steps are in [package.md](package.md).
+```
+1. Admin clicks Update (or uploads a release file, FR-93)
+2. download to /var/lib/thin-ha/update/, run package verification (package.md §5.3:
+   signature, file hashes, arch, min_upgrade_from, channel, free disk)
+3. full backup (§8.5) tagged "pre-update-<from>-<to>"
+4. extract to /opt/thin-ha/releases/<new>/        (needs write access: done by a
+                                                    privileged helper unit, see below)
+5. atomic symlink switch: current → releases/<new>
+6. systemctl restart thin-ha
+7. new version starts, runs migrations, must reach:
+     /health = ok  AND  adapter Ready (or "no coordinator" if none attached)
+   within 90 s
+8a. success → mark the update done, remove releases older than the previous one
+8b. failure / crash loop → thin-ha-rollback.service:
+     symlink back to the old release, restore the DB snapshot from step 3 (forward-only
+     migrations may have run), restart → old version running in ≤ 2 min, notification created
+```
+Because `/opt` is read-only for the service, steps 4–5 and the rollback are done by a small **oneshot root unit** (`thin-ha-update@.service`), started over a narrow polkit rule that allows the `thinha` user to start only this unit ([package.md §3](package.md#3-archive-layout)). The rollback is triggered by a health-check timer unit (`thin-ha-healthcheck.timer`, 90 s after the update) that runs `thin-ha update --verify-or-rollback`.
+
+### 8.7 Coordinator unplugged / replugged (G-09: ≤ 60 s)
+```
+USB removed ─► Z2M exits with an error (or bridge/state=offline)
+  supervisor sees the process exit ─► adapter Status=Down ─► UI banner, entities "unavailable"
+  supervisor restart loop: backoff 2 s, 4 s, 8 s … capped at 15 s; each attempt first checks
+  that /dev/serial/by-id/<coordinator> exists
+USB re-inserted ─► next attempt starts Z2M ─► bridge online ─► reconcile ─► Ready
+```
+
+---
+
+## 9. Persistence & SD-wear strategy (G-07 ≤ 50 MB/day, G-10)
+
+| Source | Strategy | Expected budget (50 devices) |
+|---|---|---|
+| History states | Coalesce in memory, flush every **30 s** or every 500 rows in one transaction. Numeric values are stored only if they changed by more than a **deadband** (default: 0.2 °C, 1 % RH, 1 % power, 5 lx) **or** 15 min have passed since the last stored value. Binary and enum states are always stored. | ≤ 20 MB/day |
+| Logbook events | Same batch as above | ≤ 3 MB/day |
+| Traces | One row per automation run, replaced | ≤ 3 MB/day |
+| Pending timers | One write per delay/wait start, deleted when done | negligible |
+| SQLite WAL | `wal_autocheckpoint` 1000 pages; the batching above keeps checkpoints rare | included above |
+| Core logs | RAM ring buffer + journald volatile | 0 |
+| Z2M | Console logs only; disk-write options chosen from spike S-2 | ≤ 15 MB/day (S-2 target) |
+| Backups | Daily, compressed (history optional) | ~1–5 MB/day |
+
+On SIGTERM (normal stop or update), the recorder flushes before exiting. On a power cut, at most 30 s of history is lost. This is acceptable, because history is not a source of truth. Configuration writes (automations, settings, registry) are separate, immediate transactions (G-10).
+
+---
+
+## 10. Security architecture (G-19, NFR-06)
+
+| Layer | Measure |
+|---|---|
+| Network | HTTPS on 443 with a self-signed ECDSA cert (FR-64); HTTP on 80 only redirects (unless the user opts in); broker on 127.0.0.1 only |
+| Authentication | First admin created at onboarding (no defaults, FR-60); argon2id hashes; login rate limit of 10 failures / 5 min / IP, then a 15 min lockout (FR-65) |
+| Sessions | Random 256-bit ID, only the hash is stored; `HttpOnly; Secure; SameSite=Strict`; 30-day idle expiry; list and revoke (FR-62) |
+| API | Every route needs a session or a bearer token except `GET /health` (which returns status and version only) (FR-102) |
+| CSRF | Requests that change state over cookies must have a matching `Origin`, or `Sec-Fetch-Site: same-origin` |
+| Authorization | Role check in `service` (not in handlers), so the REST and WS paths can't differ (FR-61) |
+| Process | Non-root `thinha` user; systemd sandboxing (§3.2); access only to serial devices; writes only to `/var/lib/thin-ha` |
+| Updates | Signed releases (ed25519); privileged install steps limited to one oneshot unit |
+| Secrets | Broker credentials and the Zigbee network key live in `settings` (in the DB and in backups); never logged; backup encryption in v1.x (FR-83) |
+| Z2M | Never exposed: frontend disabled, no LAN-facing listeners |
+
+---
+
+## 11. Failure-handling matrix (G-08, G-09)
+
+| Failure | Detection | Recovery | Target |
+|---|---|---|---|
+| Core panics or hangs | Process exit / missed systemd watchdog ping (30 s) | systemd restarts (`Restart=always`), Z2M is killed with it and restarted by the new core | ≤ 45 s |
+| Z2M crashes | Child process exit | supervisor restarts it with backoff (2 → 15 s cap); after 5 failures in 10 min → adapter `Degraded`, UI banner, keep retrying every 60 s | ≤ 30 s typical |
+| Z2M stuck (alive, unresponsive) | No reply to a `bridge/request/health_check` probe every 60 s (2 misses) | supervisor kills and restarts it | ≤ 3 min |
+| Coordinator unplugged | Z2M exits / bridge offline | §8.7 | ≤ 60 s after replug |
+| Device offline | Z2M availability | Entity `unavailable`; automations that use it skip with a trace note | FR-05 timeouts |
+| Power loss | — (boot) | WAL recovery on open; pending timers restored; ≤ 30 s of history lost | ≤ G-04 after boot |
+| Disk nearly full (> 90 %) | `system` checks every 10 min | Notification; history purge shortened to 1 day; scheduled backups paused | — |
+| Disk full / DB write fails | Write error | Read-only mode: control still works (in memory), config changes are refused with a clear error, notification | — |
+| Clock not synchronized | timesyncd status | Banner warning; time triggers still run on the local clock (NFR-08) | — |
+| Failed update | Health check timer | Automatic rollback (§8.6) | ≤ 2 min |
+| Automation loop | Rate limit (§7.2) | Automation paused + notification | ≤ 10 s |
+
+---
+
+## 12. Observability (NFR-07)
+
+- **`GET /health`** (no auth): `{"status":"ok|degraded|down","version":"1.0.0","uptime_s":…}`. Used by the update health check.
+- **System health page** (admin): version, uptime, CPU, RSS of the core and Z2M (from `/proc`), disk usage and bytes written today (from `/proc/<pid>/io`, so users can check G-07 themselves), coordinator type, firmware and channel, device counts (online/offline), clock status, last backup.
+- **Logs:** two ring buffers (core, Z2M), filtered by level and downloadable (FR-53).
+- **Diagnostics bundle** (v1.x): logs + health snapshot + redacted settings.
+
+---
+
+## 13. Traceability (v1 MUST → components)
+
+| Requirements | Components |
+|---|---|
+| FR-01–06 (Zigbee) | `adapter/z2m`, `supervisor`, `broker`, `registry`, `backup` |
+| FR-10–12 (data model) | `registry`, `state`, `store` |
+| FR-20–26 (UI) | `web`, `httpapi` (WS), `state`, `notify`, `history` |
+| FR-30–36 (automations) | `automation`, `scheduler`, `service` |
+| FR-40–42 (scenes, helpers) | `scene`, `helper`, `scheduler` |
+| FR-50–53 (history, logs) | `history`, `system` |
+| FR-60–65 (users, security) | `auth`, `httpapi`, `service` |
+| FR-70–72 (setup) | `system`, `supervisor` (coordinator detection), OS avahi |
+| FR-80–82 (backup) | `backup`, `store`, `adapter/z2m` |
+| FR-90–93 (updates) | `update`, systemd helper units (§16, [package.md](package.md)) |
+| FR-100–102 (API) | `httpapi`, `api/openapi.yaml` |
+| NFR-03, NFR-04 | `history`, `store` (§9) |
+| NFR-05 | systemd unit, `supervisor` (§11) |
+| NFR-06 | `auth`, `httpapi`, systemd sandbox (§10) |
+| NFR-07 | `system`, `/health` (§12) |
+| NFR-08 | `system`, `scheduler` |
+| AC-01 | §3.1 (core + Z2M only) |
+| AC-02 | §3, stack.md §2.10 (no containers) |
+| AC-03 | `store` (SQLite) |
+| AC-04 | `adapter` interface, import-lint rule (§4.2) |
+| AC-05 | `store` migrations, versioned payloads (§6.2) |
+| AC-06 | Rule format (§7.1) |
+| AC-07 | `web` (`go:embed`) |
+| AC-08 | No plugin loading anywhere |
+| AC-09 | Release tarball (stack.md §2.10) |
+
+---
+
+## 14. Extensibility
+
+- **MQTT adapter (v1.x, FR-103):** a second `Adapter` implementation in `internal/adapter/mqtt`. It reuses the embedded broker (adds an optional LAN listener with separate credentials) and maps devices that use HA-style MQTT discovery or Tasmota topics into the same `Device`/`Capability` model. Nothing above the adapter layer changes.
+- **HA-compatible discovery export (v1.x):** a bus subscriber that publishes HA MQTT discovery and state topics, so thin-HA entities can be seen from other systems.
+- **Matter / Z-Wave (Later):** would come as new adapters, probably each with its own helper process (python-matter-server or Z-Wave JS). That needs a recorded change to AC-01 at that time.
+- **New entity domains:** added in `adapter` (mapping), `registry` (domain definition), the UI (control), and in automation and scene validation. Additive only (G-12).
+
+---
+
+## 15. Repository layout
+
+```
+thin-ha/
+  cmd/thin-ha/              # main, subcommands
+  internal/
+    adapter/  adapter/z2m/
+    auth/ automation/ backup/ broker/ helper/ history/ httpapi/
+    notify/ registry/ scene/ scheduler/ service/ state/ store/
+    supervisor/ system/ update/ web/
+  api/openapi.yaml          # public API contract
+  migrations/               # numbered SQL files (embedded)
+  web/                      # Svelte app (src/, public/, vite.config.ts)
+  sim/                      # Z2M-protocol simulator
+  bench/                    # G-xx benchmark scripts
+  packaging/                # install.sh, systemd units, versions.env, release scripts
+  docs/                     # requirements.md, arch.md, stack.md, versioning.md, package.md,
+                            # dependencies.md, acceptance/
+```
+
+---
+
+## 16. Release & update mechanism
+
+thin-HA updates itself as **one unit**: the core, Node.js and Z2M are always updated together from one signed package. There is no separate package manager on the device, and `apt` never touches thin-HA. Only the OS is updated by `apt`.
+
+```
+ release index (signed, per channel) ──daily check──► update component ──► UI: "1.4.0 available" + notes
+                                                             │  admin clicks Update / uploads file
+                                                             ▼
+         verify package (signature, hashes, version rules) ─► pre-update backup (DB snapshot + Z2M data)
+                                                             ▼
+         install side by side: /opt/thin-ha/releases/<new>  ─► switch `current` symlink ─► restart
+                                                             ▼
+         health gate (≤ 90 s: /health ok + adapter ready) ──ok──► done; prune old releases
+                                                             └─fail─► roll back: old symlink + restore DB snapshot (≤ 2 min)
+```
+
+| Aspect | Design | Reference |
+|---|---|---|
+| Version numbers | SemVer. Only a MAJOR may break the public contract. Minors at most once per quarter. | [versioning.md](versioning.md), G-11, G-12 |
+| Package | One self-contained `thin-ha_<ver>_linux-arm64.tar.gz` with a signed manifest | [package.md](package.md), AC-09 |
+| Discovery | Daily check of a signed per-channel index (`stable` default, `beta` opt-in). Can be turned off. Sends no identifying data. | [package.md §6](package.md#6-release-index-online-updates), NFR-11 |
+| Trigger | Admin only. Never automatic. | FR-90 |
+| Offline | Upload the package file in the UI, or `thin-ha update <file>` | FR-93 |
+| Trust | ed25519 signature checked with keys compiled into the binary, plus per-file hashes, before anything is installed | [package.md §5](package.md#5-signing--verification), NFR-06 |
+| Upgrade path | Direct within a major. Crossing a major requires the latest minor first (`min_upgrade_from`). | [versioning.md §5](versioning.md#5-compatibility--upgrade-paths) |
+| Data | Automatic pre-update backup. Forward-only migrations run at the first start of the new version. | §8.5, AC-05 |
+| Safety | Two releases kept on disk. Health gate plus automatic rollback. | §8.6, G-21 |
+| Privilege | The service cannot write to `/opt`. One oneshot root unit, allowed by a narrow polkit rule, does the install, switch and rollback. | §8.6, NFR-06 |
+| Bundled components | Z2M and Node.js upgrades ship only in MINOR releases (PATCH only for security), behind the adapter regression gate | [stack.md §5](stack.md#5-version-pinning--upgrade-policy) |

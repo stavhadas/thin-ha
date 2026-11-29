@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add device — thin-HA mock</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="stage">
+  <div class="annot">
+    <b>Add device (pairing)</b>
+    One screen that walks through the whole pairing flow. Pairing stays open for 120 s with a visible countdown; several devices can be added in one go. Target ≤ 3 min per device (G-16).
+    <div class="state-switch" style="margin-top:6px">
+      <button data-s="scan">1 Listening</button><button data-s="found">2 Found</button><button data-s="name">3 Name &amp; room</button><button data-s="unsupported">Unsupported</button><button data-s="timeout">Nothing found</button>
+    </div>
+  </div>
+
+  <div class="frame">
+    <div class="top"><a class="back" href="home.html">‹</a><h1>Add device</h1></div>
+
+    <!-- 1 -->
+    <div data-state="scan" class="content">
+      <div class="center">
+        <div class="big">1:47</div>
+        <p class="muted">Listening for new devices…</p>
+      </div>
+      <div class="card">
+        <b>Put your device in pairing mode</b>
+        <ul class="small" style="padding-left:18px; margin:6px 0">
+          <li><b>Bulb:</b> switch it off and on 5 times</li>
+          <li><b>Sensor / button:</b> hold its button ~5 s until the LED blinks</li>
+          <li><b>Plug:</b> hold its button ~5 s</li>
+        </ul>
+        <span class="small muted">Keep it within a few metres of the hub for the first pairing.</span>
+      </div>
+      <div class="spacer"></div>
+      <a class="btn block" href="#found">(mock) a device appears →</a>
+      <div class="spacer"></div>
+      <a class="btn block" href="home.html">Stop</a>
+    </div>
+
+    <!-- 2 -->
+    <div data-state="found" class="content">
+      <div class="center"><div class="big" style="font-size:28px">1:12</div><p class="muted small">Still listening</p></div>
+      <div class="list">
+        <div><span class="ico">💡</span><span class="grow"><b>Philips Hue White Ambiance</b><br><span class="small muted">Setting up… (interview)</span></span><span class="badge">⏳</span></div>
+        <a href="#name"><span class="ico">🚪</span><span class="grow"><b>Aqara door sensor</b><br><span class="small muted">Ready</span></span><span class="badge ok">✓ Name it</span></a>
+      </div>
+    </div>
+
+    <!-- 3 -->
+    <div data-state="name" class="content">
+      <div class="card row"><span style="font-size:28px">🚪</span><span class="grow"><b>Aqara door and window sensor</b><br><span class="small muted">MCCGQ11LM · battery 100%</span></span></div>
+      <div class="field"><label>Name</label><input value="Front door"></div>
+      <div class="field"><label>Room</label>
+        <div class="chips"><span class="chip">Living room</span><span class="chip active">Hallway</span><span class="chip">Kitchen</span><span class="chip">＋ New room</span></div>
+      </div>
+      <div class="field"><label>This device provides</label>
+        <div class="list">
+          <div><span class="grow">Door (open / closed)</span><span class="toggle on"></span></div>
+          <div><span class="grow">Battery</span><span class="muted small">hidden</span><span class="toggle"></span></div>
+          <div><span class="grow">Signal strength</span><span class="muted small">hidden</span><span class="toggle"></span></div>
+        </div>
+      </div>
+      <a class="btn primary block" href="#scan">Save &amp; add another</a>
+      <div class="spacer"></div>
+      <a class="btn block" href="home.html">Save &amp; done</a>
+    </div>
+
+    <!-- unsupported -->
+    <div data-state="unsupported" class="content">
+      <div class="banner warn"><b>Paired, but not fully supported.</b><br>“TS0601 _TZE200_abcd” joined the network, but thin-HA doesn't know how to control it yet.</div>
+      <p class="small muted">It stays in your device list. Raw values are visible on its device page. Support may come with a later update.</p>
+      <a class="btn block" href="#scan">Add another device</a>
+      <div class="spacer"></div>
+      <a class="btn danger block" href="#scan">Remove this device</a>
+    </div>
+
+    <!-- timeout -->
+    <div data-state="timeout" class="content">
+      <div class="center"><div style="font-size:44px">🤔</div><h3>No device found</h3></div>
+      <ul class="small" style="padding-left:18px">
+        <li>Make sure the device is in pairing mode (LED blinking).</li>
+        <li>Bring it closer to the hub.</li>
+        <li>Reset it — the manual usually says how.</li>
+      </ul>
+      <a class="btn primary block" href="#scan">Try again</a>
+    </div>
+  </div>
+
+  <div class="annot">
+    <b>Covers</b> FR-02 (permit join + countdown), FR-03 (interview → entities), FR-04 (name, room, remove). API: <code>startPermitJoin</code>, <code>stopPermitJoin</code>, WS topic <code>zigbee</code> (<code>permit_join</code>, <code>device_joined</code>, <code>device_interviewed</code>), <code>updateDevice</code>, <code>updateEntity</code>, <code>removeDevice</code>.
+    <div class="nav"><a href="index.html">← All screens</a><a href="home.html">Home →</a></div>
+  </div>
+</div>
+<script src="mock.js"></script>
+</body>
+</html>

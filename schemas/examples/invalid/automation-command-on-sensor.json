@@ -1,0 +1,2 @@
+{ "version": 1, "name": "Sensors take no commands", "triggers": [ { "type": "time", "at": "07:00" } ],
+  "actions": [ { "type": "command", "entity": "sensor.0x00158d0001a2b3c4_temperature", "command": "turn_on" } ] }

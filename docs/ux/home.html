@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home — thin-HA mock</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="stage">
+  <div class="annot">
+    <b>Home</b>
+    Generated automatically: Favorites first, then one section per area, then “Unassigned”. Tap a tile = toggle (lights, switches, toggles). Tap ⋯ or long-press = details. Live updates over WebSocket.
+    <div class="state-switch" style="margin-top:6px">
+      <button data-s="phone">Phone</button><button data-s="wide">Desktop</button><button data-s="zigbee-down">Zigbee down</button><button data-s="empty">Empty (new install)</button>
+    </div>
+  </div>
+
+  <!-- ───── phone ───── -->
+  <div data-state="phone">
+    <div class="frame">
+      <div class="top"><h1>Home</h1><a class="btn small" href="add-device.html#scan">＋ Add</a></div>
+      <div class="content">
+        <h2>Favorites</h2>
+        <div class="grid">
+          <a class="tile on" href="entity-light.html"><span class="ico">💡</span><span class="name">Hallway ceiling</span><span class="state">On · 40%</span><span class="more">⋯</span></a>
+          <a class="tile" href="#phone"><span class="ico">🔌</span><span class="name">Coffee machine</span><span class="state">Off</span></a>
+          <a class="tile" href="entity-sensor.html"><span class="ico">🌡</span><span class="name">Living room</span><span class="state">21.4 °C · 48%</span></a>
+          <a class="tile" href="scenes.html"><span class="ico">🎬</span><span class="name">Evening</span><span class="state">Scene</span></a>
+        </div>
+
+        <h2>Living room</h2>
+        <div class="grid">
+          <a class="tile on" href="#phone"><span class="ico">💡</span><span class="name">Floor lamp</span><span class="state">On · 2700 K</span></a>
+          <a class="tile" href="#phone"><span class="ico">🪟</span><span class="name">Blinds</span><span class="state">Closed</span></a>
+          <a class="tile" href="#phone"><span class="ico">🔥</span><span class="name">Radiator</span><span class="state">Heat · 20.5 °C</span></a>
+          <a class="tile unavailable" href="#phone"><span class="ico">💡</span><span class="name">Reading lamp</span><span class="state">⚠ Unavailable</span></a>
+        </div>
+
+        <h2>Hallway</h2>
+        <div class="grid">
+          <a class="tile" href="entity-sensor.html"><span class="ico">🚶</span><span class="name">Motion</span><span class="state">Clear · 4 min ago</span></a>
+          <a class="tile" href="#phone"><span class="ico">🚪</span><span class="name">Front door</span><span class="state">Closed</span></a>
+          <a class="tile" href="#phone"><span class="ico">🔒</span><span class="name">Front lock</span><span class="state">Locked</span></a>
+          <a class="tile" href="#phone"><span class="ico">👤</span><span class="name">Guest mode</span><span class="state">Off</span></a>
+        </div>
+      </div>
+      <nav class="tabs">
+        <a href="home.html" class="active"><span class="ico">⌂</span>Home</a>
+        <a href="automations.html"><span class="ico">⚡</span>Automations</a>
+        <a href="inbox.html"><span class="ico">✉</span>Inbox <span class="count">2</span></a>
+        <a href="settings.html#general"><span class="ico">⚙</span>Settings</a>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ───── desktop ───── -->
+  <div data-state="wide">
+    <div class="frame wide">
+      <nav class="rail">
+        <b style="padding:6px 12px 14px">thin-HA</b>
+        <a href="home.html#wide" class="active">⌂ Home</a>
+        <a href="automations.html">⚡ Automations</a>
+        <a href="scenes.html">🎬 Scenes</a>
+        <a href="inbox.html">✉ Inbox (2)</a>
+        <a href="settings.html#general">⚙ Settings</a>
+      </nav>
+      <div style="flex:1; display:flex; flex-direction:column">
+        <div class="top"><h1>Home</h1><a class="btn small" href="add-device.html#scan">＋ Add device</a></div>
+        <div class="content">
+          <h2>Favorites</h2>
+          <div class="grid">
+            <a class="tile on" href="entity-light.html"><span class="ico">💡</span><span class="name">Hallway ceiling</span><span class="state">On · 40%</span></a>
+            <a class="tile" href="#wide"><span class="ico">🔌</span><span class="name">Coffee machine</span><span class="state">Off</span></a>
+            <a class="tile" href="entity-sensor.html"><span class="ico">🌡</span><span class="name">Living room</span><span class="state">21.4 °C · 48%</span></a>
+            <a class="tile" href="scenes.html"><span class="ico">🎬</span><span class="name">Evening</span><span class="state">Scene</span></a>
+          </div>
+          <h2>Living room</h2>
+          <div class="grid">
+            <a class="tile on" href="#wide"><span class="ico">💡</span><span class="name">Floor lamp</span><span class="state">On · 2700 K</span></a>
+            <a class="tile" href="#wide"><span class="ico">🪟</span><span class="name">Blinds</span><span class="state">Closed</span></a>
+            <a class="tile" href="#wide"><span class="ico">🔥</span><span class="name">Radiator</span><span class="state">Heat · 20.5 °C</span></a>
+            <a class="tile unavailable" href="#wide"><span class="ico">💡</span><span class="name">Reading lamp</span><span class="state">⚠ Unavailable</span></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───── zigbee down ───── -->
+  <div data-state="zigbee-down">
+    <div class="frame">
+      <div class="top"><h1>Home</h1></div>
+      <div class="content">
+        <div class="banner err"><b>Zigbee is not running.</b> The USB stick may be unplugged. Retrying… <a href="settings.html#system">Details</a></div>
+        <h2>Favorites</h2>
+        <div class="grid">
+          <a class="tile unavailable" href="#zigbee-down"><span class="ico">💡</span><span class="name">Hallway ceiling</span><span class="state">⚠ Unavailable</span></a>
+          <a class="tile unavailable" href="#zigbee-down"><span class="ico">🔌</span><span class="name">Coffee machine</span><span class="state">⚠ Unavailable</span></a>
+          <a class="tile" href="#zigbee-down"><span class="ico">👤</span><span class="name">Guest mode</span><span class="state">Off</span></a>
+          <a class="tile" href="scenes.html"><span class="ico">🎬</span><span class="name">Evening</span><span class="state">Scene</span></a>
+        </div>
+        <p class="muted small">Helpers (toggles, timers) keep working without Zigbee.</p>
+      </div>
+      <nav class="tabs">
+        <a href="home.html" class="active"><span class="ico">⌂</span>Home</a>
+        <a href="automations.html"><span class="ico">⚡</span>Automations</a>
+        <a href="inbox.html"><span class="ico">✉</span>Inbox</a>
+        <a href="settings.html#general"><span class="ico">⚙</span>Settings</a>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ───── empty ───── -->
+  <div data-state="empty">
+    <div class="frame">
+      <div class="top"><h1>Home</h1></div>
+      <div class="content center">
+        <div class="spacer"></div><div class="spacer"></div>
+        <div style="font-size:48px">🏠</div>
+        <h3>No devices yet</h3>
+        <p class="muted">Put your first Zigbee device in pairing mode, then tap the button.</p>
+        <div class="spacer"></div>
+        <a class="btn primary block" href="add-device.html#scan">Add your first device</a>
+      </div>
+      <nav class="tabs">
+        <a href="home.html" class="active"><span class="ico">⌂</span>Home</a>
+        <a href="automations.html"><span class="ico">⚡</span>Automations</a>
+        <a href="inbox.html"><span class="ico">✉</span>Inbox</a>
+        <a href="settings.html#general"><span class="ico">⚙</span>Settings</a>
+      </nav>
+    </div>
+  </div>
+
+  <div class="annot">
+    <b>Covers</b> FR-05 (unavailable shown), FR-20, FR-21 (areas + favorites), FR-22 (tap to toggle), FR-23 (live). API: <code>subscribe_states</code>, <code>command</code>, <code>listAreas</code>.
+    <div class="nav"><a href="index.html">← All screens</a><a href="entity-light.html">Light details →</a></div>
+  </div>
+</div>
+<script src="mock.js"></script>
+</body>
+</html>

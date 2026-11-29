@@ -1,0 +1,2 @@
+{ "version": 1, "name": "Both colour modes", "triggers": [ { "type": "time", "at": "07:00" } ],
+  "actions": [ { "type": "command", "entity": "light.0x0017880102a1b2c3_light", "command": "turn_on", "params": { "rgb": [1, 2, 3], "color_temp_kelvin": 3000 } } ] }

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thin-ha.invalid/schemas/scene.v1.json",
+  "title": "thin-HA scene document, scene format 1",
+  "description": "Semantics in docs/rule-format.md §7.",
+  "type": "object",
+  "properties": {
+    "version": { "const": 1 },
+    "name": { "$ref": "common.json#/$defs/name" },
+    "targets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/target" },
+      "minItems": 1,
+      "maxItems": 100
+    }
+  },
+  "required": ["version", "name", "targets"],
+  "additionalProperties": false,
+  "$defs": {
+    "target": {
+      "type": "object",
+      "allOf": [{ "$ref": "command.v1.json#/$defs/targeted" }],
+      "unevaluatedProperties": false
+    }
+  }
+}

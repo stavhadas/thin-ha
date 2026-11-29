@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings — thin-HA mock</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="stage">
+  <div class="annot">
+    <b>Settings</b>
+    One list of sections; each opens its own page. Users with the <i>user</i> role see only General (read-only), Helpers (read-only) and their own account.
+    <div class="state-switch" style="margin-top:6px">
+      <button data-s="general">Menu</button><button data-s="devices">Devices</button><button data-s="areas">Rooms</button><button data-s="helpers">Helpers</button><button data-s="users">Users</button><button data-s="backups">Backups</button><button data-s="system">System health</button><button data-s="logs">Logs</button>
+    </div>
+  </div>
+
+  <div class="frame">
+    <!-- menu -->
+    <div data-state="general">
+      <div class="top"><h1>Settings</h1></div>
+      <div class="content">
+        <div class="list">
+          <a href="#devices" class="chev"><span class="grow">📟 Devices <span class="small muted">42 · 1 offline</span></span></a>
+          <a href="#areas" class="chev"><span class="grow">🚪 Rooms</span></a>
+          <a href="#helpers" class="chev"><span class="grow">👤 Helpers <span class="small muted">toggles &amp; timers</span></span></a>
+        </div>
+        <div class="spacer"></div>
+        <div class="list">
+          <div><span class="grow">📍 Location<br><span class="small muted">Tel Aviv · Asia/Jerusalem</span></span><span class="muted">›</span></div>
+          <div><span class="grow">📏 Units</span><span class="muted">Metric ›</span></div>
+          <div><span class="grow">🕘 Keep history for</span><span class="muted">7 days ›</span></div>
+        </div>
+        <div class="spacer"></div>
+        <div class="list">
+          <a href="#users" class="chev"><span class="grow">👥 Users &amp; access <span class="small muted">3 users · 1 API token</span></span></a>
+          <a href="#backups" class="chev"><span class="grow">💾 Backups <span class="small muted">last: today 03:00</span></span></a>
+          <a href="update.html#available" class="chev"><span class="grow">⬆ Updates <span class="badge warn">1.4.0 available</span></span></a>
+          <a href="#system" class="chev"><span class="grow">🩺 System health <span class="badge ok">OK</span></span></a>
+          <a href="#logs" class="chev"><span class="grow">📜 Logs</span></a>
+          <div><span class="grow">🔐 HTTPS certificate<br><span class="small muted">Self-signed · thin-ha.local</span></span><span class="muted">›</span></div>
+        </div>
+        <div class="spacer"></div>
+        <div class="list"><a href="login.html"><span class="grow">Log out</span></a></div>
+        <p class="small muted center">thin-HA 1.3.2 · stable channel</p>
+      </div>
+    </div>
+
+    <!-- devices -->
+    <div data-state="devices">
+      <div class="top"><a class="back" href="#general">‹</a><h1>Devices</h1><a class="btn small" href="add-device.html#scan">＋ Add</a></div>
+      <div class="content">
+        <div class="list">
+          <div><span>💡</span><span class="grow"><b>Reading lamp</b><br><span class="small muted">Living room · IKEA LED1836G9</span></span><span class="badge err">offline 3 h</span></div>
+          <div><span>💡</span><span class="grow"><b>Hallway ceiling</b><br><span class="small muted">Hallway · Philips LWA017 · mains</span></span><span class="badge ok">online</span></div>
+          <div><span>🚪</span><span class="grow"><b>Front door</b><br><span class="small muted">Hallway · Aqara MCCGQ11LM · 🔋 87%</span></span><span class="badge ok">online</span></div>
+          <div><span>❓</span><span class="grow"><b>TS0601</b><br><span class="small muted">Unassigned · not supported</span></span><span class="badge warn">unsupported</span></div>
+        </div>
+        <p class="small muted">Tap a device to rename it, change its room, see its raw values, or remove it.</p>
+      </div>
+    </div>
+
+    <!-- areas -->
+    <div data-state="areas">
+      <div class="top"><a class="back" href="#general">‹</a><h1>Rooms</h1><a class="btn small" href="#areas">＋ Add</a></div>
+      <div class="content">
+        <div class="list">
+          <div><span class="muted">☰</span><span class="grow">Living room <span class="small muted">9 devices</span></span><span class="muted">✎</span></div>
+          <div><span class="muted">☰</span><span class="grow">Hallway <span class="small muted">5 devices</span></span><span class="muted">✎</span></div>
+          <div><span class="muted">☰</span><span class="grow">Kitchen <span class="small muted">6 devices</span></span><span class="muted">✎</span></div>
+        </div>
+        <p class="small muted">Drag ☰ to change the order on Home.</p>
+      </div>
+    </div>
+
+    <!-- helpers -->
+    <div data-state="helpers">
+      <div class="top"><a class="back" href="#general">‹</a><h1>Helpers</h1><a class="btn small" href="#helpers">＋ Add</a></div>
+      <div class="content">
+        <p class="small muted">Virtual switches and timers you can use in automations, like “Guest mode”.</p>
+        <div class="list">
+          <div><span>👤</span><span class="grow"><b>Guest mode</b><br><span class="small muted">Toggle · after restart: keep last state</span></span><span class="toggle"></span></div>
+          <div><span>⏲</span><span class="grow"><b>Laundry</b><br><span class="small muted">Timer · 1 h 30 min · running, 42 min left</span></span><span class="muted">›</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- users -->
+    <div data-state="users">
+      <div class="top"><a class="back" href="#general">‹</a><h1>Users &amp; access</h1></div>
+      <div class="content">
+        <h2>People</h2>
+        <div class="list">
+          <div><span class="grow"><b>Stav</b> <span class="small muted">(you)</span></span><span class="badge">admin</span></div>
+          <div><span class="grow"><b>Dana</b></span><span class="badge">admin</span></div>
+          <div><span class="grow"><b>Kids tablet</b></span><span class="badge">user</span></div>
+          <div style="color:var(--accent)">＋ Add person</div>
+        </div>
+        <h2>Your sessions</h2>
+        <div class="list small">
+          <div><span class="grow">This phone · Safari<br><span class="muted">active now</span></span></div>
+          <div><span class="grow">Laptop · Firefox<br><span class="muted">2 days ago</span></span><a class="btn small danger" href="#users">Log out</a></div>
+        </div>
+        <h2>API tokens</h2>
+        <div class="list small">
+          <div><span class="grow">Node-RED<br><span class="muted">last used 1 h ago</span></span><a class="btn small danger" href="#users">Revoke</a></div>
+          <div style="color:var(--accent)">＋ Create token</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- backups -->
+    <div data-state="backups">
+      <div class="top"><a class="back" href="#general">‹</a><h1>Backups</h1></div>
+      <div class="content">
+        <a class="btn primary block" href="#backups">Back up now</a>
+        <h2>Automatic</h2>
+        <div class="list">
+          <div><span class="grow">Schedule</span><span class="muted">Daily 03:00 ›</span></div>
+          <div><span class="grow">Keep</span><span class="muted">7 ›</span></div>
+          <div><span class="grow">Include history</span><span class="toggle"></span></div>
+        </div>
+        <h2>On this device</h2>
+        <div class="list small">
+          <div><span class="grow"><b>Today 03:00</b> · scheduled<br><span class="muted">2.1 MB · 1.3.2</span></span><a class="btn small" href="#backups">⬇</a></div>
+          <div><span class="grow"><b>Mar 30 22:10</b> · before update 1.3.1 → 1.3.2<br><span class="muted">2.0 MB</span></span><a class="btn small" href="#backups">⬇</a></div>
+        </div>
+        <div class="spacer"></div>
+        <a class="btn block" href="onboarding.html#restore">Restore from a backup…</a>
+        <p class="small muted">Download backups to your computer from time to time — an SD card can fail.</p>
+      </div>
+    </div>
+
+    <!-- system -->
+    <div data-state="system">
+      <div class="top"><a class="back" href="#general">‹</a><h1>System health</h1></div>
+      <div class="content">
+        <div class="banner ok">Everything is working.</div>
+        <div class="list small">
+          <div><span class="grow">Zigbee</span><span>Ready · SONOFF -E · ch 15</span></div>
+          <div><span class="grow">Devices</span><span>41 online · 1 offline</span></div>
+          <div><span class="grow">Memory (thin-HA + Zigbee)</span><span>38 + 96 MB</span></div>
+          <div><span class="grow">CPU</span><span>2 %</span></div>
+          <div><span class="grow">Disk</span><span>21.4 GB free</span></div>
+          <div><span class="grow">Written to SD today</span><span>12 MB</span></div>
+          <div><span class="grow">Clock</span><span>Synchronized</span></div>
+          <div><span class="grow">Uptime</span><span>23 days</span></div>
+          <div><span class="grow">Last backup</span><span>today 03:00</span></div>
+        </div>
+        <p class="small muted">Numbers here are the same ones the project measures itself against (requirements §2).</p>
+      </div>
+    </div>
+
+    <!-- logs -->
+    <div data-state="logs">
+      <div class="top"><a class="back" href="#general">‹</a><h1>Logs</h1><a class="btn small" href="#logs">⬇</a></div>
+      <div class="content">
+        <div class="chips"><span class="chip active">thin-HA</span><span class="chip">Zigbee</span><span class="chip">info+</span><span class="chip">warnings+</span></div>
+        <div class="card small" style="font-family:ui-monospace,monospace; margin-top:10px; line-height:1.6">
+          21:14:02 INFO automation run started id=aut_…<br>
+          21:16:33 INFO automation run finished result=completed<br>
+          18:02:11 WARN device offline device=0x…a1b2<br>
+          03:00:04 INFO backup created size=2.1MB
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="annot">
+    <b>Covers</b> FR-04, FR-41/42 (helpers), FR-50 (retention), FR-53 (logs), FR-61–64 (users, sessions, tokens, HTTPS), FR-72 (location, units), FR-80–82 (backups), NFR-07 (system health). API: <code>listDevices</code>, <code>listAreas</code>/<code>setAreaOrder</code>, <code>listHelpers</code>, <code>listUsers</code>, <code>listSessions</code>, <code>listTokens</code>, <code>listBackups</code>/<code>createBackup</code>, <code>getSystemHealth</code>, <code>getSystemLogs</code>, <code>getSettings</code>/<code>updateSettings</code>, <code>getTls</code>.
+    <div class="nav"><a href="index.html">← All screens</a><a href="update.html#available">Update →</a></div>
+  </div>
+</div>
+<script src="mock.js"></script>
+</body>
+</html>

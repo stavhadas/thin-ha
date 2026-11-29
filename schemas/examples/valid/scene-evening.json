@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "name": "Evening",
+  "targets": [
+    { "entity": "light.0x0017880102a1b2c3_light", "command": "turn_on", "params": { "brightness_pct": 30, "color_temp_kelvin": 2200 } },
+    { "entity": "cover.0x00124b0099887766_cover", "command": "close" },
+    { "entity": "switch.0x00124b0022334455_switch", "command": "turn_off" }
+  ]
+}

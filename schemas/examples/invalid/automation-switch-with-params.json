@@ -1,0 +1,2 @@
+{ "version": 1, "name": "Switch takes no params", "triggers": [ { "type": "time", "at": "07:00" } ],
+  "actions": [ { "type": "command", "entity": "switch.0x00124b0022334455_switch", "command": "turn_on", "params": { "brightness_pct": 10 } } ] }
