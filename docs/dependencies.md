@@ -33,14 +33,14 @@ Every direct dependency of thin-HA is listed here. CI checks this file against `
 
 | Name | Licence | Why | Status |
 |---|---|---|---|
-| `go.uber.org/goleak` | MIT | Goroutine leak checks in tests (GO-6) | planned |
+| `go.uber.org/goleak` | MIT | Goroutine leak checks in tests (GO-6) | in use (v1.3.0) |
 
 ## Build & CI tools (do not count)
 
 | Name | Licence | Why | Status |
 |---|---|---|---|
-| Go toolchain | BSD-3-Clause | Compiler; pinned by the `toolchain` line in `go.mod` | planned |
-| `golangci-lint` | GPL-3.0 (tool only, never linked) | Go linters (GO-1, GO-2) | planned |
+| Go toolchain | BSD-3-Clause | Compiler; pinned by the `toolchain` line in `go.mod` | in use (go1.27.4) |
+| `golangci-lint` | GPL-3.0 (tool only, never linked) | Go linters (GO-1, GO-2); pinned in the `Makefile` | in use (v2.15.0) |
 | Node.js LTS (build) | MIT | Runs the frontend tooling; pinned by `.nvmrc` | planned |
 | `vite`, `@sveltejs/vite-plugin-svelte`, `typescript`, `svelte-check` | MIT | Frontend build and type check | planned |
 | `eslint`, `eslint-plugin-svelte`, `prettier`, `prettier-plugin-svelte` | MIT | Frontend lint and format (FE-2) | planned |

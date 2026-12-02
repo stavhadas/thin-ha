@@ -1,0 +1,94 @@
+# golangci-lint v2 configuration. Rules map to docs/dev-guidelines.md (GO-*).
+version: "2"
+
+run:
+  build-tags: [integration]
+
+linters:
+  default: none
+  enable:
+    # GO-2 core set
+    - govet
+    - staticcheck
+    - errcheck
+    - errorlint      # GO-3
+    - gosec          # GO-13, security checklist
+    - depguard       # GO-10 package boundaries
+    - bodyclose
+    - contextcheck   # GO-5
+    - noctx          # GO-5
+    - revive         # GO-11
+    # added rules
+    - forbidigo      # GO-8 injected clock
+    - sloglint       # GO-9 logging
+    - unused
+    - ineffassign
+
+  settings:
+    depguard:
+      rules:
+        store-imports-nothing-internal:
+          files: ["**/internal/store/**"]
+          deny:
+            - pkg: github.com/stavhadas/thin-ha/internal
+              desc: "internal/store imports no other internal package (arch §4.2)"
+        httpapi-not-store:
+          files: ["**/internal/httpapi/**"]
+          deny:
+            - pkg: github.com/stavhadas/thin-ha/internal/store
+              desc: "httpapi calls service only (arch §4.2)"
+        only-wiring-knows-z2m:
+          files:
+            - "$all"
+            - "!**/internal/adapter/z2m/**"
+            - "!**/cmd/thin-ha/**"
+            - "!**/internal/testkit/**"
+          deny:
+            - pkg: github.com/stavhadas/thin-ha/internal/adapter/z2m
+              desc: "only internal/adapter/z2m knows Zigbee2MQTT; use internal/adapter types (arch §4.2, GO-10)"
+        mochi-only-in-broker:
+          files: ["$all", "!**/internal/broker/**"]
+          deny:
+            - pkg: github.com/mochi-mqtt/server
+              desc: "use internal/broker; it wraps the embedded broker"
+
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^time\.(Now|Since|Until|After|AfterFunc|NewTimer|NewTicker|Tick|Sleep)$
+          msg: "use the injected clock.Clock (GO-8)"
+
+    sloglint:
+      no-mixed-args: true
+      static-msg: true
+      msg-style: lowercased
+      key-naming-case: snake
+      context: ""
+
+    revive:
+      rules:
+        - name: exported
+        - name: package-comments
+        - name: var-naming
+        - name: error-return
+        - name: error-strings
+        - name: error-naming
+        - name: receiver-naming
+        - name: indent-error-flow
+        - name: unused-parameter
+          disabled: true
+
+  exclusions:
+    presets: [std-error-handling]
+    rules:
+      # GO-8 applies only to the packages that schedule or compare times.
+      - path-except: 'internal/(automation|scheduler|history|auth|update)/'
+        linters: [forbidigo]
+
+formatters:
+  enable:
+    - gofmt    # GO-1
+    - goimports
+  settings:
+    goimports:
+      local-prefixes: [github.com/stavhadas/thin-ha]
