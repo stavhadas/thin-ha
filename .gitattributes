@@ -1,0 +1,4 @@
+# LF everywhere: scripts, Makefile and Go files run on Linux (CI, WSL, the Pi).
+* text=auto eol=lf
+*.png binary
+*.ico binary
