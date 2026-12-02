@@ -449,6 +449,6 @@ Each G-xx has an automated script in `bench/` (the name is decided in the design
 | Q-1 | Default history retention (FR-50): 7 days, or shorter on SD cards? | 7 days |
 | Q-2 | Should MQTT (FR-103) embed a broker, or only connect to an external one? | **Resolved (v0.2):** embedded broker in the core ([stack.md §2.3](stack.md#23-mqtt-broker-embedded-mochi-mqtt)). |
 | Q-3 | Where does the Zigbee device quirks database come from (reuse an existing open-source one, or build our own)? | **Resolved (v0.2):** Zigbee2MQTT's converters, bundled unmodified ([stack.md §2.2](stack.md#22-zigbee-zigbee2mqtt-as-a-sidecar), licensing in [§6](stack.md#6-licensing)). |
-| Q-4 | Project license. | To be decided |
+| Q-4 | Project license. | **Resolved:** Apache-2.0 ([decision 0001](decisions/0001-license-apache-2.0.md)). |
 | Q-5 | Ship a pre-built SD image in v1, or only an installer for stock Pi OS? | Installer only |
 | Q-6 | Minimum supported iOS version for PWA and Web Push. | iOS 16.4+ |

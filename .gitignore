@@ -4,3 +4,18 @@
 # OS
 .DS_Store
 Thumbs.db
+
+# build output
+/bin/
+/dist/
+/internal/web/dist/*
+!/internal/web/dist/.gitkeep
+
+# Go test output
+coverage.*
+*.test
+
+# frontend
+node_modules/
+/web/test-results/
+/web/playwright-report/

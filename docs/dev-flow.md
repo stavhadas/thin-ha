@@ -25,7 +25,7 @@ The order in which thin-HA goes from idea to implementation. Each step has an ou
 | # | Step | Output | Depends on | Exit criterion | Status |
 |---|---|---|---|---|---|
 | 6 | **Spikes S-1–S-4** (throwaway POCs on the reference Pi 4B, limited to 1 GB) | `docs/spikes/S-n.md`: method, raw numbers, conclusion | Hardware: Pi 4B, coordinator, 2–3 devices | Each spike has a measured result and a pass/fail against its guideline ([stack.md §8](stack.md#8-spikes-before-implementation)) | 🔄 hardware being prepared |
-| 7 | **Decision log** | `docs/decisions/NNNN-<title>.md` (context, decision, alternatives, consequences) | 6 | Every spike result that changes a guideline or the design is recorded, and the open questions (license Q-4, hosting, signing keys) are decided or have an owner | ⬜ |
+| 7 | **Decision log** | `docs/decisions/NNNN-<title>.md` (context, decision, alternatives, consequences) | 6 | Every spike result that changes a guideline or the design is recorded, and the open questions (license Q-4, hosting, signing keys) are decided or have an owner | 🔄 Q-4 decided ([0001](decisions/0001-license-apache-2.0.md)) |
 
 ## Phase C: Specify contracts & ways of working
 
@@ -42,7 +42,7 @@ The order in which thin-HA goes from idea to implementation. Each step has an ou
 
 | # | Step | Output | Depends on | Exit criterion | Status |
 |---|---|---|---|---|---|
-| 14 | **Repo bootstrap** | Repo layout ([arch.md §15](arch.md#15-repository-layout)), `go.mod`, `web/` scaffold, CI pipeline running on an empty project, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/dependencies.md` | 11, 12 | A PR that does nothing passes every CI gate. A dev `-dev` package builds. | ⬜ |
+| 14 | **Repo bootstrap** | Repo layout ([arch.md §15](arch.md#15-repository-layout)), `go.mod`, `web/` scaffold, CI pipeline running on an empty project, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/dependencies.md` | 11, 12 | A PR that does nothing passes every CI gate. A dev `-dev` package builds. | 🔄 started 2026-12-02 |
 | 15 | **Implementation**, milestone by milestone ([roadmap.md](roadmap.md) M1–M7) | Code | 13, 14 | Each milestone: its FRs pass their acceptance criteria and its G-xx benchmarks are green | ⬜ |
 
 Implementation of parts that don't touch Zigbee (API, automation engine, store, UI against the simulator) may start once steps 8 and 14 are done, while the spikes' results are still being turned into decisions. The `adapter/z2m` work waits for S-1 and S-3.

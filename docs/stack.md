@@ -177,7 +177,7 @@ This section covers the pinned versions of thin-HA's own dependencies. How thin-
   - provide the matching Z2M source (link to the exact upstream tag, plus a copy in the release assets)
   - state in the docs that Z2M is GPL-3.0
 - Node.js (MIT) and all Go and frontend dependencies listed above use permissive licenses (MIT, BSD, Apache-2.0, or SQLite's public domain).
-- The license for thin-HA's own code is still open (requirements **Q-4**). Any permissive or copyleft license works with the design above.
+- thin-HA's own code is licensed under **Apache-2.0** (requirements Q-4, [decision 0001](decisions/0001-license-apache-2.0.md)).
 
 ---
 

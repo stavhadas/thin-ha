@@ -44,8 +44,8 @@ Every v1 MUST requirement is listed in **exactly one** milestone: the one where 
 ### M0: Bootstrap (dev-flow step 14)
 | | |
 |---|---|
-| **Scope** | Repo layout (arch §15), `go.mod`, `.golangci.yml`, `web/` scaffold (Svelte + Vite + generated API types), `sim/` skeleton that publishes `bridge/state` and one device, `internal/testkit`, `pr.yml` + `main.yml` with every gate wired (empty checks pass), PR template, CHANGELOG, `docs/dependencies.md`, controller host + `rig` runner |
-| **Exit** | An empty PR passes every `pr.yml` gate. A `-dev` package builds, installs on the rig and answers `/health`. |
+| **Scope** | Repo layout (arch §15), `go.mod`, `.golangci.yml`, `web/` scaffold (Svelte + Vite + generated API types), `sim/` skeleton that publishes `bridge/state` and one device, `internal/testkit`, `pr.yml` + `main.yml` with every gate wired (empty checks pass), PR template, CHANGELOG, `docs/dependencies.md`. The controller host and `rig` runner moved to M6 ([decision 0002](decisions/0002-m0-scope-rig-runner-deferred.md)). |
+| **Exit** | An empty PR passes every `pr.yml` gate. `main.yml` builds a `-dev` package; copied to the Pi by hand, it answers `/health`. |
 | **Estimate** | 2 wk |
 
 ### M1: Thin slice → `0.1.0`
@@ -91,7 +91,7 @@ Every v1 MUST requirement is listed in **exactly one** milestone: the one where 
 ### M6: Packaging & updates → `0.6.0`
 | | |
 |---|---|
-| **Scope** | `release.yml`, reproducible package, manifest, signing (key ceremony, cicd.md §9.1), `install.sh`, systemd units, the updater (index check, verify, install, health gate, rollback), offline upload, the update UI |
+| **Scope** | `release.yml`, reproducible package, manifest, signing (key ceremony, cicd.md §9.1), `install.sh`, systemd units, the updater (index check, verify, install, health gate, rollback), offline upload, the update UI, controller host + `rig` runner + `rig-quick` and the nightly rig jobs (moved from M0, [decision 0002](decisions/0002-m0-scope-rig-runner-deferred.md); about +1 wk, re-estimated at the end of M5) |
 | **Completes** | FR-90, FR-91, FR-92, FR-93 |
 | **Exit** | G-03 ≤ 300 MB installed. G-21: a broken test package rolls back in ≤ 2 min. A fresh install from the package on a clean SD card works. The first signed beta is published to the beta channel. |
 | **Estimate** | 4 wk |
@@ -127,7 +127,7 @@ Fill in as milestones finish. Keep the original estimates; don't overwrite them.
 | Milestone | Est. (wk) | Started | Finished | Actual (wk) | Release | Notes |
 |---|---|---|---|---|---|---|
 | Spikes & decisions | 2 | | | | — | |
-| M0 Bootstrap | 2 | | | | — | |
+| M0 Bootstrap | 2 | 2026-12-02 | | | — | Rig runner moved to M6 (decision 0002) |
 | M1 Thin slice | 6 | | | | 0.1.0 | |
 | M2 Automations | 7 | | | | 0.2.0 | |
 | M3 Devices & data | 5 | | | | 0.3.0 | |

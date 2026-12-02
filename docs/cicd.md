@@ -47,7 +47,7 @@ How every change is checked, built, released and delivered. [testing.md](testing
 ### 2.2 `main.yml`
 Everything in `pr.yml`, plus:
 - `package-dev`: builds `thin-ha_X.Y.Z-dev+<sha>_linux-arm64.tar.gz` (unsigned, never published to an index) and checks G-03 and the size budgets (package.md §10)
-- `rig-quick` (label `rig`): installs the dev package on the target and runs `bench/startup` + `bench/latency-*` + a 10-minute `bench/footprint`
+- `rig-quick` (label `rig`): installs the dev package on the target and runs `bench/startup` + `bench/latency-*` + a 10-minute `bench/footprint`. **Added in M6** together with the `rig` runner ([decision 0002](decisions/0002-m0-scope-rig-runner-deferred.md)); until then these are run by hand on the Pi.
 
 ### 2.3 `nightly.yml`
 - `e2e-full`: the full Playwright suite including G-17 (every rule type through the editor)

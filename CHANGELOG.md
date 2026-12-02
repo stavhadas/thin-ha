@@ -1,0 +1,9 @@
+# Changelog
+
+All notable changes to thin-HA are recorded here, in [Keep a Changelog](https://keepachangelog.com/) format. Versions follow [SemVer](docs/versioning.md). Each release entry uses the sections listed in [versioning.md §9.4](docs/versioning.md#94-changelog).
+
+## [Unreleased]
+### Breaking changes
+None.
+### Added
+- Project licence: Apache-2.0 ([decision 0001](docs/decisions/0001-license-apache-2.0.md)).

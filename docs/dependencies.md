@@ -1,0 +1,59 @@
+# thin-home-assistant — Dependencies
+
+| | |
+|---|---|
+| Status | Living document (canonical list) |
+| Related | [stack.md §3](stack.md#3-dependency-budget-g-13--15-direct-runtime-dependencies) · [dev-guidelines §6](dev-guidelines.md#6-dependencies) · [requirements §2.3](requirements.md) |
+
+Every direct dependency of thin-HA is listed here. CI checks this file against `go.mod`, `web/package.json` and `packaging/versions.env` (G-13): a direct dependency that is missing from this file fails the build, and so does a count of `runtime` dependencies above **15**.
+
+**Kinds:**
+- `runtime`: ships on the device. Counts toward G-13. Adding one needs the feature admission checklist (DP-1).
+- `test`: used only by Go tests or the simulator test harness. Never ships. Pinned (DP-2).
+- `build`: build, lint and CI tools. Never ships. Pinned (DP-2).
+
+**Status:** `planned` = chosen in stack.md but not yet in the code; `in use` = present in a manifest.
+
+## Runtime (counts toward G-13): 10 of 15
+
+| # | Name | Layer | Licence | Why | How to remove it | Status |
+|---|---|---|---|---|---|---|
+| 1 | Zigbee2MQTT | Zigbee | GPL-3.0 (separate process, stack §6) | Coordinator drivers and the device converter database | Not realistically | planned |
+| 2 | Node.js runtime | Zigbee | MIT | Runs Z2M | Only together with Z2M | planned |
+| 3 | `github.com/mochi-mqtt/server/v2` | Core | MIT | Embedded MQTT broker; avoids a third process (AC-01) | External Mosquitto, at the cost of a process | planned |
+| 4 | `modernc.org/sqlite` | Core | BSD-3-Clause | Embedded datastore without cgo (AC-03) | Not realistically | planned |
+| 5 | `github.com/coder/websocket` | Core | ISC | WebSocket endpoint | Not realistically (no stdlib WebSocket) | planned |
+| 6 | `golang.org/x/crypto` | Core | BSD-3-Clause | argon2id password hashing | Not realistically | planned |
+| 7 | `github.com/nathan-osman/go-sunrise` | Core | MIT | Sunrise and sunset times | Vendor or rewrite (~200 LOC) | planned |
+| 8 | `github.com/coreos/go-systemd/v22` | Core | Apache-2.0 | `sd_notify` and watchdog | Inline (~30 LOC) | planned |
+| 9 | `svelte` | UI | MIT | UI framework (mostly compiled away) | Not realistically | planned |
+| 10 | `uplot` | UI | MIT | History charts | Hand-written canvas charts | planned |
+
+## Test (does not count)
+
+| Name | Licence | Why | Status |
+|---|---|---|---|
+| `go.uber.org/goleak` | MIT | Goroutine leak checks in tests (GO-6) | planned |
+
+## Build & CI tools (do not count)
+
+| Name | Licence | Why | Status |
+|---|---|---|---|
+| Go toolchain | BSD-3-Clause | Compiler; pinned by the `toolchain` line in `go.mod` | planned |
+| `golangci-lint` | GPL-3.0 (tool only, never linked) | Go linters (GO-1, GO-2) | planned |
+| Node.js LTS (build) | MIT | Runs the frontend tooling; pinned by `.nvmrc` | planned |
+| `vite`, `@sveltejs/vite-plugin-svelte`, `typescript`, `svelte-check` | MIT | Frontend build and type check | planned |
+| `eslint`, `eslint-plugin-svelte`, `prettier`, `prettier-plugin-svelte` | MIT | Frontend lint and format (FE-2) | planned |
+| `vitest` | MIT | Frontend unit tests | planned |
+| `@playwright/test`, `@axe-core/playwright` | Apache-2.0, MPL-2.0 | End-to-end and accessibility tests (FE-6) | planned |
+| `openapi-typescript` | MIT | Generated API types (FE-4) | planned |
+| `ajv`, `@redocly/cli` | MIT | Contract checks CT-1, CT-2 | planned |
+| `oasdiff` | Apache-2.0 | Breaking-change check CT-5 | planned |
+| `lychee` | Apache-2.0 / MIT | Docs links check CT-7 | planned |
+| `cloc` | GPL-2.0 (tool only) | LOC budget G-14 | planned |
+| `go-licenses`, `license-checker` | Apache-2.0, BSD-3-Clause | Licence allowlist DP-3 | planned |
+
+## Changing this list
+1. Runtime: fill in the feature admission checklist (requirements §2.3) in the PR and add a row here in the same PR (DP-1).
+2. Test or build: add a row; pin the version (DP-2).
+3. Removing a dependency: delete its row in the same PR that removes it from the manifest.
