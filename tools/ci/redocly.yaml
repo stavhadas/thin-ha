@@ -1,0 +1,6 @@
+# CT-1: api/openapi.yaml is valid OpenAPI 3.1 and every $ref resolves.
+extends:
+  - recommended
+rules:
+  # /health and /auth/login are public by design (x-role: public, security: []).
+  security-defined: off

@@ -2,22 +2,63 @@
 # Needs GNU make and a POSIX shell: Linux, macOS or WSL.
 
 GO       ?= go
+NPM      ?= npm
 PKG      := github.com/stavhadas/thin-ha
+WEB      := web
 # The version comes from an exact v* tag on HEAD; untagged builds are 0.0.0-dev (versioning.md §9).
 VERSION  ?= $(shell v=$$(git describe --tags --exact-match --match 'v*' 2>/dev/null) && echo "$${v\#v}" || echo 0.0.0-dev)
 COMMIT   ?= $(shell git rev-parse --short=7 HEAD 2>/dev/null || echo unknown)
 LDFLAGS  := -s -w -X $(PKG)/internal/version.Version=$(VERSION) -X $(PKG)/internal/version.Commit=$(COMMIT)
 GOBUILD  := CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)"
 
-# Pinned dev tools (DP-2). CI installs the same versions.
-GOLANGCI_LINT_VERSION := v2.15.0
+# Pinned tools (DP-2) are installed into .tools/bin by `make tools`.
+export PATH := $(CURDIR)/.tools/bin:$(PATH)
 
-NPM      ?= npm
-WEB      := web
-
-.PHONY: all build build-arm64 test test-integration lint fmt clean web web-deps web-check web-e2e
+.PHONY: all tools ci-deps build build-arm64 test test-integration cover-gate lint fmt clean \
+        web web-deps web-check web-e2e ct ct-schemas ct-openapi ct-routes ct-breaking ct-links \
+        budgets bench-ci
 
 all: lint test build
+
+## tools: install the pinned Go and CI tools into .tools/bin
+tools:
+	scripts/install-tools.sh
+
+## ci-deps: install the pinned Node CI tools (tools/ci)
+ci-deps:
+	cd tools/ci && $(NPM) ci --no-fund --no-audit
+
+# ---- Go ----
+
+## build: core binary for this machine -> bin/thin-ha
+build:
+	$(GOBUILD) -o bin/thin-ha ./cmd/thin-ha
+
+## build-arm64: core binary for the Pi -> bin/linux-arm64/thin-ha
+build-arm64:
+	GOOS=linux GOARCH=arm64 $(GOBUILD) -o bin/linux-arm64/thin-ha ./cmd/thin-ha
+
+## test: unit tests with the race detector and a coverage profile
+test:
+	$(GO) test -race -coverprofile=coverage.out ./...
+
+## test-integration: the whole core with the broker and simulator (build tag "integration")
+test-integration:
+	$(GO) test -race -tags integration -count=1 ./internal/testkit/...
+
+## cover-gate: G-15, core packages >= 80 % (after `make test`)
+cover-gate:
+	scripts/cover-gate.sh coverage.out
+
+## lint: golangci-lint with .golangci.yml
+lint:
+	golangci-lint run ./...
+
+## fmt: apply gofmt and goimports
+fmt:
+	golangci-lint fmt
+
+# ---- Web ----
 
 ## web-deps: install the pinned frontend dependencies (package-lock.json)
 web-deps:
@@ -38,29 +79,37 @@ web-check: web
 web-e2e: web build
 	cd $(WEB) && $(NPM) run e2e
 
-## build: core binary for this machine -> bin/thin-ha
-build:
-	$(GOBUILD) -o bin/thin-ha ./cmd/thin-ha
+# ---- Contracts (contracts.md §6) ----
 
-## build-arm64: core binary for the Pi -> bin/linux-arm64/thin-ha
-build-arm64:
-	GOOS=linux GOARCH=arm64 $(GOBUILD) -o bin/linux-arm64/thin-ha ./cmd/thin-ha
+## ct: CT-1, CT-2, CT-3, CT-5 and CT-7. CT-4 and CT-6 arrive in M1.
+ct: ct-schemas ct-openapi ct-routes ct-breaking ct-links
 
-## test: unit tests with the race detector and a coverage profile
-test:
-	$(GO) test -race -coverprofile=coverage.out ./...
+ct-schemas:
+	node tools/ci/schemas.mjs
 
-## test-integration: the whole core with the broker and simulator (build tag "integration")
-test-integration:
-	$(GO) test -race -tags integration -count=1 ./internal/testkit/...
+ct-openapi:
+	tools/ci/node_modules/.bin/redocly lint --config tools/ci/redocly.yaml api/openapi.yaml
 
-## lint: golangci-lint with .golangci.yml
-lint:
-	golangci-lint run ./...
+ct-routes:
+	$(GO) run ./tools/routes | node tools/ci/routes.mjs
 
-## fmt: apply gofmt and goimports
-fmt:
-	golangci-lint fmt
+ct-breaking:
+	scripts/ct-breaking.sh
+
+ct-links:
+	lychee --offline --include-fragments --no-progress \
+	  --exclude-path node_modules --exclude-path '^\.tools' --exclude-path '^spikes' \
+	  './**/*.md'
+
+# ---- Budgets and benchmarks ----
+
+## budgets: G-13, G-14, DP-3 licences, go mod verify, binary size
+budgets: build-arm64
+	scripts/budgets.sh
+
+## bench-ci: CI proxies for G-01, G-04 (real numbers come from the rig) plus the placeholders
+bench-ci: build
+	@for b in startup footprint latency-command latency-automation authscan; do bench/$$b || exit 1; done
 
 clean:
 	rm -rf bin coverage.out

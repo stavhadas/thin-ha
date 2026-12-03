@@ -1853,7 +1853,7 @@ components:
       properties:
         latitude: { type: number, minimum: -90, maximum: 90 }
         longitude: { type: number, minimum: -180, maximum: 180 }
-        timezone: { type: string, description: IANA name, e.g. Europe/Berlin }
+        timezone: { type: string, description: "IANA name, e.g. Europe/Berlin" }
         units: { type: string, enum: [metric, imperial], default: metric }
       additionalProperties: false
 
@@ -2122,7 +2122,7 @@ components:
               kind: { type: string, description: "e.g. state_changed, event, automation_run, device_joined, user_login" }
               entity_id: { $ref: "../schemas/common.json#/$defs/entity_id" }
               device_id: { $ref: "../schemas/common.json#/$defs/device_id" }
-              message: { type: string, description: Human-readable, localised. }
+              message: { type: string, description: "Human-readable, localised." }
               data: { type: object }
         next_cursor: { type: [string, "null"] }
 

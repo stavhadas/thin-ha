@@ -19,3 +19,6 @@ coverage.*
 node_modules/
 /web/test-results/
 /web/playwright-report/
+
+# pinned CI tools (scripts/install-tools.sh)
+/.tools/

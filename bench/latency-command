@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# G-05: UI command → frame sent, p95 ≤ 250 ms. Needs the WebSocket command
+# path (M1); until then it reports "na".
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source bench/lib.sh
+emit G-05 na ms 250 na

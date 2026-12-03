@@ -1,0 +1,15 @@
+{
+  "name": "thin-ha-ci-tools",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Contract checks (CT-1, CT-2, CT-3, CT-5) and budget checks (G-13, DP-3). Never ships.",
+  "devDependencies": {
+    "@redocly/cli": "2.87.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "license-checker-rseidelsohn": "5.0.1",
+    "yaml": "2.9.1"
+  }
+}

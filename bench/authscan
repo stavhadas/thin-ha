@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# G-19: every route without auth answers 401, except the public list. Needs
+# auth (M4); until then it reports "na".
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source bench/lib.sh
+emit G-19 na findings 0 na

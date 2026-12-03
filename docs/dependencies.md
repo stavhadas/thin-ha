@@ -49,11 +49,11 @@ Every direct dependency of thin-HA is listed here. CI checks this file against `
 | `vitest` | MIT | Frontend unit tests | in use (5.1.2) |
 | `@playwright/test`, `@axe-core/playwright` | Apache-2.0, MPL-2.0 | End-to-end and accessibility tests (FE-6) | in use (1.65.2, 4.14.1) |
 | `openapi-typescript` | MIT | Generated API types (FE-4) | in use (7.13.0) |
-| `ajv`, `@redocly/cli` | MIT | Contract checks CT-1, CT-2 | planned |
-| `oasdiff` | Apache-2.0 | Breaking-change check CT-5 | planned |
-| `lychee` | Apache-2.0 / MIT | Docs links check CT-7 | planned |
-| `cloc` | GPL-2.0 (tool only) | LOC budget G-14 | planned |
-| `go-licenses`, `license-checker` | Apache-2.0, BSD-3-Clause | Licence allowlist DP-3 | planned |
+| `ajv`, `ajv-formats`, `@redocly/cli`, `yaml` | MIT, MIT, MIT, ISC | Contract checks CT-1, CT-2, CT-3, CT-5 (`tools/ci`) | in use (8.20.0, 3.0.1, 2.87.0, 2.9.1) |
+| `oasdiff` | Apache-2.0 | Breaking-change check CT-5; pinned in `scripts/install-tools.sh` | in use (v1.41.0) |
+| `lychee` | Apache-2.0 / MIT | Docs links check CT-7; pinned with sha256 | in use (0.24.2) |
+| `cloc` | GPL-2.0 (tool only) | LOC budget G-14; pinned with sha256 | in use (2.12) |
+| `go-licenses`, `license-checker-rseidelsohn` | Apache-2.0, BSD-3-Clause | Licence allowlist DP-3 | in use (v2.0.1, 5.0.1) |
 
 ## Changing this list
 1. Runtime: fill in the feature admission checklist (requirements §2.3) in the PR and add a row here in the same PR (DP-1).

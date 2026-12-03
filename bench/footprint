@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# G-01 CI proxy: resident memory of the core alone after an idle period with
+# the simulator. The real G-01 (core + Z2M, 50 devices, 1 h) is measured on the rig.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source bench/lib.sh
+
+TARGET_MB=50
+IDLE_S=${IDLE_S:-30}
+
+port=$(free_port)
+start_core "$port"
+wait_health "$port" 10 || { emit G-01 na MB "$TARGET_MB" false; exit 1; }
+sleep "$IDLE_S"
+
+rss_kb=$(awk '/^VmRSS:/ { print $2 }' "/proc/$CORE_PID/status")
+rss_mb=$(awk -v kb="$rss_kb" 'BEGIN { printf "%.1f", kb / 1024 }')
+pass=$(awk -v mb="$rss_mb" -v t="$TARGET_MB" 'BEGIN { print (mb <= t) ? "true" : "false" }')
+emit G-01 "$rss_mb" MB "$TARGET_MB" "$pass"
+[[ $pass == true ]]

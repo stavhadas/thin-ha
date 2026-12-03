@@ -15,4 +15,7 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-ignore ./web/node_modules
+ignore (
+	./tools/ci/node_modules
+	./web/node_modules
+)
