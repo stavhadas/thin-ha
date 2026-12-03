@@ -1145,7 +1145,7 @@ export interface components {
         OnboardingLocation: {
             latitude: number;
             longitude: number;
-            /** @description IANA name */
+            /** @description IANA name, e.g. Europe/Berlin */
             timezone: string;
             /**
              * @default metric
@@ -1348,7 +1348,7 @@ export interface components {
                 kind: string;
                 entity_id?: components["schemas"]["entity_id"];
                 device_id?: components["schemas"]["device_id"];
-                /** @description Human-readable */
+                /** @description Human-readable, localised. */
                 message: string;
                 data?: Record<string, never>;
             }[];
