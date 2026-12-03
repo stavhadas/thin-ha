@@ -1,0 +1,29 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// The e2e suite runs against the real core binary with the UI embedded:
+// `make web build` first. THIN_HA_BIN overrides the binary path.
+const port = 18080;
+const bin = process.env.THIN_HA_BIN ?? '../bin/thin-ha';
+
+const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+const desktop = { viewport: { width: 1280, height: 800 } };
+
+export default defineConfig({
+  testDir: 'e2e',
+  forbidOnly: !!process.env.CI,
+  retries: 0,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: { baseURL: `http://127.0.0.1:${String(port)}`, trace: 'retain-on-failure' },
+  projects: [
+    { name: 'phone-chromium', use: { ...devices['Desktop Chrome'], ...phone } },
+    { name: 'phone-webkit', use: { ...devices['Desktop Safari'], ...phone } },
+    { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'], ...desktop } },
+    { name: 'desktop-webkit', use: { ...devices['Desktop Safari'], ...desktop } },
+  ],
+  webServer: {
+    command: `${bin} serve --http 127.0.0.1:${String(port)}`,
+    url: `http://127.0.0.1:${String(port)}/health`,
+    reuseExistingServer: false,
+    timeout: 10_000,
+  },
+});

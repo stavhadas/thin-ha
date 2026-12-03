@@ -12,9 +12,31 @@ GOBUILD  := CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)"
 # Pinned dev tools (DP-2). CI installs the same versions.
 GOLANGCI_LINT_VERSION := v2.15.0
 
-.PHONY: all build build-arm64 test lint fmt clean
+NPM      ?= npm
+WEB      := web
+
+.PHONY: all build build-arm64 test lint fmt clean web web-deps web-check web-e2e
 
 all: lint test build
+
+## web-deps: install the pinned frontend dependencies (package-lock.json)
+web-deps:
+	cd $(WEB) && $(NPM) ci --no-fund --no-audit
+
+## web: build the UI into internal/web/dist, the directory the core embeds
+web:
+	cd $(WEB) && $(NPM) run build
+	touch internal/web/dist/.gitkeep
+
+## web-check: type check, lint, unit tests, generated API types, literal-text rule, bundle budget
+web-check: web
+	cd $(WEB) && $(NPM) run check && $(NPM) run lint && $(NPM) test
+	cd $(WEB) && $(NPM) run gen:api && git diff --exit-code -- src/api/schema.d.ts
+	cd $(WEB) && $(NPM) run size
+
+## web-e2e: Playwright and axe against the core binary with the UI embedded
+web-e2e: web build
+	cd $(WEB) && $(NPM) run e2e
 
 ## build: core binary for this machine -> bin/thin-ha
 build:

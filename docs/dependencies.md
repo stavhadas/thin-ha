@@ -26,7 +26,7 @@ Every direct dependency of thin-HA is listed here. CI checks this file against `
 | 6 | `golang.org/x/crypto` | Core | BSD-3-Clause | argon2id password hashing | Not realistically | planned |
 | 7 | `github.com/nathan-osman/go-sunrise` | Core | MIT | Sunrise and sunset times | Vendor or rewrite (~200 LOC) | planned |
 | 8 | `github.com/coreos/go-systemd/v22` | Core | Apache-2.0 | `sd_notify` and watchdog | Inline (~30 LOC) | planned |
-| 9 | `svelte` | UI | MIT | UI framework (mostly compiled away) | Not realistically | planned |
+| 9 | `svelte` | UI | MIT | UI framework (mostly compiled away) | Not realistically | in use (5.60.0) |
 | 10 | `uplot` | UI | MIT | History charts | Hand-written canvas charts | planned |
 
 ## Test (does not count)
@@ -41,12 +41,14 @@ Every direct dependency of thin-HA is listed here. CI checks this file against `
 |---|---|---|---|
 | Go toolchain | BSD-3-Clause | Compiler; pinned by the `toolchain` line in `go.mod` | in use (go1.27.4) |
 | `golangci-lint` | GPL-3.0 (tool only, never linked) | Go linters (GO-1, GO-2); pinned in the `Makefile` | in use (v2.15.0) |
-| Node.js LTS (build) | MIT | Runs the frontend tooling; pinned by `.nvmrc` | planned |
-| `vite`, `@sveltejs/vite-plugin-svelte`, `typescript`, `svelte-check` | MIT | Frontend build and type check | planned |
-| `eslint`, `eslint-plugin-svelte`, `prettier`, `prettier-plugin-svelte` | MIT | Frontend lint and format (FE-2) | planned |
-| `vitest` | MIT | Frontend unit tests | planned |
-| `@playwright/test`, `@axe-core/playwright` | Apache-2.0, MPL-2.0 | End-to-end and accessibility tests (FE-6) | planned |
-| `openapi-typescript` | MIT | Generated API types (FE-4) | planned |
+| Node.js LTS (build) | MIT | Runs the frontend tooling; pinned by `.nvmrc` | in use (26) |
+| `vite`, `@sveltejs/vite-plugin-svelte`, `svelte-check` | MIT | Frontend build and type check | in use (8.4.1, 7.3.2, 4.7.9) |
+| `typescript`, `@tsconfig/svelte`, `@types/node` | Apache-2.0, MIT, MIT | Type checking (FE-1). TypeScript stays on 5.x until typescript-eslint and openapi-typescript support 7 | in use (5.9.3, 5.0.9, 26.6.11) |
+| `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-svelte`, `globals` | MIT | Frontend lint (FE-2) | in use (10.16.0, 10.0.1, 8.74.0, 3.24.1, 17.15.0) |
+| `prettier`, `prettier-plugin-svelte` | MIT | Frontend format (FE-2) | in use (3.10.1, 4.2.0) |
+| `vitest` | MIT | Frontend unit tests | in use (5.1.2) |
+| `@playwright/test`, `@axe-core/playwright` | Apache-2.0, MPL-2.0 | End-to-end and accessibility tests (FE-6) | in use (1.65.2, 4.14.1) |
+| `openapi-typescript` | MIT | Generated API types (FE-4) | in use (7.13.0) |
 | `ajv`, `@redocly/cli` | MIT | Contract checks CT-1, CT-2 | planned |
 | `oasdiff` | Apache-2.0 | Breaking-change check CT-5 | planned |
 | `lychee` | Apache-2.0 / MIT | Docs links check CT-7 | planned |

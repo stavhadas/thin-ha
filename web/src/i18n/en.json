@@ -1,0 +1,8 @@
+{
+  "app": {
+    "name": "thin-HA",
+    "version": "Version {version}",
+    "loading": "Connecting…",
+    "unreachable": "The server is not reachable."
+  }
+}

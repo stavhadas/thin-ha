@@ -7,4 +7,5 @@ All notable changes to thin-HA are recorded here, in [Keep a Changelog](https://
 None.
 ### Added
 - `thin-ha serve` and `thin-ha version`. `GET /health` answers with the status, version and uptime.
+- Web UI scaffold, embedded in the core binary: shows the core version from `/health`.
 - Project licence: Apache-2.0 ([decision 0001](docs/decisions/0001-license-apache-2.0.md)).

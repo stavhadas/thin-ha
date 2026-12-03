@@ -1,0 +1,9 @@
+{
+  "name": "thin-HA",
+  "short_name": "thin-HA",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111827",
+  "theme_color": "#1f2937",
+  "icons": []
+}
