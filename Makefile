@@ -16,7 +16,7 @@ export PATH := $(CURDIR)/.tools/bin:$(PATH)
 
 .PHONY: all tools ci-deps build build-arm64 test test-integration cover-gate lint fmt clean \
         web web-deps web-check web-e2e ct ct-schemas ct-openapi ct-routes ct-breaking ct-links \
-        budgets bench-ci
+        budgets bench-ci package-dev print-version
 
 all: lint test build
 
@@ -107,9 +107,16 @@ ct-links:
 budgets: build-arm64
 	scripts/budgets.sh
 
+## package-dev: unsigned -dev package for the Pi -> dist/thin-ha_<version>_linux-arm64.tar.gz
+package-dev:
+	packaging/build-dev.sh
+
+print-version:
+	@echo $(VERSION)
+
 ## bench-ci: CI proxies for G-01, G-04 (real numbers come from the rig) plus the placeholders
 bench-ci: build
 	@for b in startup footprint latency-command latency-automation authscan; do bench/$$b || exit 1; done
 
 clean:
-	rm -rf bin coverage.out
+	rm -rf bin dist coverage.out

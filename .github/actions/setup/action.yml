@@ -1,0 +1,45 @@
+name: setup
+description: Go, Node and the pinned tools, with caches. Runs after checkout.
+inputs:
+  web:
+    description: Install web/ dependencies (npm ci)
+    default: "false"
+  ci-tools:
+    description: Install tools/ci dependencies (npm ci)
+    default: "false"
+  tools:
+    description: Install the pinned Go and CI tools into .tools/bin
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+        cache-dependency-path: go.sum
+
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+        cache-dependency-path: |
+          web/package-lock.json
+          tools/ci/package-lock.json
+
+    - if: inputs.tools == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .tools
+        key: tools-${{ runner.os }}-${{ hashFiles('scripts/install-tools.sh', 'go.mod') }}
+
+    - if: inputs.tools == 'true'
+      shell: bash
+      run: make tools
+
+    - if: inputs.web == 'true'
+      shell: bash
+      run: make web-deps
+
+    - if: inputs.ci-tools == 'true'
+      shell: bash
+      run: make ci-deps

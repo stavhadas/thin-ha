@@ -1,0 +1,40 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":semanticCommits", "helpers:pinGitHubActionDigests"],
+  "description": "Grouped monthly dependency updates (cicd.md §6). Runtime dependency upgrades still follow dev-guidelines §6. The z2m+node group arrives with packaging (packaging/versions.env).",
+  "schedule": ["before 6am on the first day of the month"],
+  "timezone": "Etc/UTC",
+  "rangeStrategy": "pin",
+  "postUpdateOptions": ["gomodTidy"],
+  "packageRules": [
+    {
+      "groupName": "go-deps",
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["require", "indirect"]
+    },
+    {
+      "groupName": "build-tools",
+      "matchManagers": ["gomod"],
+      "matchDepNames": ["go", "toolchain"]
+    },
+    {
+      "groupName": "ui-deps",
+      "matchManagers": ["npm"],
+      "matchFileNames": ["web/package.json"]
+    },
+    {
+      "groupName": "build-tools",
+      "matchManagers": ["npm", "nvm"],
+      "matchFileNames": ["tools/ci/package.json", ".nvmrc"]
+    },
+    {
+      "groupName": "actions",
+      "matchManagers": ["github-actions"]
+    },
+    {
+      "description": "TypeScript 7 waits for typescript-eslint and openapi-typescript support",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<6"
+    }
+  ]
+}

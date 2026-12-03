@@ -1,0 +1,35 @@
+name: main
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  gates:
+    uses: ./.github/workflows/_gates.yml
+
+  # Unsigned -dev package (cicd.md §2.2). rig-quick joins in M6 (decision 0002).
+  package-dev:
+    needs: gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup
+        with: { web: "true", tools: "true" }
+      - run: make package-dev
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-dev
+          path: dist/*.tar.gz
+          retention-days: 30
+          if-no-files-found: error
