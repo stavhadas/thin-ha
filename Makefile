@@ -15,7 +15,7 @@ GOLANGCI_LINT_VERSION := v2.15.0
 NPM      ?= npm
 WEB      := web
 
-.PHONY: all build build-arm64 test lint fmt clean web web-deps web-check web-e2e
+.PHONY: all build build-arm64 test test-integration lint fmt clean web web-deps web-check web-e2e
 
 all: lint test build
 
@@ -49,6 +49,10 @@ build-arm64:
 ## test: unit tests with the race detector and a coverage profile
 test:
 	$(GO) test -race -coverprofile=coverage.out ./...
+
+## test-integration: the whole core with the broker and simulator (build tag "integration")
+test-integration:
+	$(GO) test -race -tags integration -count=1 ./internal/testkit/...
 
 ## lint: golangci-lint with .golangci.yml
 lint:

@@ -1,0 +1,11 @@
+{
+  "name": "one-light",
+  "description": "One dimmable light. The M0 smoke scenario.",
+  "bridge": {
+    "version": "sim",
+    "coordinator": { "type": "zStack3x0", "ieee_address": "0x00124b00000000ff" }
+  },
+  "devices": [
+    { "fixture": "generic-light", "ieee": "0x00124b0000000001", "friendly_name": "kitchen_light" }
+  ]
+}

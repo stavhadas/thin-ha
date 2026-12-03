@@ -17,10 +17,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/stavhadas/thin-ha/internal/broker"
 	"github.com/stavhadas/thin-ha/internal/clock"
 	"github.com/stavhadas/thin-ha/internal/httpapi"
 	"github.com/stavhadas/thin-ha/internal/version"
 	"github.com/stavhadas/thin-ha/internal/web"
+	"github.com/stavhadas/thin-ha/sim"
 )
 
 const usage = `Usage: thin-ha <command> [flags]
@@ -63,10 +65,19 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 }
 
+// config holds the serve flags other than the HTTP address.
+type config struct {
+	mqttAddr string // embedded broker listen address (loopback only)
+	simFile  string // scenario to simulate Z2M with; empty for none
+}
+
 func runServe(ctx context.Context, args []string, stderr io.Writer) int {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	addr := fs.String("http", ":8080", "address for the HTTP server")
+	var cfg config
+	fs.StringVar(&cfg.mqttAddr, "mqtt", broker.DefaultAddr, "address for the embedded MQTT broker (loopback only)")
+	fs.StringVar(&cfg.simFile, "sim", "", "run the Zigbee2MQTT simulator with this scenario file (development and tests)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -77,16 +88,46 @@ func runServe(ctx context.Context, args []string, stderr io.Writer) int {
 		logger.Error("cannot listen", "addr", *addr, "err", err)
 		return 1
 	}
-	if err := serve(ctx, ln, logger); err != nil {
+	if err := serve(ctx, ln, cfg, logger); err != nil {
 		logger.Error("serve failed", "err", err)
 		return 1
 	}
+	logger.Info("stopped")
 	return 0
 }
 
 // serve runs the core on ln until ctx is cancelled, then shuts down gracefully.
-func serve(ctx context.Context, ln net.Listener, logger *slog.Logger) error {
+func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger) (err error) {
+	defer func() {
+		if err != nil {
+			_ = ln.Close()
+		}
+	}()
 	clk := clock.Real{}
+
+	mq, err := broker.Start(ctx, broker.Options{Addr: cfg.mqttAddr, Logger: logger.With("component", "broker")})
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cerr := mq.Close(); err == nil && cerr != nil {
+			err = cerr
+		}
+	}()
+
+	if cfg.simFile != "" {
+		var stopSim func() error
+		stopSim, err = startSim(ctx, mq, clk, cfg.simFile, logger)
+		if err != nil {
+			return err
+		}
+		defer func() {
+			if serr := stopSim(); err == nil && serr != nil {
+				err = serr
+			}
+		}()
+	}
+
 	api := httpapi.New(httpapi.Options{Clock: clk, Started: clk.Now(), UI: web.Handler()})
 	srv := &http.Server{
 		Handler:           api,
@@ -97,7 +138,7 @@ func serve(ctx context.Context, ln net.Listener, logger *slog.Logger) error {
 
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
-	logger.Info("started", "addr", ln.Addr().String(), "version", version.String())
+	logger.Info("started", "addr", ln.Addr().String(), "mqtt_addr", mq.Addr(), "version", version.String())
 
 	select {
 	case err := <-errc:
@@ -107,13 +148,26 @@ func serve(ctx context.Context, ln net.Listener, logger *slog.Logger) error {
 
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 	defer cancel()
-	err := srv.Shutdown(shutdownCtx)
+	err = srv.Shutdown(shutdownCtx)
 	if serveErr := <-errc; !errors.Is(serveErr, http.ErrServerClosed) && err == nil {
 		err = serveErr
 	}
 	if err != nil {
 		return fmt.Errorf("shutting down: %w", err)
 	}
-	logger.Info("stopped")
 	return nil
+}
+
+// startSim runs the Zigbee2MQTT simulator on the broker. The returned
+// function stops it and waits for it to finish.
+func startSim(ctx context.Context, bus sim.Bus, clk clock.Clock, file string, logger *slog.Logger) (func() error, error) {
+	sc, err := sim.LoadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	s := sim.New(bus, clk, sc, logger.With("component", "sim"))
+	simCtx, cancel := context.WithCancel(ctx)
+	done := make(chan error, 1)
+	go func() { done <- s.Run(simCtx) }()
+	return func() error { cancel(); return <-done }, nil
 }

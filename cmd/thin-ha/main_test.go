@@ -47,14 +47,21 @@ func TestRunCommands(t *testing.T) {
 	}
 }
 
-func TestServeAnswersHealthAndStops(t *testing.T) {
+func listen(t *testing.T) net.Listener {
+	t.Helper()
 	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
+	return ln
+}
+
+func TestServeAnswersHealthAndStops(t *testing.T) {
+	ln := listen(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- serve(ctx, ln, slog.New(slog.DiscardHandler)) }()
+	cfg := config{mqttAddr: "127.0.0.1:0", simFile: "../../sim/scenarios/one-light.json"}
+	go func() { done <- serve(ctx, ln, cfg, slog.New(slog.DiscardHandler)) }()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+ln.Addr().String()+"/health", nil)
 	if err != nil {
@@ -84,6 +91,36 @@ func TestRunServeBadAddress(t *testing.T) {
 		t.Fatalf("exit code = %d, want 1", code)
 	}
 	if !strings.Contains(errOut.String(), "cannot listen") {
+		t.Fatalf("stderr = %q", errOut.String())
+	}
+}
+
+func TestServeStartupErrors(t *testing.T) {
+	cases := map[string]config{
+		"broker not on loopback": {mqttAddr: "0.0.0.0:0"},
+		"missing scenario":       {mqttAddr: "127.0.0.1:0", simFile: "no/such/scenario.json"},
+	}
+	for name, cfg := range cases {
+		t.Run(name, func(t *testing.T) {
+			ln := listen(t)
+			if err := serve(context.Background(), ln, cfg, slog.New(slog.DiscardHandler)); err == nil {
+				t.Fatal("want an error")
+			}
+			// serve closes the listener when it fails to start.
+			if _, err := ln.Accept(); err == nil {
+				t.Fatal("listener still open")
+			}
+		})
+	}
+}
+
+func TestRunServeStartupErrorExitCode(t *testing.T) {
+	var errOut bytes.Buffer
+	args := []string{"serve", "--http", "127.0.0.1:0", "--mqtt", "0.0.0.0:0"}
+	if code := run(context.Background(), args, io.Discard, &errOut); code != 1 {
+		t.Fatalf("exit code = %d, want 1", code)
+	}
+	if !strings.Contains(errOut.String(), "serve failed") {
 		t.Fatalf("stderr = %q", errOut.String())
 	}
 }

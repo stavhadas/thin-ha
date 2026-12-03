@@ -1,0 +1,53 @@
+{
+  "synthetic": true,
+  "note": "Hand-written in M0 from the Zigbee2MQTT bridge/devices format. Replaced by a sim/capture recording of a real bulb in M1 (testing.md §5.4).",
+  "device": {
+    "type": "Router",
+    "network_address": 4660,
+    "supported": true,
+    "disabled": false,
+    "interview_completed": true,
+    "interviewing": false,
+    "power_source": "Mains (single phase)",
+    "definition": {
+      "model": "SIM-LIGHT-1",
+      "vendor": "Simulated",
+      "description": "Dimmable white light (synthetic fixture)",
+      "exposes": [
+        {
+          "type": "light",
+          "features": [
+            {
+              "type": "binary",
+              "name": "state",
+              "property": "state",
+              "access": 7,
+              "value_on": "ON",
+              "value_off": "OFF",
+              "value_toggle": "TOGGLE"
+            },
+            {
+              "type": "numeric",
+              "name": "brightness",
+              "property": "brightness",
+              "access": 7,
+              "value_min": 0,
+              "value_max": 254
+            }
+          ]
+        },
+        {
+          "type": "numeric",
+          "name": "linkquality",
+          "property": "linkquality",
+          "access": 1,
+          "unit": "lqi",
+          "value_min": 0,
+          "value_max": 255
+        }
+      ],
+      "options": []
+    }
+  },
+  "state": { "state": "OFF", "brightness": 128, "linkquality": 120 }
+}

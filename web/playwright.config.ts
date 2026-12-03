@@ -21,7 +21,7 @@ export default defineConfig({
     { name: 'desktop-webkit', use: { ...devices['Desktop Safari'], ...desktop } },
   ],
   webServer: {
-    command: `${bin} serve --http 127.0.0.1:${String(port)}`,
+    command: `${bin} serve --http 127.0.0.1:${String(port)} --mqtt 127.0.0.1:0 --sim ../sim/scenarios/one-light.json`,
     url: `http://127.0.0.1:${String(port)}/health`,
     reuseExistingServer: false,
     timeout: 10_000,
