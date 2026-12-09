@@ -69,9 +69,8 @@ CI (`.github/workflows/_gates.yml`) runs exactly these targets; a PR needs all o
 - Principle 7, "stability over thinness" ([decision 0005](docs/decisions/0005-stability-over-thinness.md)): meet footprint targets by design, never with memory caps or speed-for-memory trades, and don't restrict the user's OS or hardware.
 - thin-HA doesn't modify other projects' code: Zigbee2MQTT and zigbee-herdsman are bundled unmodified, and there are no upstream PRs ([0003](docs/decisions/0003-z2m-write-budget.md)).
 - Decisions that change a guideline, contract or architecture rule get a record in `docs/decisions/NNNN-title.md`.
-- Git:
-  - branch from `main` (`feat/…`, `fix/…`)
-  - Conventional Commit PR titles, squash merge
-  - fill in the PR template
-  - update `CHANGELOG.md` and the docs in the same PR
+- Git: commit directly to `main` and push. No feature branches or PRs; this was the owner's choice on 2026-12-09 and overrides GT-1..GT-5.
+  - Because no PR CI runs first, run the gates locally in WSL before committing: `make lint test cover-gate ct budgets`, plus `make web-check` when `web/` changes.
+  - Conventional Commit messages (`feat(store): …`).
+  - Update `CHANGELOG.md` and the docs in the same commit as the behaviour change.
 - `spikes/` is throwaway hardware tooling (Phase B), not product code, and is excluded from link checks.
