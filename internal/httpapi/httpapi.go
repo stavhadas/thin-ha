@@ -4,7 +4,9 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -42,6 +44,10 @@ type Options struct {
 	// Service answers the API. Routes are registered even when it is nil
 	// (tools/routes lists them without running a core).
 	Service *service.Service
+	// OriginPatterns are extra hosts allowed to open the WebSocket (the Vite
+	// dev server); the server's own origin is always allowed.
+	OriginPatterns []string
+	Logger         *slog.Logger
 }
 
 // Server is the HTTP handler of the core.
@@ -49,13 +55,21 @@ type Server struct {
 	opts   Options
 	routes []Route
 	mux    *http.ServeMux
+
+	wsCtx    context.Context
+	wsCancel context.CancelFunc
 }
 
 // New returns the HTTP handler with every route registered.
 func New(opts Options) *Server {
+	if opts.Logger == nil {
+		opts.Logger = slog.New(slog.DiscardHandler)
+	}
 	s := &Server{opts: opts, mux: http.NewServeMux()}
+	s.wsCtx, s.wsCancel = context.WithCancel(context.Background())
 	s.add(Route{Method: http.MethodGet, Path: "/health", Role: RolePublic, API: true, Handler: http.HandlerFunc(s.health)})
 	s.addREST()
+	s.addWS()
 	if opts.UI != nil {
 		s.add(Route{Method: http.MethodGet, Path: "/", Role: RolePublic, Handler: opts.UI})
 	}
