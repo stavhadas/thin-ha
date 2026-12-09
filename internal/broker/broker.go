@@ -2,6 +2,7 @@ package broker
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -24,6 +25,16 @@ type Options struct {
 	// Addr is the TCP listen address; DefaultAddr when empty. Port 0 picks a free port.
 	Addr   string
 	Logger *slog.Logger
+	// Credentials, when set, are the only username and password a network
+	// client may connect with (Z2M's, arch §5.3). Nil allows any local
+	// client, which is what tests and the simulator use.
+	Credentials *Credentials
+}
+
+// Credentials are an MQTT username and password.
+type Credentials struct {
+	Username string
+	Password string
 }
 
 // Broker is the embedded MQTT broker with an inline client for the core.
@@ -52,9 +63,11 @@ func Start(ctx context.Context, opts Options) (*Broker, error) {
 	}
 
 	srv := mqtt.New(&mqtt.Options{InlineClient: true, Logger: logger})
-	// M0: any local client may connect. M1 replaces this with the credential
-	// hook for Z2M (arch §6).
-	if err := srv.AddHook(new(auth.AllowHook), nil); err != nil {
+	var hook mqtt.Hook = new(auth.AllowHook)
+	if c := opts.Credentials; c != nil {
+		hook = &credentialHook{user: []byte(c.Username), pass: []byte(c.Password)}
+	}
+	if err := srv.AddHook(hook, nil); err != nil {
 		_ = ln.Close()
 		return nil, fmt.Errorf("broker: %w", err)
 	}
@@ -122,3 +135,24 @@ func checkLoopback(addr string) error {
 	}
 	return nil
 }
+
+// credentialHook lets in only clients with the configured username and
+// password. The core's inline client doesn't connect, so it isn't checked.
+type credentialHook struct {
+	mqtt.HookBase
+	user, pass []byte
+}
+
+func (h *credentialHook) ID() string { return "thinha-credentials" }
+
+func (h *credentialHook) Provides(b byte) bool {
+	return b == mqtt.OnConnectAuthenticate || b == mqtt.OnACLCheck
+}
+
+func (h *credentialHook) OnConnectAuthenticate(_ *mqtt.Client, pk packets.Packet) bool {
+	userOK := subtle.ConstantTimeCompare(pk.Connect.Username, h.user) == 1
+	passOK := subtle.ConstantTimeCompare(pk.Connect.Password, h.pass) == 1
+	return userOK && passOK
+}
+
+func (h *credentialHook) OnACLCheck(*mqtt.Client, string, bool) bool { return true }

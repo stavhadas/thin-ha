@@ -2,7 +2,9 @@ package broker
 
 import (
 	"bufio"
+	"encoding/binary"
 	"errors"
+	"io"
 	"net"
 	"testing"
 	"time"
@@ -118,5 +120,62 @@ func TestPortInUse(t *testing.T) {
 	b := start(t)
 	if _, err := Start(t.Context(), Options{Addr: b.Addr()}); err == nil {
 		t.Fatal("want an error when the port is taken")
+	}
+}
+
+// connack connects over TCP with optional credentials and returns the
+// CONNACK return code (0 = accepted).
+func connack(t *testing.T, addr, user, pass string) byte {
+	t.Helper()
+	conn, err := (&net.Dialer{Timeout: time.Second}).DialContext(t.Context(), "tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+
+	str := func(s string) []byte { return append(binary.BigEndian.AppendUint16(nil, uint16(len(s))), s...) } //nolint:gosec // short test strings
+	flags := byte(0x02)
+	payload := str("t")
+	if user != "" {
+		flags |= 0x80 | 0x40
+		payload = append(append(payload, str(user)...), str(pass)...)
+	}
+	body := append(append(str("MQTT"), 4, flags, 0, 60), payload...)
+	if _, err := conn.Write(append([]byte{0x10, byte(len(body))}, body...)); err != nil { //nolint:gosec // < 128 bytes
+		t.Fatal(err)
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	ack := make([]byte, 4)
+	if _, err := io.ReadFull(conn, ack); err != nil {
+		t.Fatal(err)
+	}
+	return ack[3]
+}
+
+func TestCredentials(t *testing.T) {
+	b, err := Start(t.Context(), Options{Addr: "127.0.0.1:0", Credentials: &Credentials{Username: "z2m", Password: "s3cret"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = b.Close() }()
+
+	if code := connack(t, b.Addr(), "z2m", "s3cret"); code != 0 {
+		t.Fatalf("right credentials: code %d", code)
+	}
+	for _, c := range [][2]string{{"z2m", "wrong"}, {"other", "s3cret"}, {"", ""}} {
+		if code := connack(t, b.Addr(), c[0], c[1]); code == 0 {
+			t.Fatalf("%v accepted", c)
+		}
+	}
+	// The inline client is not affected.
+	got := make(chan string, 1)
+	if err := b.Subscribe("x", 1, func(_ string, p []byte) { got <- string(p) }); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Publish("x", []byte("hi"), false); err != nil {
+		t.Fatal(err)
+	}
+	if g := <-got; g != "hi" {
+		t.Fatalf("inline = %q", g)
 	}
 }

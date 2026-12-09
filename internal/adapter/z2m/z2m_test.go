@@ -415,6 +415,15 @@ func TestBadMessagesAreIgnored(t *testing.T) {
 	for r.a.Status().State != adapter.StatusDown {
 		r.next(t, adapter.EventStatus)
 	}
+
+	// A restarted Z2M: "starting" until the bridge is online again.
+	r.a.SetProcessStatus(&adapter.Status{State: adapter.StatusStarting, Reason: "z2m_starting"})
+	if err := r.bus.Publish(DefaultBaseTopic+"/bridge/state", []byte(`{"state":"online"}`), true); err != nil {
+		t.Fatal(err)
+	}
+	for r.a.Status().State != adapter.StatusReady {
+		r.next(t, adapter.EventStatus)
+	}
 }
 
 func TestEmitAfterCloseAndOverflow(t *testing.T) {

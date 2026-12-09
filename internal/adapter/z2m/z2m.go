@@ -243,6 +243,10 @@ func (a *Adapter) onBridgeState(payload []byte) {
 	}
 	a.updateStatus(func(s *adapter.Status) {
 		if online {
+			// The supervisor reports "starting" until the bridge comes online.
+			if a.override != nil && a.override.State == adapter.StatusStarting {
+				a.override = nil
+			}
 			s.State, s.Reason = adapter.StatusReady, ""
 		} else {
 			s.State, s.Reason = adapter.StatusDown, ReasonBridgeOffline
