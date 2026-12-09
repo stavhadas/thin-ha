@@ -1,0 +1,3094 @@
+{
+  "name": "load-150",
+  "description": "home-50 three times: 150 devices at the same report rates. With 200 automations and 5 WebSocket clients it is the G-22 scale check (testing.md §5.2).",
+  "bridge": {
+    "version": "sim",
+    "coordinator": {
+      "type": "ember",
+      "ieee_address": "0x00124b00000000ff"
+    }
+  },
+  "devices": [
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0001000001",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0001000002",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0001000003",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0001000004",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0001000005",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0001000006",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0001000007",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0001000008",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0001000009",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d000100000a",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d000100000b",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d000100000c",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d000100000d",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d000100000e",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d000100000f",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d0001000010",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d0001000011",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d0001000012",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0001000013",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0001000014",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0001000015",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0001000016",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0001000017",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0001000018",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-contact",
+      "ieee": "0x00158d0001000019",
+      "report": {
+        "every": "600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "contact": {
+            "values": [
+              true,
+              false
+            ],
+            "chance": 0.2
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-contact",
+      "ieee": "0x00158d000100001a",
+      "report": {
+        "every": "600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "contact": {
+            "values": [
+              true,
+              false
+            ],
+            "chance": 0.2
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-contact",
+      "ieee": "0x00158d000100001b",
+      "report": {
+        "every": "600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "contact": {
+            "values": [
+              true,
+              false
+            ],
+            "chance": 0.2
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-contact",
+      "ieee": "0x00158d000100001c",
+      "report": {
+        "every": "600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "contact": {
+            "values": [
+              true,
+              false
+            ],
+            "chance": 0.2
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-contact",
+      "ieee": "0x00158d000100001d",
+      "report": {
+        "every": "600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "contact": {
+            "values": [
+              true,
+              false
+            ],
+            "chance": 0.2
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-leak",
+      "ieee": "0x00158d000100001e",
+      "report": {
+        "every": "3600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-leak",
+      "ieee": "0x00158d000100001f",
+      "report": {
+        "every": "3600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-smoke",
+      "ieee": "0x00158d0001000020",
+      "report": {
+        "every": "3600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-smoke",
+      "ieee": "0x00158d0001000021",
+      "report": {
+        "every": "3600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-light",
+      "ieee": "0x00158d0001000022"
+    },
+    {
+      "fixture": "generic-light",
+      "ieee": "0x00158d0001000023"
+    },
+    {
+      "fixture": "generic-light",
+      "ieee": "0x00158d0001000024"
+    },
+    {
+      "fixture": "generic-light",
+      "ieee": "0x00158d0001000025"
+    },
+    {
+      "fixture": "generic-color-light",
+      "ieee": "0x00158d0001000026"
+    },
+    {
+      "fixture": "generic-color-light",
+      "ieee": "0x00158d0001000027"
+    },
+    {
+      "fixture": "tuya-ts0011",
+      "ieee": "0x00158d0001000028"
+    },
+    {
+      "fixture": "tuya-ts0011",
+      "ieee": "0x00158d0001000029"
+    },
+    {
+      "fixture": "tuya-ts0012",
+      "ieee": "0x00158d000100002a"
+    },
+    {
+      "fixture": "tuya-ts0012",
+      "ieee": "0x00158d000100002b"
+    },
+    {
+      "fixture": "generic-cover",
+      "ieee": "0x00158d000100002c"
+    },
+    {
+      "fixture": "generic-cover",
+      "ieee": "0x00158d000100002d"
+    },
+    {
+      "fixture": "generic-trv",
+      "ieee": "0x00158d000100002e",
+      "report": {
+        "every": "300s",
+        "walk": {
+          "local_temperature": {
+            "min": 15,
+            "max": 24,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-trv",
+      "ieee": "0x00158d000100002f",
+      "report": {
+        "every": "300s",
+        "walk": {
+          "local_temperature": {
+            "min": 15,
+            "max": 24,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-lock",
+      "ieee": "0x00158d0001000030"
+    },
+    {
+      "fixture": "tuya-ts0044",
+      "ieee": "0x00158d0001000031",
+      "report": {
+        "every": "600s",
+        "cycle": {
+          "action": {
+            "values": [
+              "1_single",
+              "2_double",
+              "3_hold",
+              "4_single"
+            ],
+            "chance": 1
+          }
+        }
+      }
+    },
+    {
+      "fixture": "tuya-ts0044",
+      "ieee": "0x00158d0001000032",
+      "report": {
+        "every": "600s",
+        "cycle": {
+          "action": {
+            "values": [
+              "1_single",
+              "2_double",
+              "3_hold",
+              "4_single"
+            ],
+            "chance": 1
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0002000001",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0002000002",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0002000003",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0002000004",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0002000005",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0002000006",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0002000007",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0002000008",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0002000009",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d000200000a",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d000200000b",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d000200000c",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d000200000d",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d000200000e",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d000200000f",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d0002000010",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d0002000011",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d0002000012",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0002000013",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0002000014",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0002000015",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0002000016",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0002000017",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0002000018",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-contact",
+      "ieee": "0x00158d0002000019",
+      "report": {
+        "every": "600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "contact": {
+            "values": [
+              true,
+              false
+            ],
+            "chance": 0.2
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-contact",
+      "ieee": "0x00158d000200001a",
+      "report": {
+        "every": "600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "contact": {
+            "values": [
+              true,
+              false
+            ],
+            "chance": 0.2
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-contact",
+      "ieee": "0x00158d000200001b",
+      "report": {
+        "every": "600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "contact": {
+            "values": [
+              true,
+              false
+            ],
+            "chance": 0.2
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-contact",
+      "ieee": "0x00158d000200001c",
+      "report": {
+        "every": "600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "contact": {
+            "values": [
+              true,
+              false
+            ],
+            "chance": 0.2
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-contact",
+      "ieee": "0x00158d000200001d",
+      "report": {
+        "every": "600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "contact": {
+            "values": [
+              true,
+              false
+            ],
+            "chance": 0.2
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-leak",
+      "ieee": "0x00158d000200001e",
+      "report": {
+        "every": "3600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-leak",
+      "ieee": "0x00158d000200001f",
+      "report": {
+        "every": "3600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-smoke",
+      "ieee": "0x00158d0002000020",
+      "report": {
+        "every": "3600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-smoke",
+      "ieee": "0x00158d0002000021",
+      "report": {
+        "every": "3600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-light",
+      "ieee": "0x00158d0002000022"
+    },
+    {
+      "fixture": "generic-light",
+      "ieee": "0x00158d0002000023"
+    },
+    {
+      "fixture": "generic-light",
+      "ieee": "0x00158d0002000024"
+    },
+    {
+      "fixture": "generic-light",
+      "ieee": "0x00158d0002000025"
+    },
+    {
+      "fixture": "generic-color-light",
+      "ieee": "0x00158d0002000026"
+    },
+    {
+      "fixture": "generic-color-light",
+      "ieee": "0x00158d0002000027"
+    },
+    {
+      "fixture": "tuya-ts0011",
+      "ieee": "0x00158d0002000028"
+    },
+    {
+      "fixture": "tuya-ts0011",
+      "ieee": "0x00158d0002000029"
+    },
+    {
+      "fixture": "tuya-ts0012",
+      "ieee": "0x00158d000200002a"
+    },
+    {
+      "fixture": "tuya-ts0012",
+      "ieee": "0x00158d000200002b"
+    },
+    {
+      "fixture": "generic-cover",
+      "ieee": "0x00158d000200002c"
+    },
+    {
+      "fixture": "generic-cover",
+      "ieee": "0x00158d000200002d"
+    },
+    {
+      "fixture": "generic-trv",
+      "ieee": "0x00158d000200002e",
+      "report": {
+        "every": "300s",
+        "walk": {
+          "local_temperature": {
+            "min": 15,
+            "max": 24,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-trv",
+      "ieee": "0x00158d000200002f",
+      "report": {
+        "every": "300s",
+        "walk": {
+          "local_temperature": {
+            "min": 15,
+            "max": 24,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-lock",
+      "ieee": "0x00158d0002000030"
+    },
+    {
+      "fixture": "tuya-ts0044",
+      "ieee": "0x00158d0002000031",
+      "report": {
+        "every": "600s",
+        "cycle": {
+          "action": {
+            "values": [
+              "1_single",
+              "2_double",
+              "3_hold",
+              "4_single"
+            ],
+            "chance": 1
+          }
+        }
+      }
+    },
+    {
+      "fixture": "tuya-ts0044",
+      "ieee": "0x00158d0002000032",
+      "report": {
+        "every": "600s",
+        "cycle": {
+          "action": {
+            "values": [
+              "1_single",
+              "2_double",
+              "3_hold",
+              "4_single"
+            ],
+            "chance": 1
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0003000001",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0003000002",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0003000003",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0003000004",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0003000005",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0003000006",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0003000007",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0003000008",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d0003000009",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-climate-sensor",
+      "ieee": "0x00158d000300000a",
+      "report": {
+        "every": "60s",
+        "walk": {
+          "temperature": {
+            "min": 17,
+            "max": 27,
+            "step": 0.1
+          },
+          "humidity": {
+            "min": 30,
+            "max": 70,
+            "step": 1
+          },
+          "pressure": {
+            "min": 990,
+            "max": 1030,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d000300000b",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d000300000c",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d000300000d",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d000300000e",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d000300000f",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d0003000010",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d0003000011",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-plug",
+      "ieee": "0x00158d0003000012",
+      "report": {
+        "every": "10s",
+        "walk": {
+          "power": {
+            "min": 0,
+            "max": 2000,
+            "step": 1.5
+          },
+          "current": {
+            "min": 0,
+            "max": 9,
+            "step": 0.01
+          },
+          "voltage": {
+            "min": 225,
+            "max": 240,
+            "step": 0.5
+          },
+          "energy": {
+            "min": 0,
+            "max": 100000,
+            "step": 0.01
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0003000013",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0003000014",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0003000015",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0003000016",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0003000017",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-motion",
+      "ieee": "0x00158d0003000018",
+      "report": {
+        "every": "120s",
+        "walk": {
+          "illuminance": {
+            "min": 0,
+            "max": 1000,
+            "step": 7
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "occupancy": {
+            "values": [
+              false,
+              true
+            ],
+            "chance": 0.3
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-contact",
+      "ieee": "0x00158d0003000019",
+      "report": {
+        "every": "600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "contact": {
+            "values": [
+              true,
+              false
+            ],
+            "chance": 0.2
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-contact",
+      "ieee": "0x00158d000300001a",
+      "report": {
+        "every": "600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "contact": {
+            "values": [
+              true,
+              false
+            ],
+            "chance": 0.2
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-contact",
+      "ieee": "0x00158d000300001b",
+      "report": {
+        "every": "600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "contact": {
+            "values": [
+              true,
+              false
+            ],
+            "chance": 0.2
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-contact",
+      "ieee": "0x00158d000300001c",
+      "report": {
+        "every": "600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "contact": {
+            "values": [
+              true,
+              false
+            ],
+            "chance": 0.2
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-contact",
+      "ieee": "0x00158d000300001d",
+      "report": {
+        "every": "600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        },
+        "cycle": {
+          "contact": {
+            "values": [
+              true,
+              false
+            ],
+            "chance": 0.2
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-leak",
+      "ieee": "0x00158d000300001e",
+      "report": {
+        "every": "3600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-leak",
+      "ieee": "0x00158d000300001f",
+      "report": {
+        "every": "3600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-smoke",
+      "ieee": "0x00158d0003000020",
+      "report": {
+        "every": "3600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-smoke",
+      "ieee": "0x00158d0003000021",
+      "report": {
+        "every": "3600s",
+        "walk": {
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-light",
+      "ieee": "0x00158d0003000022"
+    },
+    {
+      "fixture": "generic-light",
+      "ieee": "0x00158d0003000023"
+    },
+    {
+      "fixture": "generic-light",
+      "ieee": "0x00158d0003000024"
+    },
+    {
+      "fixture": "generic-light",
+      "ieee": "0x00158d0003000025"
+    },
+    {
+      "fixture": "generic-color-light",
+      "ieee": "0x00158d0003000026"
+    },
+    {
+      "fixture": "generic-color-light",
+      "ieee": "0x00158d0003000027"
+    },
+    {
+      "fixture": "tuya-ts0011",
+      "ieee": "0x00158d0003000028"
+    },
+    {
+      "fixture": "tuya-ts0011",
+      "ieee": "0x00158d0003000029"
+    },
+    {
+      "fixture": "tuya-ts0012",
+      "ieee": "0x00158d000300002a"
+    },
+    {
+      "fixture": "tuya-ts0012",
+      "ieee": "0x00158d000300002b"
+    },
+    {
+      "fixture": "generic-cover",
+      "ieee": "0x00158d000300002c"
+    },
+    {
+      "fixture": "generic-cover",
+      "ieee": "0x00158d000300002d"
+    },
+    {
+      "fixture": "generic-trv",
+      "ieee": "0x00158d000300002e",
+      "report": {
+        "every": "300s",
+        "walk": {
+          "local_temperature": {
+            "min": 15,
+            "max": 24,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-trv",
+      "ieee": "0x00158d000300002f",
+      "report": {
+        "every": "300s",
+        "walk": {
+          "local_temperature": {
+            "min": 15,
+            "max": 24,
+            "step": 0.1
+          },
+          "linkquality": {
+            "min": 40,
+            "max": 220,
+            "step": 4
+          }
+        }
+      }
+    },
+    {
+      "fixture": "generic-lock",
+      "ieee": "0x00158d0003000030"
+    },
+    {
+      "fixture": "tuya-ts0044",
+      "ieee": "0x00158d0003000031",
+      "report": {
+        "every": "600s",
+        "cycle": {
+          "action": {
+            "values": [
+              "1_single",
+              "2_double",
+              "3_hold",
+              "4_single"
+            ],
+            "chance": 1
+          }
+        }
+      }
+    },
+    {
+      "fixture": "tuya-ts0044",
+      "ieee": "0x00158d0003000032",
+      "report": {
+        "every": "600s",
+        "cycle": {
+          "action": {
+            "values": [
+              "1_single",
+              "2_double",
+              "3_hold",
+              "4_single"
+            ],
+            "chance": 1
+          }
+        }
+      }
+    }
+  ]
+}

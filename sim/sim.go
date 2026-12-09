@@ -14,8 +14,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"log/slog"
 	"maps"
+	"math"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"sync"
@@ -89,7 +92,7 @@ type Sim struct {
 	received    []Received
 	permitUntil time.Time
 	timers      []clock.Timer // permit-join close and pending joins
-	flaps       []clock.Timer // one per flapping device
+	flaps       []clock.Timer // one per flapping or reporting device
 	nextJoin    int
 	rejoins     []Join // removed devices; they join again the next time pairing opens
 	stopped     bool
@@ -119,10 +122,11 @@ func (s *Sim) Run(ctx context.Context) error {
 	if err := s.announce(); err != nil {
 		return err
 	}
+	s.startFlaps()
+	s.startReports()
 	if err := s.bus.Subscribe(BaseTopic+"/#", subID, s.onMessage); err != nil {
 		return fmt.Errorf("sim: %w", err)
 	}
-	s.startFlaps()
 	s.logger.Info("sim started", "scenario", s.sc.Name, "devices", len(s.sc.Devices))
 
 	for {
@@ -474,6 +478,64 @@ func (s *Sim) startFlaps() {
 			s.flaps[i] = s.clk.AfterFunc(next, func() { flip(!online) })
 		}
 		s.flaps[i] = s.clk.AfterFunc(up, func() { flip(false) })
+	}
+}
+
+// startReports schedules the scenario's periodic reports.
+func (s *Sim) startReports() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, sd := range s.sc.Devices {
+		rep := sd.Report
+		if rep == nil {
+			continue
+		}
+		h := fnv.New64a()
+		_, _ = h.Write([]byte(sd.IEEE))
+		rnd := rand.New(rand.NewPCG(h.Sum64(), 1)) //nolint:gosec // simulated values, not security
+		i := len(s.flaps)
+		s.flaps = append(s.flaps, nil)
+		var tick func()
+		tick = func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if s.stopped {
+				return
+			}
+			if d, ok := s.devices[sd.IEEE]; ok && d.online {
+				step(d.state, rep, rnd)
+				if err := s.publishJSON(d.ieee, d.state, false); err != nil {
+					s.logger.Warn("sim publish report failed", "ieee", sd.IEEE, "err", err)
+				}
+			}
+			s.flaps[i] = s.clk.AfterFunc(time.Duration(rep.Every), tick)
+		}
+		s.flaps[i] = s.clk.AfterFunc(time.Duration(rep.Every), tick)
+	}
+}
+
+// step moves a device's state for one report. Keys are visited in sorted
+// order so that the seeded randomness repeats.
+func step(state map[string]any, rep *Report, rnd *rand.Rand) {
+	for _, k := range slices.Sorted(maps.Keys(rep.Walk)) {
+		w := rep.Walk[k]
+		v, _ := state[k].(float64)
+		v = math.Min(w.Max, math.Max(w.Min, v+w.Step*float64(rnd.IntN(3)-1)))
+		state[k] = math.Round(v/w.Step) * w.Step
+		state[k] = math.Round(state[k].(float64)*1e6) / 1e6
+	}
+	for _, k := range slices.Sorted(maps.Keys(rep.Cycle)) {
+		c := rep.Cycle[k]
+		if rnd.Float64() >= c.Chance {
+			continue
+		}
+		next := 0
+		for j, v := range c.Values {
+			if v == state[k] {
+				next = (j + 1) % len(c.Values)
+			}
+		}
+		state[k] = c.Values[next]
 	}
 }
 

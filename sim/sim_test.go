@@ -424,6 +424,9 @@ func TestLoadErrors(t *testing.T) {
 		"after type":     `{"joins": [{"fixture":"generic-light","ieee":"` + light + `","after":3}]}`,
 		"no fixture":     `{"devices": [{"fixture":"missing","ieee":"` + light + `"}]}`,
 		"bad fixture":    `{"devices": [{"fixture":"empty","ieee":"` + light + `"}]}`,
+		"bad every":      `{"devices": [{"fixture":"generic-light","ieee":"` + light + `","report":{"every":"0s"}}]}`,
+		"bad walk":       `{"devices": [{"fixture":"generic-light","ieee":"` + light + `","report":{"every":"1s","walk":{"brightness":{"min":1,"max":1,"step":1}}}}]}`,
+		"bad cycle":      `{"devices": [{"fixture":"generic-light","ieee":"` + light + `","report":{"every":"1s","cycle":{"state":{"values":["ON"],"chance":1}}}}]}`,
 		"bad flap":       `{"devices": [{"fixture":"generic-light","ieee":"` + light + `","flap":{"every":"1m","down":"1m"}}]}`,
 	}
 	for name, body := range cases {
@@ -442,7 +445,7 @@ func TestLoadErrors(t *testing.T) {
 }
 
 func TestLoadBuiltins(t *testing.T) {
-	for _, name := range []string{"one-light", "pairing-demo", "rig-like"} {
+	for _, name := range []string{"one-light", "pairing-demo", "rig-like", "flapping", "home-50", "load-150", "interview-fail"} {
 		sc, err := LoadFile("scenarios/" + name + ".json")
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)

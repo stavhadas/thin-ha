@@ -16,7 +16,7 @@ export PATH := $(CURDIR)/.tools/bin:$(PATH)
 
 .PHONY: all tools ci-deps build build-arm64 test test-integration cover-gate lint fmt clean \
         web web-deps web-check web-e2e ct ct-schemas ct-openapi ct-routes ct-breaking ct-links \
-        budgets bench-ci package-dev print-version
+        budgets bench-ci bench-load package-dev print-version
 
 all: lint test build
 
@@ -117,6 +117,10 @@ print-version:
 ## bench-ci: CI proxies for G-01, G-04, G-05, G-06 (real numbers come from the rig) plus the G-19 placeholder
 bench-ci: build
 	@for b in startup footprint latency-command latency-automation authscan; do bench/$$b || exit 1; done
+
+## bench-load: G-07 write rate (home-50, 20 min) and the G-22 scale smoke (load-150); nightly and before a release
+bench-load: build
+	@for b in writes scale; do bench/$$b || exit 1; done
 
 clean:
 	rm -rf bin dist coverage.out

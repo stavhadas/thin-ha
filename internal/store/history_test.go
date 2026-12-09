@@ -32,7 +32,13 @@ func TestHistory(t *testing.T) {
 	if err := db.AppendHistory(ctx, states, events); err != nil {
 		t.Fatal(err)
 	}
-	latest, err := db.LatestHistoryStates(ctx)
+	if only, err := db.LatestHistoryStates(ctx, time.Minute); err != nil || len(only) != 2 || string(only[0].State) != `"unavailable"` {
+		t.Fatalf("window = %+v, %v", only, err) // light.b at 3 and sensor.a at 2 are within a minute of 3
+	}
+	if only, err := db.LatestHistoryStates(ctx, 0); err != nil || len(only) != 1 {
+		t.Fatalf("window 0 = %+v, %v", only, err)
+	}
+	latest, err := db.LatestHistoryStates(ctx, time.Hour)
 	if err != nil || len(latest) != 2 {
 		t.Fatalf("latest = %+v, %v", latest, err)
 	}
@@ -69,7 +75,7 @@ func TestHistory(t *testing.T) {
 	}
 
 	_ = db.Close()
-	if _, err := db.LatestHistoryStates(ctx); err == nil {
+	if _, err := db.LatestHistoryStates(ctx, time.Hour); err == nil {
 		t.Fatal("closed db read")
 	}
 	if _, err := db.PurgeHistory(ctx, at(3), 2); err == nil {
@@ -113,7 +119,10 @@ func TestHistoryQueries(t *testing.T) {
 	if p3, err := db.HistoryStates(ctx, q); err != nil || len(p3) != 0 {
 		t.Fatalf("page 3 = %+v, %v", p3, err)
 	}
-	before, err := db.HistoryBefore(ctx, []string{"sensor.b", "sensor.none"}, at(1))
+	if none, err := db.HistoryBefore(ctx, []string{"sensor.b"}, at(1), at(1)); err != nil || len(none) != 0 {
+		t.Fatalf("empty window = %+v, %v", none, err)
+	}
+	before, err := db.HistoryBefore(ctx, []string{"sensor.b", "sensor.none"}, at(1), at(-60))
 	if err != nil || len(before) != 1 || before[0].EntityID != "sensor.b" || !before[0].At.Equal(at(0)) {
 		t.Fatalf("before = %+v, %v", before, err)
 	}

@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# G-22 smoke: load-150 (150 devices), 200 automations and 5 WebSocket
+# clients for SCALE_S seconds. Fails on any client error or resync, or if
+# the core's RSS is over 200 MB or the command ack p95 over 250 ms (the
+# G-01 and G-05 re-checks of G-22, core only; the rig measures core + Z2M).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+SCENARIO=${SCENARIO:-sim/scenarios/load-150.json}
+source bench/lib.sh
+
+SCALE_S=${SCALE_S:-60}
+TARGET_RSS_MB=200
+TARGET_P95_MS=250
+
+# 200 rules: each motion sensor turns on a light, each contact toggles a
+# switch, round-robin until there are 200.
+rules=$(python3 - "$SCENARIO" <<'PY'
+import json, sys
+devs = json.load(open(sys.argv[1]))["devices"]
+by = lambda f: [d["ieee"] for d in devs if d["fixture"] == f]
+triggers = [("binary_sensor.%s_occupancy" % i, "on") for i in by("generic-motion")] + \
+           [("binary_sensor.%s_contact" % i, "off") for i in by("generic-contact")]
+lights = ["light.%s_light" % i for i in by("generic-light")]
+rules = []
+for n in range(200):
+    ent, to = triggers[n % len(triggers)]
+    rules.append({"version": 1, "name": "rule %d" % n, "triggers": [{"type": "state", "entity": ent, "to": to}],
+                  "actions": [{"type": "command", "entity": lights[n % len(lights)], "command": "turn_on"}]})
+print(json.dumps(rules))
+PY
+)
+light=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])[0]["actions"][0]["entity"])' "$rules")
+
+port=$(free_port)
+CORE_DATA=$(mktemp -d)
+echo "$rules" >"$CORE_DATA/automations.json"
+"$BIN" serve --http "127.0.0.1:$port" --mqtt 127.0.0.1:0 --data "$CORE_DATA" --sim "$SCENARIO" 2>/dev/null &
+CORE_PID=$!
+trap 'kill -TERM "$CORE_PID" 2>/dev/null; wait "$CORE_PID" 2>/dev/null; rm -rf "$CORE_DATA"' EXIT
+wait_health "$port" 10 || { emit G-22 na MB "$TARGET_RSS_MB" false; exit 1; }
+
+ok=true
+out=$(go run ./tools/wsload -url "ws://127.0.0.1:$port/api/v1/ws" -clients 5 -duration "${SCALE_S}s" -entity "$light") || ok=false
+echo "$out" >&2
+rss_mb=$(awk '/^VmRSS:/ { printf "%.1f", $2 / 1024 }' "/proc/$CORE_PID/status")
+p95=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["command_ack_p95_ms"])' "$out")
+pass=$(awk -v r="$rss_mb" -v p="$p95" -v ok="$ok" -v tr="$TARGET_RSS_MB" -v tp="$TARGET_P95_MS" \
+  'BEGIN { print (ok == "true" && r <= tr && p > 0 && p <= tp) ? "true" : "false" }')
+emit G-22 "$rss_mb" MB "$TARGET_RSS_MB" "$pass"
+emit G-22-G-05 "$p95" ms "$TARGET_P95_MS" "$pass"
+[[ $pass == true ]]

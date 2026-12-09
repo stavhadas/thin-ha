@@ -23,7 +23,7 @@ func (f *fakeHistory) HistoryStates(_ context.Context, q store.HistoryQuery) ([]
 	return f.states, f.err
 }
 
-func (f *fakeHistory) HistoryBefore(context.Context, []string, time.Time) ([]store.HistoryState, error) {
+func (f *fakeHistory) HistoryBefore(context.Context, []string, time.Time, time.Time) ([]store.HistoryState, error) {
 	return f.before, f.err
 }
 
@@ -49,6 +49,13 @@ func TestHistoryQuery(t *testing.T) {
 		},
 	}
 	r.svc.history = f
+	flushes := 0
+	r.svc.flushH = func(context.Context) { flushes++ }
+	defer func() {
+		if flushes == 0 {
+			t.Error("queries didn't flush the recorder")
+		}
+	}()
 	from := epoch.Add(-time.Minute)
 	series, next, err := r.svc.History(ctx, HistoryQuery{EntityIDs: []string{"sensor.a", "sensor.b", "sensor.a"}, From: from, Limit: 2})
 	if err != nil || len(series) != 2 || len(series[0].Points) != 2 || len(series[1].Points) != 0 || next == "" {

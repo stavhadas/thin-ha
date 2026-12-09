@@ -36,12 +36,20 @@ func (db *DB) AppendHistory(ctx context.Context, states []HistoryState, events [
 	}
 	return db.tx(ctx, func(t *sql.Tx) error {
 		if len(states) > 0 {
-			st, err := t.PrepareContext(ctx, `INSERT INTO history_states (entity_id, ts, state, attrs) VALUES (?, ?, ?, ?)`)
+			st, err := t.PrepareContext(ctx, `INSERT INTO history_states (eid, ts, state, attrs)
+				VALUES ((SELECT id FROM history_entities WHERE entity_id = ?), ?, ?, ?)`)
 			if err != nil {
 				return fmt.Errorf("appending history: %w", err)
 			}
 			defer func() { _ = st.Close() }()
+			known := map[string]bool{}
 			for _, s := range states {
+				if !known[s.EntityID] {
+					if _, err := t.ExecContext(ctx, `INSERT INTO history_entities (entity_id) VALUES (?) ON CONFLICT DO NOTHING`, s.EntityID); err != nil {
+						return fmt.Errorf("appending history of %s: %w", s.EntityID, err)
+					}
+					known[s.EntityID] = true
+				}
 				var attrs any
 				if len(s.Attrs) > 0 {
 					attrs = string(s.Attrs)
@@ -93,42 +101,37 @@ func (db *DB) PurgeHistory(ctx context.Context, before time.Time, batch int) (in
 	return n, err
 }
 
-// LatestHistoryStates returns the newest history_states row of each entity.
-func (db *DB) LatestHistoryStates(ctx context.Context) ([]HistoryState, error) {
-	rows, err := db.sql.QueryContext(ctx, `
-		SELECT h.entity_id, h.ts, h.state, h.attrs
-		FROM history_states h
-		JOIN (SELECT entity_id, max(ts) AS ts FROM history_states GROUP BY entity_id) m
-		  ON m.entity_id = h.entity_id AND m.ts = h.ts
-		ORDER BY h.entity_id, h.rowid`)
+// LatestHistoryStates returns the newest row of each entity among the rows
+// recorded in the window before the newest row of all. The recorder writes
+// every entity at least once per window (keyframes), so this is every
+// entity's last recorded state.
+func (db *DB) LatestHistoryStates(ctx context.Context, window time.Duration) ([]HistoryState, error) {
+	return db.latest(ctx, `
+		WITH m AS (
+			SELECT eid, max(ts) AS ts FROM history_states
+			WHERE ts >= (SELECT max(ts) FROM history_states) - ?1
+			GROUP BY eid)
+		SELECT h.rowid, e.entity_id, h.ts, h.state, h.attrs FROM m
+		JOIN history_states h ON h.ts = m.ts AND h.eid = m.eid
+		JOIN history_entities e ON e.id = h.eid
+		ORDER BY e.entity_id, h.rowid`, window.Milliseconds())
+}
+
+// latest runs a query that returns the newest rows of entities, ordered by
+// entity and rowid, and keeps the last row of each entity (two rows can
+// share the newest ts).
+func (db *DB) latest(ctx context.Context, query string, args ...any) ([]HistoryState, error) {
+	rows, err := db.historyRows(ctx, query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("reading latest history: %w", err)
+		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	var out []HistoryState
-	for rows.Next() {
-		var (
-			s     HistoryState
-			ts    int64
-			state string
-			attrs sql.NullString
-		)
-		if err := rows.Scan(&s.EntityID, &ts, &state, &attrs); err != nil {
-			return nil, fmt.Errorf("reading latest history: %w", err)
-		}
-		s.At, s.State = time.UnixMilli(ts).UTC(), json.RawMessage(state)
-		if attrs.Valid {
-			s.Attrs = json.RawMessage(attrs.String)
-		}
-		// Two rows with the same newest ts: the later one (higher rowid) wins.
-		if n := len(out); n > 0 && out[n-1].EntityID == s.EntityID {
-			out[n-1] = s
+	out := rows[:0]
+	for _, r := range rows {
+		if n := len(out); n > 0 && out[n-1].EntityID == r.EntityID {
+			out[n-1] = r
 			continue
 		}
-		out = append(out, s)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("reading latest history: %w", err)
+		out = append(out, r)
 	}
 	return out, nil
 }
@@ -150,26 +153,32 @@ func (db *DB) HistoryStates(ctx context.Context, q HistoryQuery) ([]HistoryState
 		return nil, fmt.Errorf("reading history: %w", err)
 	}
 	return db.historyRows(ctx, `
-		SELECT rowid, entity_id, ts, state, attrs FROM history_states
-		WHERE entity_id IN (SELECT value FROM json_each(?1)) AND ts >= ?2 AND ts < ?3
-		  AND (ts > ?4 OR (ts = ?4 AND rowid > ?5))
-		ORDER BY ts, rowid LIMIT ?6`,
+		SELECT h.rowid, e.entity_id, h.ts, h.state, h.attrs FROM history_states h
+		JOIN history_entities e ON e.id = h.eid
+		WHERE h.eid IN (SELECT id FROM history_entities WHERE entity_id IN (SELECT value FROM json_each(?1)))
+		  AND h.ts >= ?2 AND h.ts < ?3 AND (h.ts > ?4 OR (h.ts = ?4 AND h.rowid > ?5))
+		ORDER BY h.ts, h.rowid LIMIT ?6`,
 		string(ids), q.From.UnixMilli(), q.To.UnixMilli(), q.AfterTS, q.AfterSeq, q.Limit)
 }
 
-// HistoryBefore returns, for each entity that has one, the newest row before
-// t: the state an entity was in when a history range starts.
-func (db *DB) HistoryBefore(ctx context.Context, entityIDs []string, t time.Time) ([]HistoryState, error) {
+// HistoryBefore returns, for each entity that has one, the newest row in
+// [since, t): the state an entity was in when a history range starts.
+func (db *DB) HistoryBefore(ctx context.Context, entityIDs []string, t, since time.Time) ([]HistoryState, error) {
 	ids, err := json.Marshal(entityIDs)
 	if err != nil {
 		return nil, fmt.Errorf("reading history: %w", err)
 	}
-	return db.historyRows(ctx, `
-		SELECT h.rowid, h.entity_id, h.ts, h.state, h.attrs FROM json_each(?1) j
-		JOIN history_states h ON h.rowid = (
-			SELECT rowid FROM history_states WHERE entity_id = j.value AND ts < ?2 ORDER BY ts DESC, rowid DESC LIMIT 1)
-		ORDER BY h.entity_id`,
-		string(ids), t.UnixMilli())
+	return db.latest(ctx, `
+		WITH m AS (
+			SELECT eid, max(ts) AS ts FROM history_states
+			WHERE ts >= ?3 AND ts < ?2
+			  AND eid IN (SELECT id FROM history_entities WHERE entity_id IN (SELECT value FROM json_each(?1)))
+			GROUP BY eid)
+		SELECT h.rowid, e.entity_id, h.ts, h.state, h.attrs FROM m
+		JOIN history_states h ON h.ts = m.ts AND h.eid = m.eid
+		JOIN history_entities e ON e.id = h.eid
+		ORDER BY e.entity_id, h.rowid`,
+		string(ids), t.UnixMilli(), since.UnixMilli())
 }
 
 func (db *DB) historyRows(ctx context.Context, query string, args ...any) ([]HistoryState, error) {

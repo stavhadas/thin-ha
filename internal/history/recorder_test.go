@@ -59,7 +59,7 @@ func (s *fakeStore) PurgeHistory(_ context.Context, before time.Time, _ int) (in
 	return n, nil
 }
 
-func (s *fakeStore) LatestHistoryStates(context.Context) ([]store.HistoryState, error) {
+func (s *fakeStore) LatestHistoryStates(context.Context, time.Duration) ([]store.HistoryState, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.latest, s.fail
@@ -121,8 +121,9 @@ func (r *rig) start(t *testing.T) {
 	r.cancel, r.done = cancel, make(chan error, 1)
 	go func() { r.done <- r.rec.Run(ctx) }()
 	t.Cleanup(r.stop)
-	// Run has subscribed once its first timers are pending (flush + purge).
-	r.waitTimers(t, 2)
+	// Run has subscribed once its first timers are pending (flush, keyframe
+	// and purge).
+	r.waitTimers(t, 3)
 }
 
 func (r *rig) stop() {
@@ -293,7 +294,7 @@ func TestDropWhenTooMuchPending(t *testing.T) {
 func TestRestore(t *testing.T) {
 	r := newRig(t, 7)
 	r.st.latest = []store.HistoryState{
-		{EntityID: "sensor.t", At: epoch.Add(-time.Hour), State: json.RawMessage(`21.5`)},
+		{EntityID: "sensor.t", At: epoch.Add(-time.Minute), State: json.RawMessage(`21.5`)},
 		{EntityID: "light.l", At: epoch.Add(-time.Hour), State: json.RawMessage(`"on"`), Attrs: json.RawMessage(`{"brightness":80}`)},
 		{EntityID: "switch.s", At: epoch, State: json.RawMessage(`"unavailable"`)},
 		{EntityID: "sensor.gone", At: epoch, State: json.RawMessage(`1`)},
@@ -315,7 +316,13 @@ func TestRestore(t *testing.T) {
 	r.start(t)
 	r.states.Apply("sensor.t", 21.5, map[string]any{"x": "y"})
 	r.states.Apply("sensor.t", 21.6, nil)
-	r.settle(t, 0)
+	r.states.Apply("switch.s", "on", nil) // a marker: the bus keeps the order
+	r.settle(t, 1)
+	r.rec.mu.Lock()
+	if r.rec.states[0].EntityID != "switch.s" {
+		t.Errorf("pending = %+v", r.rec.states)
+	}
+	r.rec.mu.Unlock()
 
 	r.st.fail = errors.New("db down")
 	if err := r.rec.Restore(context.Background()); err == nil {
@@ -386,5 +393,34 @@ func TestCommandsAndInterviews(t *testing.T) {
 		`device_interviewed:0x09{"result":"successful","supported":true}`}
 	if !slices.Equal(events, want) {
 		t.Fatalf("events = %q", events)
+	}
+}
+
+func TestKeyframe(t *testing.T) {
+	r := newRig(t, 7)
+	r.start(t)
+	r.states.Apply("sensor.t", 20.0, nil)
+	r.states.Apply("light.l", "on", map[string]any{"brightness": 5.0})
+	r.states.Apply("event.b", "2026-06-01T12:00:00Z", nil)
+	r.states.SetAvailable("switch.s", false)
+	r.settle(t, 5) // 2 states, a press, an unavailable row and its logbook entry
+	r.clk.Advance(FlushEvery)
+	waitFor(t, "a write", func() bool { return r.st.appendCount() == 1 })
+
+	// Every entity but the button, with its current state; sensor.n and
+	// sensor.p never reported. A flush at or after the keyframe writes it.
+	r.clk.Advance(Keyframe - FlushEvery)
+	r.clk.Advance(FlushEvery)
+	waitFor(t, "the keyframe", func() bool {
+		r.rec.Flush(context.Background()) // the keyframe and a flush can fire in either order
+		r.st.mu.Lock()
+		defer r.st.mu.Unlock()
+		return len(r.st.states) == 6
+	})
+	states, _ := r.st.rows()
+	got := slices.Clone(states[3:])
+	slices.Sort(got)
+	if want := []string{`light.l="on"`, "sensor.t=20", `switch.s="unavailable"`}; !slices.Equal(got, want) {
+		t.Fatalf("keyframe = %q", got)
 	}
 }

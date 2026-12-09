@@ -46,6 +46,49 @@ type ScenarioDevice struct {
 	Offline bool `json:"offline"`
 	// Flap, if set, takes the device offline again and again (FR-05, U-5).
 	Flap *Flap `json:"flap,omitempty"`
+	// Report, if set, makes the device report its state periodically, as
+	// real sensors and metering plugs do (load scenarios, G-07).
+	Report *Report `json:"report,omitempty"`
+}
+
+// Report sends the device's whole state every Every, after moving its Walk
+// properties and maybe switching its Cycle properties. The randomness is
+// seeded by the IEEE address, so a scenario always plays the same way.
+type Report struct {
+	Every Duration         `json:"every"`
+	Walk  map[string]Walk  `json:"walk"`
+	Cycle map[string]Cycle `json:"cycle"`
+}
+
+// Walk moves a number by -Step, 0 or +Step each report, within [Min, Max].
+type Walk struct {
+	Min  float64 `json:"min"`
+	Max  float64 `json:"max"`
+	Step float64 `json:"step"`
+}
+
+// Cycle switches a property to the next of Values with probability Chance
+// each report.
+type Cycle struct {
+	Values []any   `json:"values"`
+	Chance float64 `json:"chance"`
+}
+
+func (r *Report) check() error {
+	if r.Every <= 0 {
+		return errors.New("report needs every > 0")
+	}
+	for k, w := range r.Walk {
+		if w.Step <= 0 || w.Min >= w.Max {
+			return fmt.Errorf("report walk %s needs step > 0 and min < max", k)
+		}
+	}
+	for k, c := range r.Cycle {
+		if len(c.Values) < 2 || c.Chance <= 0 || c.Chance > 1 {
+			return fmt.Errorf("report cycle %s needs 2+ values and 0 < chance <= 1", k)
+		}
+	}
+	return nil
 }
 
 // Flap is a device that drops off the network for Down once every Every,
@@ -138,6 +181,11 @@ func Load(fsys fs.FS, name string) (*Scenario, error) {
 		}
 		if f := d.Flap; f != nil && (f.Down <= 0 || f.Every <= f.Down) {
 			return nil, fmt.Errorf("sim: %s: device %d: flap needs 0 < down < every", name, i)
+		}
+		if d.Report != nil {
+			if err := d.Report.check(); err != nil {
+				return nil, fmt.Errorf("sim: %s: device %d: %w", name, i, err)
+			}
 		}
 	}
 	for i, j := range sc.Joins {

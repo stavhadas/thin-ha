@@ -9,13 +9,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stavhadas/thin-ha/internal/history"
 	"github.com/stavhadas/thin-ha/internal/store"
 )
 
 // HistoryReader reads recorded history (internal/store).
 type HistoryReader interface {
 	HistoryStates(ctx context.Context, q store.HistoryQuery) ([]store.HistoryState, error)
-	HistoryBefore(ctx context.Context, entityIDs []string, t time.Time) ([]store.HistoryState, error)
+	HistoryBefore(ctx context.Context, entityIDs []string, t, since time.Time) ([]store.HistoryState, error)
 	Logbook(ctx context.Context, q store.LogbookQuery) ([]store.HistoryEvent, error)
 }
 
@@ -47,6 +48,7 @@ func (s *Service) History(ctx context.Context, q HistoryQuery) (series []History
 	if s.history == nil {
 		return nil, "", errorf(CodeInternal, "history is not available")
 	}
+	s.flushHistory(ctx)
 	if q.To.IsZero() {
 		q.To = s.clk.Now().Add(time.Millisecond) // up to and including now
 	}
@@ -76,7 +78,7 @@ func (s *Service) History(ctx context.Context, q HistoryQuery) (series []History
 		}
 	}
 	if q.Cursor == "" {
-		before, err := s.history.HistoryBefore(ctx, q.EntityIDs, q.From)
+		before, err := s.history.HistoryBefore(ctx, q.EntityIDs, q.From, q.From.Add(-history.Lookback))
 		if err != nil {
 			return nil, "", s.wrap(err)
 		}
@@ -92,6 +94,12 @@ func (s *Service) History(ctx context.Context, q HistoryQuery) (series []History
 		next = encodeCursor("h", last.At.UnixMilli(), last.Seq)
 	}
 	return series, next, nil
+}
+
+func (s *Service) flushHistory(ctx context.Context) {
+	if s.flushH != nil {
+		s.flushH(ctx)
+	}
 }
 
 func point(r store.HistoryState, at time.Time) HistoryPoint {
@@ -127,6 +135,7 @@ func (s *Service) Logbook(ctx context.Context, q LogbookQuery) (entries []Logboo
 	if s.history == nil {
 		return nil, "", errorf(CodeInternal, "history is not available")
 	}
+	s.flushHistory(ctx)
 	if !q.From.IsZero() && !q.To.IsZero() && !q.To.After(q.From) {
 		return nil, "", invalid("/to", "range", "to must be after from")
 	}

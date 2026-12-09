@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# G-07 proxy: bytes the core writes to storage with home-50, from
+# /proc/<pid>/io write_bytes after a warm-up, extrapolated to a day. The
+# core alone (Z2M is measured on the rig); the authoritative G-07 is the
+# rig's 24 h run. The window must span several 5-minute history flushes
+# (decision 0010).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+SCENARIO=${SCENARIO:-sim/scenarios/home-50.json}
+source bench/lib.sh
+
+TARGET_MB=50
+WARM_S=${WARM_S:-330}   # past the first 5-minute history flush (decision 0010)
+WRITES_S=${WRITES_S:-900}
+
+port=$(free_port)
+start_core "$port"
+wait_health "$port" 10 || { emit G-07 na MB/day "$TARGET_MB" false; exit 1; }
+sleep "$WARM_S"
+before=$(awk '/^write_bytes:/ { print $2 }' "/proc/$CORE_PID/io")
+sleep "$WRITES_S"
+after=$(awk '/^write_bytes:/ { print $2 }' "/proc/$CORE_PID/io")
+
+mb_day=$(awk -v b="$((after - before))" -v s="$WRITES_S" 'BEGIN { printf "%.1f", b * 86400 / s / 1e6 }')
+pass=$(awk -v v="$mb_day" -v t="$TARGET_MB" 'BEGIN { print (v <= t) ? "true" : "false" }')
+emit G-07 "$mb_day" MB/day "$TARGET_MB" "$pass"
+[[ $pass == true ]]

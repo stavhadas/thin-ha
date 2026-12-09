@@ -216,10 +216,11 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	}
 	states := state.New(clk, state.NewBus())
 	settings := system.NewManager(db, onSettings)
+	var rec *history.Recorder
 	svc := service.New(service.Options{Registry: reg, States: states, Adapter: ad,
-		Clock: clk, Logger: logger.With("component", "service"), Settings: settings, History: db})
+		Clock: clk, Logger: logger.With("component", "service"), Settings: settings, History: db, FlushHistory: func(ctx context.Context) { rec.Flush(ctx) }})
 	// History: the last recorded states come back before anything reports.
-	rec := history.New(history.Options{Store: db, States: states, Entity: reg.Entity, Clock: clk,
+	rec = history.New(history.Options{Store: db, States: states, Entity: reg.Entity, Clock: clk,
 		Logger: logger.With("component", "history"),
 		RetentionDays: func(ctx context.Context) (int, error) {
 			st, err := settings.Get(ctx)

@@ -292,10 +292,11 @@ Each time `bridge/devices` arrives (always on connect, because it is retained):
 | `pending_timers` | `id`, `kind` (delay/wait/timer), `owner`, `fire_at`, `payload` (JSON) | FR-36 |
 | `traces` | `automation_id` (PK, last run only), `trace` (JSON) | FR-35 |
 | `notifications` | `id`, `created_at`, `title`, `body`, `read` | FR-26 |
-| `history_states` | `entity_id`, `ts`, `state`, `attrs` (JSON, numeric fields only) | FR-50, FR-51 |
-| `history_events` | `ts`, `kind`, `entity_id`, `data` (JSON) | FR-52 (logbook) |
+| `history_entities` | `id`, `entity_id` | Small integer keys for history rows ([0010](decisions/0010-history-write-layout.md)) |
+| `history_states` | `eid`, `ts`, `state`, `attrs` (JSON, numeric fields only); index `(ts, eid)` only | FR-50, FR-51; append-only, keyframe every 6 h |
+| `history_events` | `id`, `ts`, `kind`, `entity_id`, `device_id`, `data` (JSON); no secondary index | FR-52 (logbook); append-only |
 
-The current live state is **not** stored as a table that is updated on every report. It lives in memory (`state`). It is rebuilt at startup from the newest `history_states` row of each entity plus the retained and republished Z2M state. This keeps write volume low (G-07).
+The current live state is **not** stored as a table that is updated on every report. It lives in memory (`state`). It is rebuilt at startup from the newest `history_states` row of each entity (found within 12 h of the newest row, thanks to the 6-hourly keyframes) plus the retained and republished Z2M state. This keeps write volume low (G-07).
 
 ### 6.2 Versioned payloads
 Automations, scenes and helper configs are stored as JSON with a `*_version` field. At startup, migrations bring old payloads up to the current version, so a config saved in v1.0 runs unchanged in v1.9 (G-12).
@@ -455,7 +456,7 @@ USB re-inserted ─► next attempt starts Z2M ─► bridge online ─► recon
 
 | Source | Strategy | Expected budget (50 devices) |
 |---|---|---|
-| History states | Coalesce in memory, flush every **30 s** or every 500 rows in one transaction. Numeric values are stored only if they moved by at least a **deadband** for their device class (0.2 °C, 1 % RH, 1 % of the last power, current or voltage value, 5 lx, 1 % battery, 10 signal strength; other classes store every change) **or** 15 min have passed since the last stored value. Binary and enum states, and changes of numeric attributes (brightness, position), are always stored. Event entities go to the logbook only. If a write fails, the rows are kept for the next flush, up to 10 000. | ≤ 20 MB/day |
+| History states | Coalesce in memory, flush every **5 min** or every 500 rows in one transaction, appending to time-ordered tables with only a time index ([0010](decisions/0010-history-write-layout.md)). A history or logbook query flushes first, so it sees everything up to now. Numeric values are stored only if they moved by at least a **deadband** for their device class (0.2 °C, 1 % RH, 0.5 hPa, 5 lx or 5 %, 1 W or 1 % power, 0.05 A or 1 % current, 1 V or 1 % voltage, 0.1 kWh, 1 % battery, 20 signal strength; other classes store every change) **or** 15 min have passed since the last stored value. Binary and enum states, and changes of numeric attributes (brightness, position), are always stored. Event entities go to the logbook only. If a write fails, the rows are kept for the next flush, up to 10 000. | ≤ 20 MB/day |
 | Logbook events | Same batch as above | ≤ 3 MB/day |
 | Traces | One row per automation run, replaced | ≤ 3 MB/day |
 | Pending timers | One write per delay/wait start, deleted when done | negligible |
@@ -464,7 +465,7 @@ USB re-inserted ─► next attempt starts Z2M ─► bridge online ─► recon
 | Z2M | Console logs only; disk-write options chosen from spike S-2 | ≤ 15 MB/day (S-2 target) |
 | Backups | Daily, compressed (history optional) | ~1–5 MB/day |
 
-On SIGTERM (normal stop or update), the recorder flushes before exiting. On a power cut, at most 30 s of history is lost. This is acceptable, because history is not a source of truth. Configuration writes (automations, settings, registry) are separate, immediate transactions (G-10).
+On SIGTERM (normal stop or update), the recorder flushes before exiting. On a power cut, at most 5 min of history is lost. This is acceptable, because history is not a source of truth. Configuration writes (automations, settings, registry) are separate, immediate transactions (G-10).
 
 ---
 

@@ -125,7 +125,7 @@ func StartScenario(t testing.TB, scenario string) *Kit {
 	})
 	states := state.New(k.Clock, state.NewBus())
 	k.Service = service.New(service.Options{Registry: reg, States: states, Adapter: k.Adapter, Clock: k.Clock,
-		Settings: settings, History: db})
+		Settings: settings, History: db, FlushHistory: func(ctx context.Context) { k.History.Flush(ctx) }})
 	k.History = history.New(history.Options{Store: db, States: states, Entity: reg.Entity, Clock: k.Clock,
 		RetentionDays: func(ctx context.Context) (int, error) {
 			st, err := settings.Get(ctx)

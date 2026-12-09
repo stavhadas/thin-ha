@@ -54,6 +54,10 @@ type Options struct {
 	// History reads recorded history; nil answers history queries with an
 	// internal error.
 	History HistoryReader
+	// FlushHistory writes the recorder's pending rows; history and logbook
+	// queries call it first, so they see what happened up to now even
+	// though the recorder writes only every few minutes (decision 0010).
+	FlushHistory func(ctx context.Context)
 }
 
 // Service is the core's use-case layer. It is safe for concurrent use.
@@ -66,6 +70,7 @@ type Service struct {
 
 	settings *system.Manager
 	history  HistoryReader
+	flushH   func(ctx context.Context)
 
 	mu          sync.Mutex
 	known       map[string]bool // entity IDs already announced
@@ -79,7 +84,7 @@ func New(opts Options) *Service {
 		opts.Logger = slog.New(slog.DiscardHandler)
 	}
 	s := &Service{reg: opts.Registry, states: opts.States, ad: opts.Adapter, clk: opts.Clock, log: opts.Logger,
-		settings: opts.Settings, history: opts.History,
+		settings: opts.Settings, history: opts.History, flushH: opts.FlushHistory,
 		known: map[string]bool{}, deviceAvail: map[string]bool{}}
 	for _, e := range s.reg.Entities() {
 		s.known[e.ID] = true

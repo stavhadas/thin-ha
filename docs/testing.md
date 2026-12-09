@@ -81,10 +81,10 @@ A small Go program that **acts like Zigbee2MQTT** on the core's embedded MQTT br
 JSON files in `sim/scenarios/`:
 | Scenario | Use |
 |---|---|
-| `home-50.json` | 50 devices across all v1 classes, realistic rates. Reference load for G-01, G-02, G-05, G-06, G-07. |
-| `load-150.json` | 150 devices plus a script that creates 200 automations; 5 WebSocket clients (G-22) |
+| `home-50.json` | 50 devices across all v1 classes, realistic rates (a scenario device's `report: {every, walk, cycle}`). Reference load for G-01, G-02, G-05, G-06, G-07. *(M3)* |
+| `load-150.json` | 150 devices (`home-50` three times); `bench/scale` adds 200 automations and 5 WebSocket clients (G-22). *(M3)* |
 | `flapping.json` | Devices that go offline and online repeatedly: a scenario device's `flap: {every, down}` (FR-05, U-5). *(M3)* |
-| `interview-fail.json` | Joins that fail or are unsupported (add-device error states) |
+| `interview-fail.json` | Joins that fail or are unsupported (add-device error states). *(M3)* |
 | `pairing-demo.json` | An empty network where a device joins 10 s after permit-join (e2e of the add-device flow). *(M1)* |
 | `one-light.json` | One dimmable light: the smoke scenario for unit and integration tests. *(M1)* |
 | `rig-like.json` | The reference rig's Tuya switches and remote, plus a light and a contact sensor; three timed joins (successful, unsupported, failed). Local development with `serve --sim`. *(M1)* |
@@ -162,7 +162,7 @@ Frequency: **PR** = every pull request · **N** = nightly · **RC** = every rele
 | G-04 (proxy) | Core ready (no Z2M) | Same, core only | ≤ 1 s | CI | PR |
 | G-05 | UI command → frame sent | `bench/latency-command` — 1000 WS commands; command sent → `<ieee>/set` frame on the broker, in-process with the simulator (CI) or Z2M serial log (rig) | p95 ≤ 250 ms | CI + rig | PR, N |
 | G-06 | Report → actions dispatched | `bench/latency-automation` — 1000 reports; report published on the broker → automation action dispatched, in-process with the simulator (CI) or trace timestamps (rig) | p95 ≤ 100 ms | CI + rig | PR, N |
-| G-07 | Disk writes per day | `bench/writes` — `/proc/<pid>/io` over 24 h with `home-50` (nightly: 1 h × 24) | ≤ 50 MB/day | rig | N (extrapolated), RC (24 h) |
+| G-07 | Disk writes per day | `bench/writes` — `/proc/<pid>/io` `write_bytes` with `home-50` after a 5.5 min warm-up, extrapolated to a day (default 15 min; `WRITES_S=86400` for 24 h); core only in CI, core + Z2M on the rig | ≤ 50 MB/day | CI (`make bench-load`) + rig | N (extrapolated), RC (24 h) |
 | G-08 | Uptime without crashes | Soak: `home-50` + random commands and automations for 30 days; watcher checks `/health` every minute | 30 days, 0 restarts | rig | FR |
 | G-09 | Self-recovery | `bench/faults` — coordinator off/on (`uhubctl`), `kill -9` core, kill Z2M, drop the network | Working ≤ 60 s, no manual step | rig | N (subset), RC (all) |
 | G-10 | Power-cut safety | `bench/powercut` — 100 cycles: random cut while under load, boot, integrity check + config diff | 0 corruptions | rig | FR |
@@ -177,7 +177,7 @@ Frequency: **PR** = every pull request · **N** = nightly · **RC** = every rele
 | G-19 | Security | `bench/authscan` — every route without auth → 401 (except the public list); no default credentials; TLS present | 0 findings | CI + rig | PR, RC |
 | G-20 | Backup → restore on a new Pi | `bench/restore` — back up, swap SD card, install, restore, devices respond | ≤ 5 min, no re-pairing | rig | RC |
 | G-21 | Update rollback | `bench/update` — install a deliberately broken signed test package; check rollback | ≤ 2 min | rig | N, RC |
-| G-22 | Scale | `load-150` + 200 automations + 5 WS clients; re-check G-01 (≤ 200 MB) and G-05 | Within targets | rig | N |
+| G-22 | Scale | `bench/scale` — `load-150` + 200 automations + 5 WS clients (`tools/wsload`) for 60 s; re-check G-01 (≤ 200 MB) and G-05 (command ack p95) | Within targets | CI (`make bench-load`, core only) + rig | N |
 
 Regressions: nightly results are stored ([cicd.md §7](cicd.md#7-benchmark-history)). A value more than 10 % worse than the 7-day median fails the nightly run, even if it is still within target, so slow drift is caught early.
 

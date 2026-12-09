@@ -18,9 +18,14 @@ import (
 
 // Write strategy (arch §9).
 const (
-	FlushEvery   = 30 * time.Second // the longest a recorded row waits in memory
-	FlushRows    = 500              // a batch this big is written at once
-	Refresh      = 15 * time.Minute // a numeric value is stored at least this often while it reports
+	FlushEvery = 5 * time.Minute  // the longest a recorded row waits in memory (decision 0010)
+	FlushRows  = 500              // a batch this big is written at once
+	Refresh    = 15 * time.Minute // a numeric value is stored at least this often while it reports
+	// Keyframe is how often every entity's current state is written, so
+	// that the state at the start of any range is at most Lookback back
+	// (the history table has no per-entity index; G-07).
+	Keyframe     = 6 * time.Hour
+	Lookback     = 2 * Keyframe
 	PurgeEvery   = time.Hour
 	purgeBatch   = 1000
 	queueSize    = 4096
@@ -59,19 +64,21 @@ type band struct{ abs, rel float64 }
 var deadbands = map[string]band{
 	"temperature":     {abs: 0.2},
 	"humidity":        {abs: 1},
-	"illuminance":     {abs: 5},
-	"power":           {rel: 0.01},
-	"current":         {rel: 0.01},
-	"voltage":         {rel: 0.01},
+	"pressure":        {abs: 0.5},
+	"illuminance":     {abs: 5, rel: 0.05},
+	"power":           {abs: 1, rel: 0.01},
+	"current":         {abs: 0.05, rel: 0.01},
+	"voltage":         {abs: 1, rel: 0.01},
+	"energy":          {abs: 0.1},
 	"battery":         {abs: 1},
-	"signal_strength": {abs: 10},
+	"signal_strength": {abs: 20},
 }
 
 // Store is where history goes (internal/store).
 type Store interface {
 	AppendHistory(ctx context.Context, states []store.HistoryState, events []store.HistoryEvent) error
 	PurgeHistory(ctx context.Context, before time.Time, batch int) (int64, error)
-	LatestHistoryStates(ctx context.Context) ([]store.HistoryState, error)
+	LatestHistoryStates(ctx context.Context, window time.Duration) ([]store.HistoryState, error)
 }
 
 // Options wires a Recorder.
@@ -119,7 +126,7 @@ func New(opts Options) *Recorder {
 // state store (arch §6.1), so that a device that doesn't report at once
 // still shows its last value. Call it before Run.
 func (r *Recorder) Restore(ctx context.Context) error {
-	rows, err := r.opts.Store.LatestHistoryStates(ctx)
+	rows, err := r.opts.Store.LatestHistoryStates(ctx, Lookback)
 	if err != nil {
 		return err
 	}
@@ -163,6 +170,7 @@ func (r *Recorder) Run(ctx context.Context) error {
 	sub := r.opts.States.Watch(queueSize, nil)
 	defer func() { sub.Close() }()
 	flush := r.opts.Clock.After(FlushEvery)
+	keyframe := r.opts.Clock.After(Keyframe)
 	for {
 		select {
 		case <-ctx.Done():
@@ -171,6 +179,9 @@ func (r *Recorder) Run(ctx context.Context) error {
 		case <-flush:
 			r.flush(ctx)
 			flush = r.opts.Clock.After(FlushEvery)
+		case <-keyframe:
+			r.keyframe()
+			keyframe = r.opts.Clock.After(Keyframe)
 		case ev, ok := <-sub.C():
 			if !ok {
 				// The queue overflowed: start again from a snapshot. The
@@ -273,6 +284,25 @@ func (r *Recorder) recordState(st state.State, now time.Time) {
 	r.store(st.EntityID, now, st.State, attrs, true)
 	if changed && prev != nil {
 		r.event(now, KindStateChanged, st.EntityID, e.DeviceID, map[string]any{"state": st.State})
+	}
+}
+
+// keyframe queues the current state of every entity (but event entities,
+// whose state is a press time).
+func (r *Recorder) keyframe() {
+	states := r.opts.States.List()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	now := r.opts.Clock.Now()
+	for _, st := range states {
+		e, ok := r.opts.Entity(st.EntityID)
+		switch {
+		case !ok || e.Domain == "event":
+		case !st.Available:
+			r.store(st.EntityID, now, unavailable, nil, false)
+		case st.State != state.Unknown:
+			r.store(st.EntityID, now, st.State, numeric(st.Attributes), true)
+		}
 	}
 }
 
