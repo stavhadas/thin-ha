@@ -5,6 +5,10 @@ All notable changes to thin-HA are recorded here, in [Keep a Changelog](https://
 ## [Unreleased]
 ### Breaking changes
 None.
+
+## [0.1.0] — 2026-12-09
+### Breaking changes
+None.
 ### Added
 - `thin-ha serve` and `thin-ha version`. `GET /health` answers with the status, version and uptime.
 - Web UI scaffold, embedded in the core binary: shows the core version from `/health`.
@@ -22,3 +26,6 @@ None.
 - Add device screen: opens pairing for 120 s with a countdown and pairing tips, lists devices as they join and are set up (ready, unsupported or failed), and offers "Try again" when nothing was found. Naming and rooms come in M2.
 - `bench/latency-command` (G-05) and `bench/latency-automation` (G-06) measure real p95 latencies in CI instead of reporting `na`.
 - The `-dev` package bundles Node.js 24.23.0 and Zigbee2MQTT 2.14.4 (built on arm64 by `packaging/build-runtime.sh`), `systemd/thin-ha.service` and a development installer (`install/install.sh`: service user, `/opt/thin-ha` release, `/var/lib/thin-ha`, RAM-only journald, the 128 MB GPU memory reserve of decision 0004).
+### Bundled components
+- Zigbee2MQTT 2.14.4 (first bundled)
+- Node.js 24.23.0 (first bundled)

@@ -15,16 +15,16 @@ The order in which v1 gets built. Each milestone ends with a usable `0.x` releas
 
 ```
  Spikes S-1..S-4 ─┐
-                  ├─► M0 Bootstrap ─► M1 Thin slice ─► M2 Automations ─► M3 Devices & data
- Decisions (D-*) ─┘                     (0.1.0)          (0.2.0)            (0.3.0)
-                                                                                │
-   1.0.0 ◄─ RC + soak ◄─ M7 Hardening ◄─ M6 Packaging & updates ◄─ M5 Operations ◄─ M4 Users & security
-                        (1.0.0-rc.1)        (0.6.0)                  (0.5.0)          (0.4.0)
+                  ├─► M0 Bootstrap ─► M1 Thin slice ─► M3 Devices & data ─► M4 Users & security ─► M5 Operations
+ Decisions (D-*) ─┘                     (0.1.0)          (0.2.0)               (0.3.0)                 (0.4.0)
+                                                                                                            │
+                       1.0.0 ◄─ RC + soak ◄─ M7 Hardening ◄─ M6 Packaging & updates ◄─ M2 Automations ◄─┘
+                                            (1.0.0-rc.1)        (0.6.0)                  (0.5.0)
 ```
 
 **Why this order:**
 - **M1 is a thin slice through every layer:** radio → adapter → state → API → UI → automation. It proves the architecture end to end and gives the first real G-01/G-05 numbers before most of the code exists.
-- **Automations (M2) come before more device types (M3).** The automation engine is the riskiest logic (timing, restarts), and it can be built entirely against the simulator.
+- **The UI milestones (M3, M4, M5) come before automations (M2)** so the owner can use the hub day to day as early as possible ([decision 0008](decisions/0008-ui-before-automations.md)). M1's minimal engine covers simple hand-written rules until M2. Milestones keep their IDs; releases follow the order.
 - **Security (M4) comes before anything that adds remote or destructive operations (M5, M6).** Until M4, the rig runs on a trusted LAN only.
 - **Packaging and updates (M6) come late** because they need a stable product to package, but they must be done before the soak, since the soak runs the real installed package.
 
@@ -56,15 +56,15 @@ Every v1 MUST requirement is listed in **exactly one** milestone: the one where 
 | **Exit** | A real wall switch is paired on the rig and toggled from a phone. Switch A turning on turns switch B on through an automation ([decision 0006](decisions/0006-m1-scope-adjustments.md)). **First rig numbers recorded** for G-01, G-04, G-05 (they don't have to pass yet; the trend is tracked from here on). CI proxies for G-05/G-06 pass. |
 | **Estimate** | 6 wk |
 
-### M2: Automations → `0.2.0`
+### M2: Automations → `0.5.0`
 | | |
 |---|---|
-| **Scope** | Full rule format (all trigger, condition and action types), `scheduler` (time, sun, DST), `for` timers, persistence across restarts, run modes, loop protection, traces, `validateAutomation`, the **visual editor**, the automations list, scenes (capture, apply, edit), helpers (toggle, timer) |
+| **Scope** | Full rule format (all trigger, condition and action types), `scheduler` (time, sun, DST), `for` timers, persistence across restarts, run modes, loop protection, traces, `validateAutomation`, the **visual editor**, the automations list, scenes (capture, apply, edit), helpers (toggle, timer); backup and restore extended to automations, scenes and helpers ([decision 0008](decisions/0008-ui-before-automations.md)) |
 | **Completes** | FR-30, FR-31, FR-32, FR-33, FR-34, FR-35, FR-36, FR-40, FR-41, FR-42 |
-| **Exit** | Every example in rule-format.md is an automated test. G-17 e2e (every type built through the editor) passes. G-06 p95 ≤ 100 ms on the rig. Restart and DST tests pass with the fake clock. |
+| **Exit** | Every example in rule-format.md is an automated test. G-17 e2e (every type built through the editor) passes. G-06 p95 ≤ 100 ms on the rig. Restart and DST tests pass with the fake clock. CT-3 shows the router and OpenAPI match completely, including the automation, scene and helper routes. |
 | **Estimate** | 7 wk |
 
-### M3: Devices & data → `0.3.0`
+### M3: Devices & data → `0.2.0`
 | | |
 |---|---|
 | **Scope** | Remaining domains (`sensor`, `event`, `cover`, `climate`, `lock`) and all FR-03 classes, availability tracking, the add-device flow with naming and areas, area management, entity pages, favorites/hidden, themes, the history recorder (deadband, batching, retention), the history graph and logbook |
@@ -72,7 +72,7 @@ Every v1 MUST requirement is listed in **exactly one** milestone: the one where 
 | **Exit** | Every reference device class works on the rig (testing.md §6.2). G-07 (1 h extrapolation) ≤ 50 MB/day with `home-50`. G-22 load runs without errors (targets checked, not yet gating). |
 | **Estimate** | 5 wk |
 
-### M4: Users & security → `0.4.0`
+### M4: Users & security → `0.3.0`
 | | |
 |---|---|
 | **Scope** | Onboarding wizard, users and roles, login, sessions, API tokens, rate limiting, CSRF, TLS (self-signed + upload), mDNS name, auth on every route |
@@ -80,12 +80,12 @@ Every v1 MUST requirement is listed in **exactly one** milestone: the one where 
 | **Exit** | G-19 authscan passes (0 open routes outside the public list). Security checklist review done (with a 24 h wait, dev-guidelines §9.3). Onboarding e2e passes. |
 | **Estimate** | 4 wk |
 
-### M5: Operations → `0.5.0`
+### M5: Operations → `0.4.0`
 | | |
 |---|---|
 | **Scope** | Backup (manual + scheduled) and restore, including Z2M network state and core-owned keys, settings, the notifications inbox, the logs viewer, system health, the complete OpenAPI surface |
 | **Completes** | FR-06, FR-26, FR-53, FR-72, FR-80, FR-81, FR-82, FR-100 |
-| **Exit** | G-20: restore onto a second SD card in ≤ 5 min with no re-pairing. G-09 fault subset passes (coordinator unplug, kill core, kill Z2M). CT-3 shows the router and OpenAPI match completely. |
+| **Exit** | G-20: restore onto a second SD card in ≤ 5 min with no re-pairing. G-09 fault subset passes (coordinator unplug, kill core, kill Z2M). CT-3 shows the router and OpenAPI match, apart from the automation, scene and helper routes that M2 adds (decision 0008). |
 | **Estimate** | 4 wk |
 
 ### M6: Packaging & updates → `0.6.0`
@@ -128,11 +128,11 @@ Fill in as milestones finish. Keep the original estimates; don't overwrite them.
 |---|---|---|---|---|---|---|
 | Spikes & decisions | 2 | 2026-12-03 | 2026-12-09 | 1 | — | S-1, S-2, S-4 done; S-3 deferred to M5 at the latest (decisions 0003–0007) |
 | M0 Bootstrap | 2 | 2026-12-02 | 2026-12-09 | 1 | — | Rig runner moved to M6 (decision 0002). Exit: `-dev` package `0.0.0-dev+aaeb1b6` answered `/health` on the Pi over the LAN; core RSS 9 MB |
-| M1 Thin slice | 6 | | | | 0.1.0 | |
-| M2 Automations | 7 | | | | 0.2.0 | |
-| M3 Devices & data | 5 | | | | 0.3.0 | |
-| M4 Users & security | 4 | | | | 0.4.0 | |
-| M5 Operations | 4 | | | | 0.5.0 | |
+| M1 Thin slice | 6 | 2026-12-09 | 2026-12-09 | <1 | 0.1.0 | Exit on the Pi: 3 Tuya switches (TS0011 ×2, TS0012) re-paired from the UI and toggled from a phone; A→B automation 4/4. Rig: G-04 median 5.4 s (10 runs), G-01 142.8 MB core + Z2M (3 devices, minutes idle), G-05 upper bound p95 283 ms (100 WS commands → device-confirmed state; includes the device round trip). Estimates kept (decision 0008) |
+| M3 Devices & data | 5 | | | | 0.2.0 | |
+| M4 Users & security | 4 | | | | 0.3.0 | |
+| M5 Operations | 4 | | | | 0.4.0 | |
+| M2 Automations | 7 | | | | 0.5.0 | Moved after M5 (decision 0008) |
 | M6 Packaging & updates | 4 | | | | 0.6.0 | |
 | M7 Hardening | 4 + soak | | | | 1.0.0 | |
 
