@@ -1401,6 +1401,15 @@ export interface components {
                 /** @description Serve the UI over plain HTTP instead of redirecting. */
                 http_enabled: boolean;
             };
+            zigbee: {
+                /** @description When a silent device is marked unavailable (FR-05). Changing it restarts Zigbee2MQTT with the new configuration; devices are unavailable for a few seconds. */
+                availability: {
+                    /** @description Mains-powered devices, minutes (default 10). */
+                    mains_timeout_min: number;
+                    /** @description Battery devices, hours (default 25). */
+                    battery_timeout_h: number;
+                };
+            };
         };
         /** @description JSON merge patch (RFC 7396) of Settings. Unknown keys are rejected. */
         SettingsPatch: {
@@ -1412,6 +1421,7 @@ export interface components {
             backup?: Record<string, never>;
             update?: Record<string, never>;
             network?: Record<string, never>;
+            zigbee?: Record<string, never>;
         };
         Backup: {
             id: components["schemas"]["backup_id"];

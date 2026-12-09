@@ -89,6 +89,7 @@ type Sim struct {
 	received    []Received
 	permitUntil time.Time
 	timers      []clock.Timer // permit-join close and pending joins
+	flaps       []clock.Timer // one per flapping device
 	nextJoin    int
 	rejoins     []Join // removed devices; they join again the next time pairing opens
 	stopped     bool
@@ -121,6 +122,7 @@ func (s *Sim) Run(ctx context.Context) error {
 	if err := s.bus.Subscribe(BaseTopic+"/#", subID, s.onMessage); err != nil {
 		return fmt.Errorf("sim: %w", err)
 	}
+	s.startFlaps()
 	s.logger.Info("sim started", "scenario", s.sc.Name, "devices", len(s.sc.Devices))
 
 	for {
@@ -130,6 +132,9 @@ func (s *Sim) Run(ctx context.Context) error {
 			s.mu.Lock()
 			s.stopped = true
 			s.stopTimers()
+			for _, t := range s.flaps {
+				t.Stop()
+			}
 			err := s.publishJSON("bridge/state", map[string]string{"state": "offline"}, true)
 			s.mu.Unlock()
 			s.logger.Info("sim stopped")
@@ -435,6 +440,41 @@ func (s *Sim) setPermitJoin(secs int) {
 		s.timers = append(s.timers, s.clk.AfterFunc(time.Duration(j.After), func() { s.rejoin(j) }))
 	}
 	s.publishInfoOrLog()
+}
+
+// startFlaps schedules the scenario's flapping devices: offline after
+// Every-Down, online again after Down, and so on.
+func (s *Sim) startFlaps() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, sd := range s.sc.Devices {
+		if sd.Flap == nil {
+			continue
+		}
+		i := len(s.flaps)
+		s.flaps = append(s.flaps, nil)
+		up, down := time.Duration(sd.Flap.Every-sd.Flap.Down), time.Duration(sd.Flap.Down)
+		var flip func(online bool)
+		flip = func(online bool) {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if s.stopped {
+				return
+			}
+			next := up
+			if d, ok := s.devices[sd.IEEE]; ok {
+				d.online = online
+				if err := s.publishAvailability(d); err != nil {
+					s.logger.Warn("sim publish availability failed", "ieee", sd.IEEE, "err", err)
+				}
+			}
+			if !online {
+				next = down
+			}
+			s.flaps[i] = s.clk.AfterFunc(next, func() { flip(!online) })
+		}
+		s.flaps[i] = s.clk.AfterFunc(up, func() { flip(false) })
+	}
 }
 
 func (s *Sim) stopTimers() {

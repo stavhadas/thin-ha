@@ -30,6 +30,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/state"
 	"github.com/stavhadas/thin-ha/internal/store"
 	"github.com/stavhadas/thin-ha/internal/supervisor"
+	"github.com/stavhadas/thin-ha/internal/system"
 	"github.com/stavhadas/thin-ha/internal/version"
 	"github.com/stavhadas/thin-ha/internal/web"
 	"github.com/stavhadas/thin-ha/migrations"
@@ -197,8 +198,23 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	defer func() { stopComponents(); wg.Wait() }()
 
 	ad := z2m.New(z2m.Options{Bus: mq, Clock: clk, Logger: logger.With("component", "z2m"), Port: cfg.port})
+	// The supervisor is built here so that a Zigbee settings change can
+	// restart Z2M; it starts in step 6.
+	var sup *supervisor.Supervisor
+	onSettings := func(string) {}
+	if scenario == nil {
+		sup = supervisor.New(supervisor.Options{Settings: db, Clock: clk, Logger: logger.With("component", "supervisor"),
+			Node: cfg.node, Z2MDir: cfg.z2mDir, DataDir: filepath.Join(cfg.dataDir, "z2m"), Port: cfg.port, Adapter: cfg.adapter,
+			BaseTopic: z2m.DefaultBaseTopic, MQTTServer: "mqtt://" + mq.Addr(), Credentials: creds, Status: ad.SetProcessStatus})
+		onSettings = func(section string) {
+			if section == "zigbee" {
+				logger.Info("zigbee settings changed")
+				sup.Restart()
+			}
+		}
+	}
 	svc := service.New(service.Options{Registry: reg, States: state.New(clk, state.NewBus()), Adapter: ad,
-		Clock: clk, Logger: logger.With("component", "service")})
+		Clock: clk, Logger: logger.With("component", "service"), Settings: system.NewManager(db, onSettings)})
 	eng := automation.New(automation.Options{Service: svc, Clock: clk, Rules: rules, Logger: logger.With("component", "automation")})
 	start("adapter", ad.Run)
 	start("service", svc.Run)
@@ -228,9 +244,6 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	if scenario != nil {
 		start("sim", sim.New(mq, clk, scenario, logger.With("component", "sim")).Run)
 	} else {
-		sup := supervisor.New(supervisor.Options{Settings: db, Clock: clk, Logger: logger.With("component", "supervisor"),
-			Node: cfg.node, Z2MDir: cfg.z2mDir, DataDir: filepath.Join(cfg.dataDir, "z2m"), Port: cfg.port, Adapter: cfg.adapter,
-			BaseTopic: z2m.DefaultBaseTopic, MQTTServer: "mqtt://" + mq.Addr(), Credentials: creds, Status: ad.SetProcessStatus})
 		start("supervisor", sup.Run)
 	}
 	logger.Info("started", "addr", ln.Addr().String(), "mqtt_addr", mq.Addr(), "version", version.String(),

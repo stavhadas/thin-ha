@@ -17,6 +17,8 @@ None.
 - Simulator fixtures for a colour bulb, a roller blind, a radiator thermostat and a door lock; the simulator moves a cover, a lock's state and a light's colour mode as a real device would.
 - Simulator fixtures for a temperature/humidity sensor, a motion sensor with illuminance, a metering plug, a water-leak sensor and a smoke detector (synthetic until real devices are captured, decision 0009).
 - WebSocket: `subscribe_states` delivers `entity_updated` and `entity_removed`; topic `device` includes `device_removed`.
+- `GET` and `PATCH /api/v1/settings` (FR-72, JSON merge patch, `ETag`/`If-Match`). New section `zigbee.availability`: a mains-powered device is marked unavailable after `mains_timeout_min` (default 10) minutes of silence, a battery device after `battery_timeout_h` (default 25) hours (FR-05). Changing them restarts Zigbee2MQTT with the new configuration. The other sections are stored; they take effect in the milestones that use them.
+- Simulator: a scenario device can `flap` (go offline for `down` once every `every`); new `flapping.json` scenario.
 ### Fixed
 - `GET /api/v1/zigbee` shows the coordinator's detected serial port instead of an empty string.
 

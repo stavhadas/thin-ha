@@ -30,6 +30,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/service"
 	"github.com/stavhadas/thin-ha/internal/state"
 	"github.com/stavhadas/thin-ha/internal/store"
+	"github.com/stavhadas/thin-ha/internal/system"
 	"github.com/stavhadas/thin-ha/migrations"
 	"github.com/stavhadas/thin-ha/sim"
 )
@@ -56,6 +57,9 @@ type Kit struct {
 	Adapter *z2m.Adapter
 	Service *service.Service
 	API     *httpapi.Server
+
+	settingsMu      sync.Mutex
+	settingsChanged []string
 
 	contract *Contract
 	subID    atomic.Int64
@@ -98,7 +102,13 @@ func StartScenario(t testing.TB, scenario string) *Kit {
 	}
 	k.Sim = sim.New(b, k.Clock, sc, nil)
 	k.Adapter = z2m.New(z2m.Options{Bus: b, Clock: k.Clock})
-	k.Service = service.New(service.Options{Registry: reg, States: state.New(k.Clock, state.NewBus()), Adapter: k.Adapter, Clock: k.Clock})
+	settings := system.NewManager(db, func(section string) {
+		k.settingsMu.Lock()
+		k.settingsChanged = append(k.settingsChanged, section)
+		k.settingsMu.Unlock()
+	})
+	k.Service = service.New(service.Options{Registry: reg, States: state.New(k.Clock, state.NewBus()), Adapter: k.Adapter, Clock: k.Clock,
+		Settings: settings})
 
 	var wg sync.WaitGroup
 	run := func(name string, f func(context.Context) error) {
@@ -189,6 +199,14 @@ func (k *Kit) JSON(method, path, body string, v any) int {
 		k.t.Fatalf("%s %s: %v: %s", method, path, err, out)
 	}
 	return code
+}
+
+// SettingsChanged returns the settings sections changed so far, in order
+// (where cmd/thin-ha restarts Z2M for "zigbee").
+func (k *Kit) SettingsChanged() []string {
+	k.settingsMu.Lock()
+	defer k.settingsMu.Unlock()
+	return append([]string(nil), k.settingsChanged...)
 }
 
 // Contract returns the CT-4 validator.

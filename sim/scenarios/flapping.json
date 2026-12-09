@@ -1,0 +1,14 @@
+{
+  "name": "flapping",
+  "description": "Devices that drop off the network again and again (FR-05, U-5): a plug offline 30 s every 2 min, a light offline 1 min every 5 min, a contact sensor offline 20 s every 100 s, and a switch that stays online.",
+  "bridge": {
+    "version": "sim",
+    "coordinator": { "type": "ember", "ieee_address": "0x00124b00000000ff" }
+  },
+  "devices": [
+    { "fixture": "generic-plug", "ieee": "0x00158d0000000301", "flap": { "every": "2m", "down": "30s" } },
+    { "fixture": "generic-light", "ieee": "0x00158d0000000302", "flap": { "every": "5m", "down": "1m" } },
+    { "fixture": "generic-contact", "ieee": "0x00158d0000000303", "flap": { "every": "100s", "down": "20s" } },
+    { "fixture": "tuya-ts0011", "ieee": "0xa4c1380000000304" }
+  ]
+}

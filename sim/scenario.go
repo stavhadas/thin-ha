@@ -44,6 +44,15 @@ type ScenarioDevice struct {
 	IEEE    string `json:"ieee"`
 	// Offline starts the device unavailable.
 	Offline bool `json:"offline"`
+	// Flap, if set, takes the device offline again and again (FR-05, U-5).
+	Flap *Flap `json:"flap,omitempty"`
+}
+
+// Flap is a device that drops off the network for Down once every Every,
+// counted from the start of the simulation.
+type Flap struct {
+	Every Duration `json:"every"`
+	Down  Duration `json:"down"`
 }
 
 // Interview outcomes for a Join.
@@ -126,6 +135,9 @@ func Load(fsys fs.FS, name string) (*Scenario, error) {
 	for i, d := range sc.Devices {
 		if err := check("device", i, d.Fixture, d.IEEE); err != nil {
 			return nil, err
+		}
+		if f := d.Flap; f != nil && (f.Down <= 0 || f.Every <= f.Down) {
+			return nil, fmt.Errorf("sim: %s: device %d: flap needs 0 < down < every", name, i)
 		}
 	}
 	for i, j := range sc.Joins {

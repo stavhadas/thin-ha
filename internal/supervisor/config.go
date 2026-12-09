@@ -157,6 +157,13 @@ func stickType(name string) string {
 	return ""
 }
 
+func orInt(n, def int) int {
+	if n <= 0 {
+		return def
+	}
+	return n
+}
+
 func orDefault(s, def string) string {
 	if s == "" {
 		return def
@@ -164,13 +171,47 @@ func orDefault(s, def string) string {
 	return s
 }
 
+// KeyZigbee is the settings key of the zigbee section of Settings
+// (api/openapi.yaml); the service writes it, the supervisor reads it.
+const KeyZigbee = "settings.zigbee"
+
+// Availability is when Z2M marks a device offline (FR-05).
+type Availability struct {
+	MainsTimeoutMin int `json:"mains_timeout_min"` // mains-powered devices, minutes
+	BatteryTimeoutH int `json:"battery_timeout_h"` // battery devices, hours
+}
+
+// DefaultAvailability is FR-05's 10 minutes for mains and 25 hours for
+// battery devices.
+var DefaultAvailability = Availability{MainsTimeoutMin: 10, BatteryTimeoutH: 25}
+
+// LoadAvailability reads the availability settings, or the defaults.
+func LoadAvailability(ctx context.Context, s Settings) (Availability, error) {
+	var z struct {
+		Availability *Availability `json:"availability"`
+	}
+	ok, err := load(ctx, s, KeyZigbee, &z)
+	if err != nil || !ok || z.Availability == nil {
+		return DefaultAvailability, err
+	}
+	a := *z.Availability
+	if a.MainsTimeoutMin <= 0 {
+		a.MainsTimeoutMin = DefaultAvailability.MainsTimeoutMin
+	}
+	if a.BatteryTimeoutH <= 0 {
+		a.BatteryTimeoutH = DefaultAvailability.BatteryTimeoutH
+	}
+	return a, nil
+}
+
 // Z2MConfig is what the core writes as Z2M's configuration.yaml (arch §5.3).
 type Z2MConfig struct {
-	BaseTopic   string
-	MQTTServer  string
-	Credentials Credentials
-	Coordinator Coordinator
-	Network     Network
+	BaseTopic    string
+	MQTTServer   string
+	Credentials  Credentials
+	Coordinator  Coordinator
+	Network      Network
+	Availability Availability
 }
 
 // Render returns the configuration as JSON, which is valid YAML.
@@ -187,8 +228,10 @@ func (c Z2MConfig) Render() ([]byte, error) {
 			"base_topic": c.BaseTopic, "server": c.MQTTServer,
 			"user": c.Credentials.Username, "password": c.Credentials.Password,
 		},
-		"serial":       serial,
-		"availability": map[string]any{"enabled": true},
+		"serial": serial,
+		"availability": map[string]any{"enabled": true,
+			"active":  map[string]any{"timeout": orInt(c.Availability.MainsTimeoutMin, DefaultAvailability.MainsTimeoutMin)},
+			"passive": map[string]any{"timeout": 60 * orInt(c.Availability.BatteryTimeoutH, DefaultAvailability.BatteryTimeoutH)}},
 		"advanced": map[string]any{
 			"log_output": []string{"console"}, "log_level": "info",
 			"channel": c.Network.Channel, "pan_id": c.Network.PanID,

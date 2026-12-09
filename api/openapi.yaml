@@ -2155,7 +2155,7 @@ components:
 
     Settings:
       type: object
-      required: [location, timezone, units, history, backup, update, network]
+      required: [location, timezone, units, history, backup, update, network, zigbee]
       properties:
         location:
           type: object
@@ -2190,6 +2190,19 @@ components:
           required: [http_enabled]
           properties:
             http_enabled: { type: boolean, description: Serve the UI over plain HTTP instead of redirecting. }
+        zigbee:
+          type: object
+          required: [availability]
+          properties:
+            availability:
+              description: >
+                When a silent device is marked unavailable (FR-05). Changing it restarts
+                Zigbee2MQTT with the new configuration; devices are unavailable for a few seconds.
+              type: object
+              required: [mains_timeout_min, battery_timeout_h]
+              properties:
+                mains_timeout_min: { type: integer, minimum: 1, maximum: 1440, description: "Mains-powered devices, minutes (default 10)." }
+                battery_timeout_h: { type: integer, minimum: 1, maximum: 168, description: "Battery devices, hours (default 25)." }
     SettingsPatch:
       description: JSON merge patch (RFC 7396) of Settings. Unknown keys are rejected.
       type: object
@@ -2201,6 +2214,7 @@ components:
         backup: { type: object }
         update: { type: object }
         network: { type: object }
+        zigbee: { type: object }
       additionalProperties: false
 
     Backup:

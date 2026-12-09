@@ -424,6 +424,7 @@ func TestLoadErrors(t *testing.T) {
 		"after type":     `{"joins": [{"fixture":"generic-light","ieee":"` + light + `","after":3}]}`,
 		"no fixture":     `{"devices": [{"fixture":"missing","ieee":"` + light + `"}]}`,
 		"bad fixture":    `{"devices": [{"fixture":"empty","ieee":"` + light + `"}]}`,
+		"bad flap":       `{"devices": [{"fixture":"generic-light","ieee":"` + light + `","flap":{"every":"1m","down":"1m"}}]}`,
 	}
 	for name, body := range cases {
 		fsys := fstest.MapFS{

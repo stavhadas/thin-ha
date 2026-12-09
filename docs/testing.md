@@ -83,7 +83,7 @@ JSON files in `sim/scenarios/`:
 |---|---|
 | `home-50.json` | 50 devices across all v1 classes, realistic rates. Reference load for G-01, G-02, G-05, G-06, G-07. |
 | `load-150.json` | 150 devices plus a script that creates 200 automations; 5 WebSocket clients (G-22) |
-| `flapping.json` | Devices that go offline and online repeatedly (FR-05, U-5) |
+| `flapping.json` | Devices that go offline and online repeatedly: a scenario device's `flap: {every, down}` (FR-05, U-5). *(M3)* |
 | `interview-fail.json` | Joins that fail or are unsupported (add-device error states) |
 | `pairing-demo.json` | An empty network where a device joins 10 s after permit-join (e2e of the add-device flow). *(M1)* |
 | `one-light.json` | One dimmable light: the smoke scenario for unit and integration tests. *(M1)* |

@@ -234,7 +234,7 @@ Tools such as `oasdiff`, the OpenAPI validator and the JSON Schema validator are
 | FR-02 pairing | `startPermitJoin`, `stopPermitJoin`, `getZigbee`; WS `permit_join`, topic `zigbee` |
 | FR-03 interview, entities | WS `device_interviewed`, `entity_added`; `getDevice` |
 | FR-04 rename/area/remove device | `updateDevice`, `removeDevice` |
-| FR-05 availability | `Entity.available`, `Device.available`; WS `state_changed` |
+| FR-05 availability | `Entity.available`, `Device.available`; WS `state_changed`; timeouts in `Settings.zigbee.availability` |
 | FR-06 coordinator backup | Part of `createBackup` / `restoreBackup` |
 | FR-10–12 data model | entity-model.md; `listEntities`, `getEntity`, `updateEntity`, `listAreas` … |
 | FR-21 home view, favorites | `listAreas`, `listEntities?favorite=`, `updateEntity` (`favorite`) |

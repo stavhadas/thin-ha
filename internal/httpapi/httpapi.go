@@ -70,6 +70,7 @@ func New(opts Options) *Server {
 	s.add(Route{Method: http.MethodGet, Path: "/health", Role: RolePublic, API: true, Handler: http.HandlerFunc(s.health)})
 	s.addREST()
 	s.addEdits()
+	s.addSettings()
 	s.addWS()
 	if opts.UI != nil {
 		s.add(Route{Method: http.MethodGet, Path: "/", Role: RolePublic, Handler: opts.UI})

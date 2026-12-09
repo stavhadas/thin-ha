@@ -125,6 +125,70 @@ func TestRender(t *testing.T) {
 		cfg.Advanced["channel"] != 15.0 || !cfg.OTA["disable_automatic_update_check"] {
 		t.Fatalf("config = %s", b)
 	}
+	if m, bt := timeouts(t, b); m != 10 || bt != 1500 {
+		t.Fatalf("default availability %d/%d: %s", m, bt, b)
+	}
+}
+
+// timeouts returns the active (minutes) and passive (both in minutes, as Z2M wants)
+// availability timeouts of a rendered config.
+func timeouts(t *testing.T, b []byte) (active, passive int) {
+	t.Helper()
+	var cfg struct {
+		Availability struct {
+			Enabled bool
+			Active  struct{ Timeout int }
+			Passive struct{ Timeout int }
+		}
+	}
+	if err := json.Unmarshal(b, &cfg); err != nil || !cfg.Availability.Enabled {
+		t.Fatalf("config %s: %v", b, err)
+	}
+	return cfg.Availability.Active.Timeout, cfg.Availability.Passive.Timeout
+}
+
+func TestLoadAvailability(t *testing.T) {
+	ctx := context.Background()
+	s := newSettings()
+	if a, err := LoadAvailability(ctx, s); err != nil || a != DefaultAvailability {
+		t.Fatalf("empty = %+v, %v", a, err)
+	}
+	s.m[KeyZigbee] = json.RawMessage(`{"availability":{"mains_timeout_min":3,"battery_timeout_h":0}}`)
+	if a, err := LoadAvailability(ctx, s); err != nil || a != (Availability{3, 25}) {
+		t.Fatalf("partial = %+v, %v", a, err)
+	}
+	s.m[KeyZigbee] = json.RawMessage(`"x"`)
+	if _, err := LoadAvailability(ctx, s); err == nil {
+		t.Fatal("bad settings accepted")
+	}
+}
+
+func TestRestart(t *testing.T) {
+	r := start(t, true, true)
+	r.proc(t)
+	r.status.wait(t, adapter.StatusStarting, ReasonStarting)
+	r.settings.mu.Lock()
+	r.settings.m[KeyZigbee] = json.RawMessage(`{"availability":{"mains_timeout_min":2,"battery_timeout_h":1}}`)
+	r.settings.mu.Unlock()
+	r.sup.Restart()
+	r.proc(t) // started again without a backoff
+	b, err := os.ReadFile(filepath.Join(r.data, configName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m, bt := timeouts(t, b); m != 2 || bt != 60 {
+		t.Fatalf("availability %d/%d: %s", m, bt, b)
+	}
+	r.status.mu.Lock()
+	list := append([]*adapter.Status(nil), r.status.list...)
+	r.status.mu.Unlock()
+	for _, st := range list {
+		if st.State == adapter.StatusDown {
+			t.Fatalf("restart reported as %+v", st)
+		}
+	}
+	r.sup.Restart() // while running again: still fine
+	r.proc(t)
 }
 
 func TestRing(t *testing.T) {
@@ -212,16 +276,17 @@ func (l *statusLog) wait(t *testing.T, state, reason string) {
 }
 
 type rig struct {
-	sup    *Supervisor
-	clk    *clock.Fake
-	runner *fakeRunner
-	status *statusLog
-	data   string
-	serial string
-	z2m    string
-	cancel context.CancelFunc
-	done   chan error
-	once   sync.Once
+	sup      *Supervisor
+	settings *memSettings
+	clk      *clock.Fake
+	runner   *fakeRunner
+	status   *statusLog
+	data     string
+	serial   string
+	z2m      string
+	cancel   context.CancelFunc
+	done     chan error
+	once     sync.Once
 }
 
 func start(t *testing.T, withStick, installed bool) *rig {
@@ -238,7 +303,8 @@ func start(t *testing.T, withStick, installed bool) *rig {
 			t.Fatal(err)
 		}
 	}
-	r.sup = New(Options{Settings: newSettings(), Clock: r.clk, Runner: r.runner, Node: "node", Z2MDir: r.z2m, DataDir: r.data,
+	r.settings = newSettings()
+	r.sup = New(Options{Settings: r.settings, Clock: r.clk, Runner: r.runner, Node: "node", Z2MDir: r.z2m, DataDir: r.data,
 		SerialDir: r.serial, BaseTopic: "thinha/z2m", MQTTServer: "mqtt://127.0.0.1:1883", Credentials: Credentials{"z2m", "pw"},
 		Status: r.status.add})
 	ctx, cancel := context.WithCancel(context.Background())

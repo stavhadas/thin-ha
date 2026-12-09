@@ -17,6 +17,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/clock"
 	"github.com/stavhadas/thin-ha/internal/registry"
 	"github.com/stavhadas/thin-ha/internal/state"
+	"github.com/stavhadas/thin-ha/internal/system"
 )
 
 // Event types published on the bus besides state_changed (ws-protocol §4).
@@ -47,6 +48,9 @@ type Options struct {
 	Adapter  adapter.Adapter
 	Clock    clock.Clock
 	Logger   *slog.Logger
+	// Settings reads and changes the settings; nil serves the defaults
+	// read-only.
+	Settings *system.Manager
 }
 
 // Service is the core's use-case layer. It is safe for concurrent use.
@@ -56,6 +60,8 @@ type Service struct {
 	ad     adapter.Adapter
 	clk    clock.Clock
 	log    *slog.Logger
+
+	settings *system.Manager
 
 	mu          sync.Mutex
 	known       map[string]bool // entity IDs already announced
@@ -69,7 +75,8 @@ func New(opts Options) *Service {
 		opts.Logger = slog.New(slog.DiscardHandler)
 	}
 	s := &Service{reg: opts.Registry, states: opts.States, ad: opts.Adapter, clk: opts.Clock, log: opts.Logger,
-		known: map[string]bool{}, deviceAvail: map[string]bool{}}
+		settings: opts.Settings,
+		known:    map[string]bool{}, deviceAvail: map[string]bool{}}
 	for _, e := range s.reg.Entities() {
 		s.known[e.ID] = true
 		s.states.Ensure(e.ID, false) // unavailable until the adapter is ready

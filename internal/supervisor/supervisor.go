@@ -29,6 +29,7 @@ const (
 	ReasonExited          = "z2m_exited"
 	ReasonFirmwareTooOld  = "coordinator_firmware_too_old"
 	ReasonTooManyFailures = "z2m_restarting_repeatedly"
+	reasonRestart         = "restart" // Restart was called; not a failure
 	DefaultSerialDir      = "/dev/serial/by-id"
 	configName            = "configuration.yaml"
 	degradedAfter         = 5
@@ -94,6 +95,20 @@ type Supervisor struct {
 
 	mu          sync.Mutex
 	coordinator Coordinator
+	stop        context.CancelFunc // stops the running Z2M
+	restarting  bool
+}
+
+// Restart stops Z2M so that it starts again at once with a freshly
+// written configuration (e.g. after the availability settings changed).
+// It is not counted as a failure.
+func (s *Supervisor) Restart() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stop != nil {
+		s.restarting = true
+		s.stop()
+	}
 }
 
 // New returns a supervisor. Run starts it.
@@ -138,6 +153,10 @@ func (s *Supervisor) Run(ctx context.Context) error {
 		}
 		if err != nil {
 			return err
+		}
+		if reason == reasonRestart {
+			s.opts.Logger.Info("z2m restarting")
+			continue
 		}
 		now := s.opts.Clock.Now()
 		if ran >= stableAfter {
@@ -191,8 +210,12 @@ func (s *Supervisor) runOnce(ctx context.Context) (reason string, ran time.Durat
 	if err != nil {
 		return "", 0, err
 	}
+	avail, err := LoadAvailability(ctx, s.opts.Settings)
+	if err != nil {
+		return "", 0, err
+	}
 	cfg, err := Z2MConfig{BaseTopic: s.opts.BaseTopic, MQTTServer: s.opts.MQTTServer, Credentials: s.opts.Credentials,
-		Coordinator: c, Network: network}.Render()
+		Coordinator: c, Network: network, Availability: avail}.Render()
 	if err != nil {
 		return "", 0, err
 	}
@@ -207,7 +230,17 @@ func (s *Supervisor) runOnce(ctx context.Context) (reason string, ran time.Durat
 	s.status(adapter.StatusStarting, ReasonStarting)
 	watch := &watcher{ring: s.logs}
 	started := s.opts.Clock.Now()
-	p, err := s.opts.Runner.Start(ctx, Spec{
+	pctx, stop := context.WithCancel(ctx)
+	defer stop()
+	s.mu.Lock()
+	s.stop, s.restarting = stop, false
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.stop = nil
+		s.mu.Unlock()
+	}()
+	p, err := s.opts.Runner.Start(pctx, Spec{
 		Path: s.opts.Node, Args: []string{"index.js"}, Dir: s.opts.Z2MDir,
 		Env:    append(os.Environ(), "ZIGBEE2MQTT_DATA="+s.opts.DataDir),
 		Output: watch,
@@ -221,6 +254,12 @@ func (s *Supervisor) runOnce(ctx context.Context) (reason string, ran time.Durat
 	ran = s.opts.Clock.Now().Sub(started)
 	if ctx.Err() != nil {
 		return "", ran, nil
+	}
+	s.mu.Lock()
+	restarting := s.restarting
+	s.mu.Unlock()
+	if restarting {
+		return reasonRestart, ran, nil
 	}
 	s.opts.Logger.Warn("z2m exited", "err", fmt.Sprint(waitErr), "ran", ran.String())
 	if watch.firmwareTooOld() {
