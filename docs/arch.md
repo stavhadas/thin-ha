@@ -455,7 +455,7 @@ USB re-inserted ─► next attempt starts Z2M ─► bridge online ─► recon
 
 | Source | Strategy | Expected budget (50 devices) |
 |---|---|---|
-| History states | Coalesce in memory, flush every **30 s** or every 500 rows in one transaction. Numeric values are stored only if they changed by more than a **deadband** (default: 0.2 °C, 1 % RH, 1 % power, 5 lx) **or** 15 min have passed since the last stored value. Binary and enum states are always stored. | ≤ 20 MB/day |
+| History states | Coalesce in memory, flush every **30 s** or every 500 rows in one transaction. Numeric values are stored only if they moved by at least a **deadband** for their device class (0.2 °C, 1 % RH, 1 % of the last power, current or voltage value, 5 lx, 1 % battery, 10 signal strength; other classes store every change) **or** 15 min have passed since the last stored value. Binary and enum states, and changes of numeric attributes (brightness, position), are always stored. Event entities go to the logbook only. If a write fails, the rows are kept for the next flush, up to 10 000. | ≤ 20 MB/day |
 | Logbook events | Same batch as above | ≤ 3 MB/day |
 | Traces | One row per automation run, replaced | ≤ 3 MB/day |
 | Pending timers | One write per delay/wait start, deleted when done | negligible |

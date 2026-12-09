@@ -24,6 +24,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/automation"
 	"github.com/stavhadas/thin-ha/internal/broker"
 	"github.com/stavhadas/thin-ha/internal/clock"
+	"github.com/stavhadas/thin-ha/internal/history"
 	"github.com/stavhadas/thin-ha/internal/httpapi"
 	"github.com/stavhadas/thin-ha/internal/registry"
 	"github.com/stavhadas/thin-ha/internal/service"
@@ -213,8 +214,21 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 			}
 		}
 	}
-	svc := service.New(service.Options{Registry: reg, States: state.New(clk, state.NewBus()), Adapter: ad,
-		Clock: clk, Logger: logger.With("component", "service"), Settings: system.NewManager(db, onSettings)})
+	states := state.New(clk, state.NewBus())
+	settings := system.NewManager(db, onSettings)
+	svc := service.New(service.Options{Registry: reg, States: states, Adapter: ad,
+		Clock: clk, Logger: logger.With("component", "service"), Settings: settings})
+	// History: the last recorded states come back before anything reports.
+	rec := history.New(history.Options{Store: db, States: states, Entity: reg.Entity, Clock: clk,
+		Logger: logger.With("component", "history"),
+		RetentionDays: func(ctx context.Context) (int, error) {
+			st, err := settings.Get(ctx)
+			return st.History.RetentionDays, err
+		}})
+	if err := rec.Restore(ctx); err != nil {
+		logger.Warn("history not restored", "err", err)
+	}
+	start("history", rec.Run)
 	eng := automation.New(automation.Options{Service: svc, Clock: clk, Rules: rules, Logger: logger.With("component", "automation")})
 	start("adapter", ad.Run)
 	start("service", svc.Run)
