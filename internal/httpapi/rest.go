@@ -376,6 +376,7 @@ var problems = map[string]struct {
 	service.CodeNotSupported:       {http.StatusConflict, "Not supported"},
 	service.CodeRateLimited:        {http.StatusTooManyRequests, "Too many requests"},
 	service.CodeAdapterUnavailable: {http.StatusServiceUnavailable, "Zigbee adapter unavailable"},
+	service.CodeConflict:           {http.StatusPreconditionFailed, "Changed since it was read"},
 	service.CodeInternal:           {http.StatusInternalServerError, "Internal error"},
 }
 

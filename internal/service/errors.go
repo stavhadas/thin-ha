@@ -15,6 +15,7 @@ const (
 	CodeNotSupported       = "not_supported"
 	CodeRateLimited        = "rate_limited"
 	CodeAdapterUnavailable = "adapter_unavailable"
+	CodeConflict           = "conflict"
 	CodeInternal           = "internal"
 )
 

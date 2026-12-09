@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/stavhadas/thin-ha/internal/store"
 )
@@ -123,28 +124,50 @@ func (r *Registry) DeleteArea(ctx context.Context, id string) error {
 }
 
 // UpdateDevice applies p to a device. Entities that follow the device's
-// area move with it.
-func (r *Registry) UpdateDevice(ctx context.Context, id string, p DevicePatch) (Device, error) {
+// area move with it. Entity names that start with the old device name get
+// the new one ("0x… Left" becomes "Hall Left"); other names are the user's
+// and stay. It returns the IDs of the entities whose name changed.
+func (r *Registry) UpdateDevice(ctx context.Context, id string, p DevicePatch) (Device, []string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	d, ok := r.devices[id]
 	if !ok {
-		return Device{}, ErrNotFound
+		return Device{}, nil, ErrNotFound
 	}
+	old := d.Name
 	if p.Name != nil {
 		d.Name = truncate(*p.Name)
 	}
 	if p.AreaID != nil {
 		if *p.AreaID != "" && r.areaIndex(*p.AreaID) < 0 {
-			return Device{}, ErrUnknownArea
+			return Device{}, nil, ErrUnknownArea
 		}
 		d.AreaID = *p.AreaID
 	}
-	if err := r.db.UpdateDevice(ctx, id, d.Name, d.AreaID); err != nil {
-		return Device{}, err
+	var renamed []Entity
+	if d.Name != old {
+		for _, e := range r.entities {
+			if e.DeviceID == id && (e.Name == old || strings.HasPrefix(e.Name, old+" ")) {
+				e.Name = truncate(d.Name + strings.TrimPrefix(e.Name, old))
+				renamed = append(renamed, e)
+			}
+		}
+	}
+	rows := make([]store.EntityRow, 0, len(renamed))
+	for _, e := range renamed {
+		rows = append(rows, toEntityRow(e))
+	}
+	if err := r.db.UpdateDevice(ctx, id, d.Name, d.AreaID, rows...); err != nil {
+		return Device{}, nil, err
+	}
+	var ids []string
+	for _, e := range renamed {
+		r.entities[e.ID] = e
+		ids = append(ids, e.ID)
 	}
 	r.devices[id] = d
-	return d, nil
+	slices.Sort(ids)
+	return d, ids, nil
 }
 
 // UpdateEntity applies p to an entity and returns it with its area resolved.

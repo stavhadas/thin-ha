@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -33,7 +34,7 @@ const (
 // Topics of subscribe_events (ws-protocol §3.2) and the events in each.
 var Topics = map[string][]string{
 	"zigbee": {EventAdapterStatus, EventPermitJoin, EventDeviceJoined, EventDeviceInterviewed, EventDeviceLeft},
-	"device": {EventDeviceAdded, EventDeviceUpdated},
+	"device": {EventDeviceAdded, EventDeviceUpdated, EventDeviceRemoved},
 }
 
 // permitTick is how often a permit_join event repeats while pairing is open.
@@ -368,7 +369,15 @@ func (s *Service) SubscribeStates(size int, f EntityFilter, areaIDs, domains []s
 			(len(domains) == 0 || slices.Contains(domains, e.Domain))
 	}
 	states, sub := s.states.Subscribe(size, func(ev state.Event) bool {
-		return (ev.Type == state.EventStateChanged || ev.Type == EventEntityAdded) && match(ev.EntityID)
+		switch ev.Type {
+		case state.EventStateChanged, EventEntityAdded, EventEntityUpdated:
+			return match(ev.EntityID)
+		case EventEntityRemoved: // no longer in the registry
+			domain, _, _ := strings.Cut(ev.EntityID, ".")
+			return (len(f.IDs) == 0 || slices.Contains(f.IDs, ev.EntityID)) &&
+				(len(domains) == 0 || slices.Contains(domains, domain))
+		}
+		return false
 	})
 	out := make([]Entity, 0, len(states))
 	for _, st := range states {

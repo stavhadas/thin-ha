@@ -141,6 +141,14 @@ func (k *Kit) Get(path string) (int, []byte) {
 // against api/openapi.yaml (CT-4).
 func (k *Kit) Do(method, path, body string) (int, []byte) {
 	k.t.Helper()
+	code, out, _ := k.DoWith(method, path, body, nil)
+	return code, out
+}
+
+// DoWith is Do with extra request headers; it also returns the response
+// headers.
+func (k *Kit) DoWith(method, path, body string, header map[string]string) (int, []byte, http.Header) {
+	k.t.Helper()
 	var rd io.Reader
 	if body != "" {
 		rd = strings.NewReader(body)
@@ -148,6 +156,9 @@ func (k *Kit) Do(method, path, body string) (int, []byte) {
 	req, err := http.NewRequestWithContext(context.Background(), method, k.URL+path, rd)
 	if err != nil {
 		k.t.Fatal(err)
+	}
+	for name, v := range header {
+		req.Header.Set(name, v)
 	}
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
@@ -167,7 +178,7 @@ func (k *Kit) Do(method, path, body string) (int, []byte) {
 	if err := CheckErrorCode(resp.Header.Get("Content-Type"), out); err != nil {
 		k.t.Error(err)
 	}
-	return resp.StatusCode, out
+	return resp.StatusCode, out, resp.Header
 }
 
 // JSON is Do that decodes the response into v.

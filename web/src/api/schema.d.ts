@@ -352,7 +352,7 @@ export interface paths {
         head?: never;
         /**
          * Rename a device or move it to an area (FR-04)
-         * @description Entity IDs never change (C-4). Entities that follow the device's area move with it.
+         * @description Entity IDs never change (C-4). Entities that follow the device's area move with it. Entity names that start with the old device name take the new one ("0x… Left" becomes "Hall Left"); names the user set stay.
          */
         patch: operations["updateDevice"];
         trace?: never;

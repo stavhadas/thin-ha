@@ -5,6 +5,11 @@ All notable changes to thin-HA are recorded here, in [Keep a Changelog](https://
 ## [Unreleased]
 ### Breaking changes
 None.
+### Added
+- Areas can be created, renamed, reordered and deleted: `POST /api/v1/areas`, `PATCH` and `DELETE /api/v1/areas/{id}`, `PUT /api/v1/areas/order`. Area responses carry an `ETag`; a stale `If-Match` returns `412 conflict`. Devices and entities in a deleted area become unassigned.
+- `PATCH /api/v1/devices/{id}` renames a device or moves it to an area (FR-04). Entity names that start with the old device name follow the new one.
+- `PATCH /api/v1/entities/{id}` changes an entity's name, area, icon, hidden and favorite flags; entity IDs never change (FR-11).
+- WebSocket: `subscribe_states` delivers `entity_updated` and `entity_removed`; topic `device` includes `device_removed`.
 ### Fixed
 - `GET /api/v1/zigbee` shows the coordinator's detected serial port instead of an empty string.
 

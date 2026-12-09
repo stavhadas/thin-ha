@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -50,15 +51,22 @@ func TestEdits(t *testing.T) {
 	// Device: rename and area; its entities follow.
 	left := EntityID("switch", ieee, "switch_left")
 	right := EntityID("switch", ieee, "switch_right")
-	if _, err := r.UpdateDevice(ctx, ieee, DevicePatch{AreaID: ptr("area_x")}); !errors.Is(err, ErrUnknownArea) {
+	if _, _, err := r.UpdateDevice(ctx, ieee, DevicePatch{AreaID: ptr("area_x")}); !errors.Is(err, ErrUnknownArea) {
 		t.Fatalf("unknown area = %v", err)
 	}
-	if _, err := r.UpdateDevice(ctx, "0xnope", DevicePatch{}); !errors.Is(err, ErrNotFound) {
+	if _, _, err := r.UpdateDevice(ctx, "0xnope", DevicePatch{}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown device = %v", err)
 	}
-	d, err := r.UpdateDevice(ctx, ieee, DevicePatch{Name: ptr("Hall switch"), AreaID: ptr("area_k")})
-	if err != nil || d.Name != "Hall switch" || d.AreaID != "area_k" {
-		t.Fatalf("device = %+v, %v", d, err)
+	// The right entity gets a name of its own first; only the left follows.
+	if _, err := r.UpdateEntity(ctx, right, EntityPatch{Name: ptr("Porch")}); err != nil {
+		t.Fatal(err)
+	}
+	d, renamed, err := r.UpdateDevice(ctx, ieee, DevicePatch{Name: ptr("Hall switch"), AreaID: ptr("area_k")})
+	if err != nil || d.Name != "Hall switch" || d.AreaID != "area_k" || !slices.Equal(renamed, []string{left}) {
+		t.Fatalf("device = %+v, %v, %v", d, renamed, err)
+	}
+	if e, _ := r.Entity(left); e.Name != "Hall switch Left" {
+		t.Fatalf("left name = %q", e.Name)
 	}
 	if e, _ := r.Entity(left); e.AreaID != "area_k" {
 		t.Fatalf("entity area = %q", e.AreaID)
