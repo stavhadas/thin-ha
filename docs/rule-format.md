@@ -11,6 +11,8 @@ This document defines what automation, scene and helper documents **mean**. The 
 
 The format is **declarative**. There are no templates, no expressions and no scripting (AC-06). The visual editor (FR-30) reads and writes exactly this format.
 
+> **Implemented so far (M1).** The core reads automations from `automations.json` in its data directory at startup: a JSON array of automation documents. It runs `state` triggers (`entity`, `from`, `to`) and `command` actions (`entity`, `command`, `params`, `continue_on_error`). A document that uses anything else, such as conditions, `for`, `attribute` or other trigger and action types, is skipped with a log line. The engine runs actions one at a time as events arrive, so `single` and `restart` behave alike for now. Loop protection (§6.3) applies. The automations API and editor arrive in M2.
+
 ---
 
 ## 1. Principles

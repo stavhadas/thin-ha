@@ -16,3 +16,4 @@ None.
 - Zigbee2MQTT adapter for `light`, `switch` and `binary_sensor` entities, with pairing (permit-join) and availability.
 - The core runs Zigbee2MQTT as a supervised child process with a generated configuration, network identity and MQTT credentials.
 - WebSocket API at `/api/v1/ws` (ws-protocol v1): `hello`, `ping`, `subscribe_states` with a snapshot and gap-free `seq`, `subscribe_events` (`zigbee`, `device`), `command` (50 per second), `permit_join`, `unsubscribe`; slow clients get `resync_required`.
+- Minimal automation engine: `state` triggers and `command` actions, read from `automations.json`, with loop protection and per-run traces ([rule-format.md](docs/rule-format.md)).
