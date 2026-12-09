@@ -22,3 +22,4 @@ node_modules/
 
 # pinned CI tools (scripts/install-tools.sh)
 /.tools/
+/build/

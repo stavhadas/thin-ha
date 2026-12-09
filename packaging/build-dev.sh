@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Builds an unsigned -dev package from the current commit (package.md §9,
 # steps 2, 3, 7–10): dist/thin-ha_<version>_linux-arm64.tar.gz.
-# M0 contents: the core (UI embedded), manifest.json, RELEASE_NOTES.md,
-# THIRD_PARTY.md and LICENSES/. Node.js, Z2M, systemd units and the
-# installer are added with the packaging work.
+# Contents: the core (UI embedded), systemd/thin-ha.service, install/ (the
+# dev installer), manifest.json, RELEASE_NOTES.md, THIRD_PARTY.md, LICENSES/,
+# and node/ + z2m/ from build/runtime when packaging/build-runtime.sh has
+# run (arm64 only; without it the package has the core alone).
 # Needs: make web-deps ci-deps tools (CI runs them first).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -27,6 +28,17 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/bin" "$stage/LICENSES" dist
 install -m 0755 bin/linux-arm64/thin-ha "$stage/bin/thin-ha"
+cp -r packaging/systemd packaging/install "$stage/"
+runtime=build/runtime
+if [[ -x $runtime/node/bin/node && -f $runtime/z2m/index.js ]]; then
+  source "$runtime/VERSIONS"
+  export NODE_VERSION Z2M_VERSION
+  cp -r "$runtime/node" "$runtime/z2m" "$stage/"
+  cp "$runtime/node/LICENSE" "$stage/LICENSES/node.txt"
+  cp "$runtime/z2m/LICENSE" "$stage/LICENSES/zigbee2mqtt.txt"
+else
+  echo "note: no build/runtime (packaging/build-runtime.sh, arm64); the package has the core only" >&2
+fi
 
 # RELEASE_NOTES.md: the Unreleased changelog entry.
 {
@@ -49,6 +61,10 @@ rm -rf "$stage/LICENSES/go/github.com/stavhadas"
     ver=$(go list -m -f '{{.Version}}' "$mod" 2>/dev/null || echo "-")
     echo "| \`$mod\` | $ver | $lic | $url |"
   done
+  [[ -z ${Z2M_VERSION:-} ]] || {
+    echo "| Zigbee2MQTT | $Z2M_VERSION | GPL-3.0 (separate process) | https://github.com/Koenkk/zigbee2mqtt/tree/$Z2M_VERSION |"
+    echo "| Node.js | $NODE_VERSION | MIT | https://nodejs.org/dist/v$NODE_VERSION/ |"
+  }
   node -e '
     const web = require("./web/package.json");
     for (const d of Object.keys(web.dependencies).sort()) {
@@ -64,7 +80,8 @@ done
 # Normalised modes: directories 0755, files 0644, the binary 0755.
 find "$stage" -type d -exec chmod 0755 {} +
 find "$stage" -type f -exec chmod 0644 {} +
-chmod 0755 "$stage/bin/thin-ha"
+chmod 0755 "$stage/bin/thin-ha" "$stage/install/install.sh"
+[[ ! -f $stage/node/bin/node ]] || chmod 0755 "$stage/node/bin/node"
 
 node tools/ci/manifest.mjs "$stage" "$version" "$(git rev-parse HEAD)" "$SOURCE_DATE_EPOCH" \
   "${GITHUB_SERVER_URL:-}${GITHUB_RUN_ID:+/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID}"

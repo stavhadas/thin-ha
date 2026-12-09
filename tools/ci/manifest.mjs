@@ -1,7 +1,7 @@
 // Writes manifest.json for a staged package tree (package.md §4).
 // Usage: node manifest.mjs <stage-dir> <version> <commit> <source-date-epoch> [ci-run-url]
-// M0 dev packages carry only the core: Node.js and Z2M are added with the
-// packaging work, and their component entries are left out until then.
+// Node.js and Z2M entries come from NODE_VERSION and Z2M_VERSION in the
+// environment; a core-only dev package leaves them out.
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -54,7 +54,11 @@ const manifest = {
   api_version: 1,
   rule_format: 1,
   backup_format: 1,
-  components: { core: { version, commit } },
+  components: {
+    core: { version, commit },
+    ...(process.env.Z2M_VERSION ? { z2m: { version: process.env.Z2M_VERSION } } : {}),
+    ...(process.env.NODE_VERSION ? { node: { version: process.env.NODE_VERSION } } : {}),
+  },
   build: { date: built, go_version: goVersion, ci_run: ciRun, source_date_epoch: Number(epoch) },
   installed_size: installed,
   requirements: { min_free_disk: installed * 3, min_ram: 900000000 },

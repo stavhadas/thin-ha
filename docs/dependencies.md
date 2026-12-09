@@ -18,8 +18,8 @@ Every direct dependency of thin-HA is listed here. CI checks this file against `
 
 | # | Name | Layer | Licence | Why | How to remove it | Status |
 |---|---|---|---|---|---|---|
-| 1 | Zigbee2MQTT | Zigbee | GPL-3.0 (separate process, stack §6) | Coordinator drivers and the device converter database | Not realistically | planned |
-| 2 | Node.js runtime | Zigbee | MIT | Runs Z2M | Only together with Z2M | planned |
+| 1 | Zigbee2MQTT | Zigbee | GPL-3.0 (separate process, stack §6) | Coordinator drivers and the device converter database | Not realistically | in use (2.14.4, bundled) |
+| 2 | Node.js runtime | Zigbee | MIT | Runs Z2M | Only together with Z2M | in use (24.23.0, bundled) |
 | 3 | `github.com/mochi-mqtt/server/v2` | Core | MIT | Embedded MQTT broker; avoids a third process (AC-01) | External Mosquitto, at the cost of a process | in use (v2.7.9) |
 | 4 | `modernc.org/sqlite` | Core | BSD-3-Clause | Embedded datastore without cgo (AC-03) | Not realistically | in use (v1.64.0) |
 | 5 | `github.com/coder/websocket` | Core | ISC | WebSocket endpoint | Not realistically (no stdlib WebSocket) | in use (v1.8.16) |

@@ -1,0 +1,27 @@
+# thin-HA core (arch.md §3.2). The core supervises Zigbee2MQTT as a child.
+[Unit]
+Description=thin-HA smart-home hub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=thinha
+Group=thinha
+SupplementaryGroups=dialout
+ExecStart=/opt/thin-ha/current/bin/thin-ha serve --data /var/lib/thin-ha
+WatchdogSec=30s
+Restart=always
+RestartSec=2s
+# hardening
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/thin-ha
+DevicePolicy=closed
+DeviceAllow=char-ttyUSB rw
+DeviceAllow=char-ttyACM rw
+
+[Install]
+WantedBy=multi-user.target
