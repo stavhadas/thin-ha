@@ -126,8 +126,8 @@ Fill in as milestones finish. Keep the original estimates; don't overwrite them.
 
 | Milestone | Est. (wk) | Started | Finished | Actual (wk) | Release | Notes |
 |---|---|---|---|---|---|---|
-| Spikes & decisions | 2 | | | | — | |
-| M0 Bootstrap | 2 | 2026-12-02 | | | — | Rig runner moved to M6 (decision 0002) |
+| Spikes & decisions | 2 | 2026-12-03 | 2026-12-09 | 1 | — | S-1, S-2, S-4 done; S-3 deferred to M5 at the latest (decisions 0003–0007) |
+| M0 Bootstrap | 2 | 2026-12-02 | 2026-12-09 | 1 | — | Rig runner moved to M6 (decision 0002). Exit: `-dev` package `0.0.0-dev+aaeb1b6` answered `/health` on the Pi over the LAN; core RSS 9 MB |
 | M1 Thin slice | 6 | | | | 0.1.0 | |
 | M2 Automations | 7 | | | | 0.2.0 | |
 | M3 Devices & data | 5 | | | | 0.3.0 | |
