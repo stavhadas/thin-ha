@@ -5,6 +5,8 @@ All notable changes to thin-HA are recorded here, in [Keep a Changelog](https://
 ## [Unreleased]
 ### Breaking changes
 None.
+### Fixed
+- `GET /api/v1/zigbee` shows the coordinator's detected serial port instead of an empty string.
 
 ## [0.1.0] — 2026-12-09
 ### Breaking changes

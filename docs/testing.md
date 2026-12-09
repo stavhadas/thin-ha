@@ -124,22 +124,22 @@ The rig is the only place where footprint, latency, wear and recovery numbers co
 **Why a separate controller:** a runner agent on the target would use RAM and CPU and spoil G-01/G-02. A target can't cut its own power for G-10 or check its own recovery either. The target runs only thin-HA and `sshd`.
 
 ### 6.2 Reference devices (one per FR-03 class)
-| Class | Real device needed? |
-|---|---|
-| Light: on/off + dimmable + colour temperature | **Yes** (1 white-ambiance bulb) |
-| Light: colour | Yes |
-| Plug with power metering | **Yes** |
-| Contact sensor | **Yes** |
-| Motion/occupancy (+ illuminance) | **Yes** |
-| Temperature + humidity | **Yes** |
-| Button / remote | **Yes** |
-| Cover / blind motor | Yes (before 1.0) |
-| Thermostat / TRV | Yes (before 1.0) |
-| Water leak | Yes (cheap) |
-| Lock | Sim only, unless one is available |
-| Smoke | Sim only (testing real smoke alarms is impractical) |
+| Class | Real device needed? | Rig check |
+|---|---|---|
+| Light: on/off + dimmable + colour temperature | **Yes** (1 white-ambiance bulb) | When a bulb is added |
+| Light: colour | Yes | When a bulb is added |
+| Plug with power metering | **Yes** | M3 (owner's plugs) |
+| Contact sensor | **Yes** | M3 if the owner has one, else when added |
+| Motion/occupancy (+ illuminance) | **Yes** | M3 if the owner has one, else when added |
+| Temperature + humidity | **Yes** | M3 if the owner has one, else when added |
+| Button / remote | **Yes** | M3 (Tuya TS0044) |
+| Cover / blind motor | Yes (before 1.0) | When one is added |
+| Thermostat / TRV | Yes (before 1.0) | When one is added |
+| Water leak | Yes (cheap) | When one is added |
+| Lock | Sim only, unless one is available | — |
+| Smoke | Sim only (testing real smoke alarms is impractical) | — |
 
-"Sim only" classes are covered by recorded fixtures of real models.
+"Sim only" classes are covered by recorded fixtures of real models. Until a class has its real device, a synthetic fixture stands in. Each class is checked on the rig when its device is added, and every "Yes" row before `1.0.0-rc.1` ([decision 0009](decisions/0009-m3-device-verification.md)).
 
 ---
 

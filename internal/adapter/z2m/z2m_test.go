@@ -221,13 +221,17 @@ func TestReadSide(t *testing.T) {
 	if s := r.a.Status(); s.State != adapter.StatusDown || s.Reason != ReasonBridgeOffline {
 		t.Fatalf("status = %+v", s)
 	}
-	r.a.SetProcessStatus(&adapter.Status{State: adapter.StatusDegraded, Reason: "firmware_too_old"})
+	const port = "/dev/serial/by-id/usb-dongle"
+	r.a.SetProcessStatus(&adapter.Status{State: adapter.StatusDegraded, Reason: "firmware_too_old", Coordinator: adapter.Coordinator{Port: port}})
 	r.next(t, adapter.EventStatus)
-	if s := r.a.Status(); s.State != adapter.StatusDegraded || s.Coordinator.Family != "ezsp" {
+	if s := r.a.Status(); s.State != adapter.StatusDegraded || s.Coordinator.Family != "ezsp" || s.Coordinator.Port != port {
 		t.Fatalf("override = %+v", s)
 	}
 	r.a.SetProcessStatus(nil)
 	r.next(t, adapter.EventStatus)
+	if s := r.a.Status(); s.Coordinator.Port != port {
+		t.Fatalf("the detected port was lost: %+v", s)
+	}
 	if err := r.a.Command(context.Background(), adapter.Command{DeviceID: ts12.ID, Key: "switch_left", Name: "turn_on"}); !errors.Is(err, adapter.ErrUnavailable) {
 		t.Fatalf("command while down = %v", err)
 	}

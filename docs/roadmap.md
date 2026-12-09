@@ -69,7 +69,7 @@ Every v1 MUST requirement is listed in **exactly one** milestone: the one where 
 |---|---|
 | **Scope** | Remaining domains (`sensor`, `event`, `cover`, `climate`, `lock`) and all FR-03 classes, availability tracking, the add-device flow with naming and areas, area management, entity pages, favorites/hidden, themes, the history recorder (deadband, batching, retention), the history graph and logbook |
 | **Completes** | FR-03, FR-04, FR-05, FR-11, FR-12, FR-21, FR-22, FR-24, FR-25, FR-50, FR-51, FR-52 |
-| **Exit** | Every reference device class works on the rig (testing.md §6.2). G-07 (1 h extrapolation) ≤ 50 MB/day with `home-50`. G-22 load runs without errors (targets checked, not yet gating). |
+| **Exit** | Every FR-03 class passes its fixture tests; the owner's switches, button, sensors and plugs work on the rig, with their fixtures captured. Other classes are checked on the rig when a device is added, all before M7 ([decision 0009](decisions/0009-m3-device-verification.md)). G-07 (1 h extrapolation) ≤ 50 MB/day with `home-50`. G-22 load runs without errors (targets checked, not yet gating). |
 | **Estimate** | 5 wk |
 
 ### M4: Users & security → `0.3.0`

@@ -141,13 +141,21 @@ func TestWebSocket(t *testing.T) {
 	if ig := r["data"].(map[string]any)["ignored_topics"].([]any); len(ig) != 1 || ig[0] != "weather" {
 		t.Fatalf("subscribe_events = %v", r)
 	}
+	// The permit_join event can arrive before or after the result.
 	w.send(`{"id":11,"type":"permit_join","seconds":30}`)
-	if r := w.until(result(11)); r["ok"] != true || r["data"].(map[string]any)["until"] == nil {
-		t.Fatalf("permit_join = %v", r)
+	var res, pj map[string]any
+	for res == nil || pj == nil {
+		m := w.read()
+		switch {
+		case result(11)(m):
+			res = m
+		case m["type"] == "event" && m["event"].(map[string]any)["type"] == "permit_join":
+			pj = m
+		}
 	}
-	pj := w.until(func(m map[string]any) bool {
-		return m["type"] == "event" && m["event"].(map[string]any)["type"] == "permit_join"
-	})
+	if res["ok"] != true || res["data"].(map[string]any)["until"] == nil {
+		t.Fatalf("permit_join = %v", res)
+	}
 	if pj["sub"] != 10.0 || pj["event"].(map[string]any)["open"] != true {
 		t.Fatalf("permit event = %v", pj)
 	}

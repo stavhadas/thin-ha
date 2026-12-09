@@ -136,10 +136,14 @@ func (a *Adapter) current() adapter.Status {
 
 // SetProcessStatus lets the supervisor report that Z2M isn't running
 // (state starting, degraded or down, with a reason). A nil status clears
-// it, and the bridge's own state applies again.
+// it, and the bridge's own state applies again. A non-empty coordinator
+// port in s is the port the supervisor detected; it is kept.
 func (a *Adapter) SetProcessStatus(s *adapter.Status) {
 	a.mu.Lock()
 	before := a.current()
+	if s != nil && s.Coordinator.Port != "" {
+		a.status.Coordinator.Port = s.Coordinator.Port
+	}
 	a.override = s
 	after := a.current()
 	a.mu.Unlock()
