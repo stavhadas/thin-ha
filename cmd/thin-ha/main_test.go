@@ -60,7 +60,7 @@ func TestServeAnswersHealthAndStops(t *testing.T) {
 	ln := listen(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	cfg := config{mqttAddr: "127.0.0.1:0", simFile: "../../sim/scenarios/one-light.json"}
+	cfg := config{mqttAddr: "127.0.0.1:0", simFile: "../../sim/scenarios/one-light.json", dataDir: t.TempDir()}
 	go func() { done <- serve(ctx, ln, cfg, slog.New(slog.DiscardHandler)) }()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+ln.Addr().String()+"/health", nil)
@@ -97,8 +97,9 @@ func TestRunServeBadAddress(t *testing.T) {
 
 func TestServeStartupErrors(t *testing.T) {
 	cases := map[string]config{
-		"broker not on loopback": {mqttAddr: "0.0.0.0:0"},
-		"missing scenario":       {mqttAddr: "127.0.0.1:0", simFile: "no/such/scenario.json"},
+		"broker not on loopback": {mqttAddr: "0.0.0.0:0", simFile: "../../sim/scenarios/one-light.json", dataDir: t.TempDir()},
+		"missing scenario":       {mqttAddr: "127.0.0.1:0", simFile: "no/such/scenario.json", dataDir: t.TempDir()},
+		"data dir is a file":     {mqttAddr: "127.0.0.1:0", dataDir: "main.go"},
 	}
 	for name, cfg := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -116,7 +117,7 @@ func TestServeStartupErrors(t *testing.T) {
 
 func TestRunServeStartupErrorExitCode(t *testing.T) {
 	var errOut bytes.Buffer
-	args := []string{"serve", "--http", "127.0.0.1:0", "--mqtt", "0.0.0.0:0"}
+	args := []string{"serve", "--http", "127.0.0.1:0", "--mqtt", "0.0.0.0:0", "--data", t.TempDir()}
 	if code := run(context.Background(), args, io.Discard, &errOut); code != 1 {
 		t.Fatalf("exit code = %d, want 1", code)
 	}

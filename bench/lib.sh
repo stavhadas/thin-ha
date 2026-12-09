@@ -17,9 +17,10 @@ free_port() {
 
 # start_core PORT: starts the core with the simulator, sets CORE_PID.
 start_core() {
-  "$BIN" serve --http "127.0.0.1:$1" --mqtt 127.0.0.1:0 --sim "$SCENARIO" 2>/dev/null &
+  CORE_DATA=$(mktemp -d)
+  "$BIN" serve --http "127.0.0.1:$1" --mqtt 127.0.0.1:0 --data "$CORE_DATA" --sim "$SCENARIO" 2>/dev/null &
   CORE_PID=$!
-  trap 'kill -TERM "$CORE_PID" 2>/dev/null; wait "$CORE_PID" 2>/dev/null' EXIT
+  trap 'kill -TERM "$CORE_PID" 2>/dev/null; wait "$CORE_PID" 2>/dev/null; rm -rf "$CORE_DATA"' EXIT
 }
 
 # wait_health PORT TIMEOUT_S: polls /health until it answers 200.

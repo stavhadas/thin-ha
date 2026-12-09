@@ -1,9 +1,14 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 // The e2e suite runs against the real core binary with the UI embedded:
 // `make web build` first. THIN_HA_BIN overrides the binary path.
 const port = 18080;
 const bin = process.env.THIN_HA_BIN ?? '../bin/thin-ha';
+// A fresh data directory per run, so every run starts from an empty database.
+const data = mkdtempSync(join(tmpdir(), 'thin-ha-e2e-'));
 
 const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 const desktop = { viewport: { width: 1280, height: 800 } };
@@ -21,7 +26,7 @@ export default defineConfig({
     { name: 'desktop-webkit', use: { ...devices['Desktop Safari'], ...desktop } },
   ],
   webServer: {
-    command: `${bin} serve --http 127.0.0.1:${String(port)} --mqtt 127.0.0.1:0 --sim ../sim/scenarios/one-light.json`,
+    command: `${bin} serve --http 127.0.0.1:${String(port)} --mqtt 127.0.0.1:0 --data ${data} --sim ../sim/scenarios/one-light.json`,
     url: `http://127.0.0.1:${String(port)}/health`,
     reuseExistingServer: false,
     timeout: 10_000,

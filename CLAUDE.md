@@ -21,7 +21,7 @@ The Makefile needs GNU make and a POSIX shell. On Windows, use WSL. Neither Powe
   - `make build` → `bin/thin-ha`
   - `make build-arm64` → `bin/linux-arm64/thin-ha`
   - `make web` builds the UI into `internal/web/dist`, which the core embeds; run it before `make build` if you need the real UI.
-- **Run locally:** `bin/thin-ha serve --http :8080 --sim sim/scenarios/one-light.json`. The simulator stands in for Zigbee2MQTT. `cd web && npm run dev` proxies `/api` and `/health` to it.
+- **Run locally:** `bin/thin-ha serve --http :8080 --data /tmp/thin-ha --sim sim/scenarios/one-light.json`. The simulator stands in for Zigbee2MQTT. `cd web && npm run dev` proxies `/api` and `/health` to it.
 - **Go tests:**
   - `make test`: race detector + coverage. `make cover-gate` checks core packages ≥ 80 % (G-15).
   - `make test-integration`: build tag `integration`, `internal/testkit`.

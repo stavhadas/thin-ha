@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"io/fs"
 	"net/url"
+	"os"
+	"path/filepath"
 
 	_ "modernc.org/sqlite" // registers the "sqlite" driver
 )
@@ -29,10 +31,13 @@ type DB struct {
 	sql *sql.DB
 }
 
-// Open opens (creating if needed) the database file at path and applies every
-// migration in migrations that the file doesn't have yet. It fails with
+// Open opens the database file at path, creating it and its directory if
+// needed, and applies every migration in migrations that the file doesn't have yet. It fails with
 // ErrSchemaNewer if the file was written by a newer thin-HA.
 func Open(ctx context.Context, path string, migrations fs.FS) (*DB, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		return nil, fmt.Errorf("opening %s: %w", path, err)
+	}
 	q := url.Values{"_txlock": {"immediate"}}
 	for _, p := range pragmas {
 		q.Add("_pragma", p)

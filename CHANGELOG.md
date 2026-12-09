@@ -17,3 +17,4 @@ None.
 - The core runs Zigbee2MQTT as a supervised child process with a generated configuration, network identity and MQTT credentials.
 - WebSocket API at `/api/v1/ws` (ws-protocol v1): `hello`, `ping`, `subscribe_states` with a snapshot and gap-free `seq`, `subscribe_events` (`zigbee`, `device`), `command` (50 per second), `permit_join`, `unsubscribe`; slow clients get `resync_required`.
 - Minimal automation engine: `state` triggers and `command` actions, read from `automations.json`, with loop protection and per-run traces ([rule-format.md](docs/rule-format.md)).
+- `thin-ha serve` runs the whole core: database and state in `--data` (default `/var/lib/thin-ha`), the Zigbee2MQTT supervisor (or the simulator with `--sim`), the API and the automation engine. It reports readiness and feeds the watchdog over systemd's notify protocol. New flags: `--data`, `--z2m`, `--node`, `--serial-port`, `--adapter`.

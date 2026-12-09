@@ -14,7 +14,7 @@ Every direct dependency of thin-HA is listed here. CI checks this file against `
 
 **Status:** `planned` = chosen in stack.md but not yet in the code; `in use` = present in a manifest.
 
-## Runtime (counts toward G-13): 10 of 15
+## Runtime (counts toward G-13): 9 of 15
 
 | # | Name | Layer | Licence | Why | How to remove it | Status |
 |---|---|---|---|---|---|---|
@@ -25,9 +25,8 @@ Every direct dependency of thin-HA is listed here. CI checks this file against `
 | 5 | `github.com/coder/websocket` | Core | ISC | WebSocket endpoint | Not realistically (no stdlib WebSocket) | in use (v1.8.16) |
 | 6 | `golang.org/x/crypto` | Core | BSD-3-Clause | argon2id password hashing | Not realistically | planned |
 | 7 | `github.com/nathan-osman/go-sunrise` | Core | MIT | Sunrise and sunset times | Vendor or rewrite (~200 LOC) | planned |
-| 8 | `github.com/coreos/go-systemd/v22` | Core | Apache-2.0 | `sd_notify` and watchdog | Inline (~30 LOC) | planned |
-| 9 | `svelte` | UI | MIT | UI framework (mostly compiled away) | Not realistically | in use (5.60.0) |
-| 10 | `uplot` | UI | MIT | History charts | Hand-written canvas charts | planned |
+| 8 | `svelte` | UI | MIT | UI framework (mostly compiled away) | Not realistically | in use (5.60.0) |
+| 9 | `uplot` | UI | MIT | History charts | Hand-written canvas charts | planned |
 
 ## Test (does not count)
 

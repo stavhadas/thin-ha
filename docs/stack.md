@@ -24,7 +24,7 @@ This document fixes the technologies, version policies and dependency budget for
 | Password hashing | `golang.org/x/crypto/argon2` (argon2id) | Pinned | FR-60, NFR-06 |
 | TLS | Go stdlib `crypto/tls`, `crypto/x509` (self-signed certificate generated on the device) | Comes with Go | FR-64, G-19 |
 | Sun times | `github.com/nathan-osman/go-sunrise` | Pinned | FR-31, FR-32 |
-| Service integration | systemd; `github.com/coreos/go-systemd/v22/daemon` for notify and watchdog | Pinned | NFR-05, G-08 |
+| Service integration | systemd; `sd_notify` and the watchdog are inlined in `cmd/thin-ha` (no dependency) | — | NFR-05, G-08 |
 | Logging | Go stdlib `log/slog` → ring buffer in RAM | Comes with Go | NFR-07, G-07 |
 | mDNS (`thin-ha.local`) | OS `avahi-daemon` (shipped with Raspberry Pi OS) | OS package | FR-71 |
 | Frontend | **Svelte 5 + TypeScript**, built with **Vite** | Pinned in `package-lock.json`; built in CI only | FR-20…FR-26, AC-07 |
@@ -130,7 +130,7 @@ Build-time and test-only tools (Vite, TypeScript, Playwright, staticcheck) are n
 | 5 | `coder/websocket` | Core | Correct, small WebSocket implementation | The stdlib has none |
 | 6 | `golang.org/x/crypto` | Core | argon2id | bcrypt is also in `x/crypto`; no gain |
 | 7 | `nathan-osman/go-sunrise` | Core | Sunrise/sunset calculation (~200 LOC) | Yes, could be vendored or rewritten |
-| 8 | `coreos/go-systemd/v22` | Core | `sd_notify`, watchdog | Yes, sd_notify is about 30 LOC; we may inline it |
+| 8 | `coreos/go-systemd/v22` | Core | `sd_notify`, watchdog | Done: inlined in M1 (`cmd/thin-ha/notify.go`) |
 | 9 | `svelte` | UI | UI framework (compiled away at build time; only a small runtime ships) | — |
 | 10 | `uplot` | UI | History charts | — |
 

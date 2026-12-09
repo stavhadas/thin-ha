@@ -1,6 +1,7 @@
 // Command thin-ha is the thin-HA core: one static binary that serves the UI
 // and API, runs the automation engine and supervises Zigbee2MQTT
-// (stack.md §2.1). This file wires the components and handles subcommands.
+// (stack.md §2.1). This file wires the components and handles subcommands;
+// it is the only place components are wired.
 package main
 
 import (
@@ -14,14 +15,24 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
+	"github.com/stavhadas/thin-ha/internal/adapter/z2m"
+	"github.com/stavhadas/thin-ha/internal/automation"
 	"github.com/stavhadas/thin-ha/internal/broker"
 	"github.com/stavhadas/thin-ha/internal/clock"
 	"github.com/stavhadas/thin-ha/internal/httpapi"
+	"github.com/stavhadas/thin-ha/internal/registry"
+	"github.com/stavhadas/thin-ha/internal/service"
+	"github.com/stavhadas/thin-ha/internal/state"
+	"github.com/stavhadas/thin-ha/internal/store"
+	"github.com/stavhadas/thin-ha/internal/supervisor"
 	"github.com/stavhadas/thin-ha/internal/version"
 	"github.com/stavhadas/thin-ha/internal/web"
+	"github.com/stavhadas/thin-ha/migrations"
 	"github.com/stavhadas/thin-ha/sim"
 )
 
@@ -36,6 +47,9 @@ Run "thin-ha <command> -h" for the flags of a command.
 
 // shutdownTimeout bounds how long in-flight requests may take after a stop signal.
 const shutdownTimeout = 5 * time.Second
+
+// DefaultDataDir is the service's only writable directory (arch §3.3).
+const DefaultDataDir = "/var/lib/thin-ha"
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -68,16 +82,27 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 // config holds the serve flags other than the HTTP address.
 type config struct {
 	mqttAddr string // embedded broker listen address (loopback only)
-	simFile  string // scenario to simulate Z2M with; empty for none
+	simFile  string // scenario to simulate Z2M with; empty runs the real Z2M
+	dataDir  string // the writable state directory (arch §3.3)
+	z2mDir   string // Z2M's install directory (index.js)
+	node     string // the node binary
+	port     string // coordinator serial port; empty detects it
+	adapter  string // coordinator adapter type; empty detects it
 }
 
 func runServe(ctx context.Context, args []string, stderr io.Writer) int {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	addr := fs.String("http", ":8080", "address for the HTTP server")
+	release := releaseDir()
 	var cfg config
 	fs.StringVar(&cfg.mqttAddr, "mqtt", broker.DefaultAddr, "address for the embedded MQTT broker (loopback only)")
-	fs.StringVar(&cfg.simFile, "sim", "", "run the Zigbee2MQTT simulator with this scenario file (development and tests)")
+	fs.StringVar(&cfg.simFile, "sim", "", "run the Zigbee2MQTT simulator with this scenario file instead of Zigbee2MQTT (development and tests)")
+	fs.StringVar(&cfg.dataDir, "data", DefaultDataDir, "directory for the database, Zigbee2MQTT's data and automations.json")
+	fs.StringVar(&cfg.z2mDir, "z2m", filepath.Join(release, "z2m"), "Zigbee2MQTT install directory")
+	fs.StringVar(&cfg.node, "node", filepath.Join(release, "node", "bin", "node"), "Node.js binary that runs Zigbee2MQTT")
+	fs.StringVar(&cfg.port, "serial-port", "", "coordinator serial port (default: detect under /dev/serial/by-id)")
+	fs.StringVar(&cfg.adapter, "adapter", "", "coordinator adapter type: zstack, ember or deconz (default: detect)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -96,7 +121,25 @@ func runServe(ctx context.Context, args []string, stderr io.Writer) int {
 	return 0
 }
 
-// serve runs the core on ln until ctx is cancelled, then shuts down gracefully.
+// releaseDir is the release the binary runs from: /opt/thin-ha/current when
+// installed (bin/thin-ha, node/, z2m/; arch §3.3).
+func releaseDir() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return "."
+	}
+	return filepath.Dir(filepath.Dir(exe))
+}
+
+// closeInto runs a close function and keeps its error if err is nil.
+func closeInto(err *error, closeFn func() error) {
+	if cerr := closeFn(); *err == nil && cerr != nil {
+		*err = cerr
+	}
+}
+
+// serve runs the core on ln until ctx is cancelled, then shuts down
+// gracefully. Startup follows arch §8.1.
 func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger) (err error) {
 	defer func() {
 		if err != nil {
@@ -104,48 +147,106 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 		}
 	}()
 	clk := clock.Real{}
+	var scenario *sim.Scenario
+	if cfg.simFile != "" {
+		if scenario, err = sim.LoadFile(cfg.simFile); err != nil {
+			return err
+		}
+	}
 
-	mq, err := broker.Start(ctx, broker.Options{Addr: cfg.mqttAddr, Logger: logger.With("component", "broker")})
+	// 1–2. Database, registry and automations.
+	db, err := store.Open(ctx, filepath.Join(cfg.dataDir, "db", "thin-ha.db"), migrations.FS)
 	if err != nil {
 		return err
 	}
-	defer func() {
-		if cerr := mq.Close(); err == nil && cerr != nil {
-			err = cerr
-		}
-	}()
+	defer closeInto(&err, db.Close)
+	reg, err := registry.Open(ctx, db)
+	if err != nil {
+		return err
+	}
+	rules := loadRules(filepath.Join(cfg.dataDir, automation.FileName), logger)
 
-	if cfg.simFile != "" {
-		var stopSim func() error
-		stopSim, err = startSim(ctx, mq, clk, cfg.simFile, logger)
-		if err != nil {
+	// 3. Broker. With the real Z2M, only Z2M's credentials may connect.
+	bopts := broker.Options{Addr: cfg.mqttAddr, Logger: logger.With("component", "broker")}
+	var creds supervisor.Credentials
+	if scenario == nil {
+		if creds, err = supervisor.EnsureCredentials(ctx, db); err != nil {
 			return err
 		}
-		defer func() {
-			if serr := stopSim(); err == nil && serr != nil {
-				err = serr
+		bopts.Credentials = &broker.Credentials{Username: creds.Username, Password: creds.Password}
+	}
+	mq, err := broker.Start(ctx, bopts)
+	if err != nil {
+		return err
+	}
+	defer closeInto(&err, mq.Close)
+
+	// The components run until the HTTP server has shut down.
+	runCtx, stopComponents := context.WithCancel(context.WithoutCancel(ctx))
+	var wg sync.WaitGroup
+	failed := make(chan error, 8)
+	start := func(name string, run func(context.Context) error) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := run(runCtx); err != nil {
+				failed <- fmt.Errorf("%s: %w", name, err)
 			}
 		}()
 	}
+	defer func() { stopComponents(); wg.Wait() }()
 
-	api := httpapi.New(httpapi.Options{Clock: clk, Started: clk.Now(), UI: web.Handler()})
+	ad := z2m.New(z2m.Options{Bus: mq, Clock: clk, Logger: logger.With("component", "z2m"), Port: cfg.port})
+	svc := service.New(service.Options{Registry: reg, States: state.New(clk, state.NewBus()), Adapter: ad,
+		Clock: clk, Logger: logger.With("component", "service")})
+	eng := automation.New(automation.Options{Service: svc, Clock: clk, Rules: rules, Logger: logger.With("component", "automation")})
+	start("adapter", ad.Run)
+	start("service", svc.Run)
+	start("automation", eng.Run)
+
+	// 4. HTTP: the UI works from here; devices are unavailable until Z2M reports.
+	api := httpapi.New(httpapi.Options{Clock: clk, Started: clk.Now(), UI: web.Handler(), Service: svc,
+		Logger: logger.With("component", "httpapi")})
 	srv := &http.Server{
 		Handler:           api,
 		ReadHeaderTimeout: 10 * time.Second,
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 	}
-
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
-	logger.Info("started", "addr", ln.Addr().String(), "mqtt_addr", mq.Addr(), "version", version.String())
 
+	// 5. Ready, then keep systemd's watchdog fed.
+	if err := sdNotify("READY=1"); err != nil {
+		logger.Warn("sd_notify failed", "err", err)
+	}
+	if every := watchdogInterval(); every > 0 {
+		start("watchdog", func(ctx context.Context) error { return watchdog(ctx, clk, every) })
+	}
+
+	// 6. Zigbee2MQTT, or the simulator in its place.
+	if scenario != nil {
+		start("sim", sim.New(mq, clk, scenario, logger.With("component", "sim")).Run)
+	} else {
+		sup := supervisor.New(supervisor.Options{Settings: db, Clock: clk, Logger: logger.With("component", "supervisor"),
+			Node: cfg.node, Z2MDir: cfg.z2mDir, DataDir: filepath.Join(cfg.dataDir, "z2m"), Port: cfg.port, Adapter: cfg.adapter,
+			BaseTopic: z2m.DefaultBaseTopic, MQTTServer: "mqtt://" + mq.Addr(), Credentials: creds, Status: ad.SetProcessStatus})
+		start("supervisor", sup.Run)
+	}
+	logger.Info("started", "addr", ln.Addr().String(), "mqtt_addr", mq.Addr(), "version", version.String(),
+		"automations", len(rules), "simulator", scenario != nil)
+
+	var failure error
 	select {
 	case err := <-errc:
 		return fmt.Errorf("http server: %w", err)
+	case failure = <-failed:
+		logger.Error("component failed, stopping", "err", failure)
 	case <-ctx.Done():
 	}
 
+	_ = sdNotify("STOPPING=1")
+	api.CloseConnections()
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 	defer cancel()
 	err = srv.Shutdown(shutdownCtx)
@@ -155,19 +256,19 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	if err != nil {
 		return fmt.Errorf("shutting down: %w", err)
 	}
-	return nil
+	return failure
 }
 
-// startSim runs the Zigbee2MQTT simulator on the broker. The returned
-// function stops it and waits for it to finish.
-func startSim(ctx context.Context, bus sim.Bus, clk clock.Clock, file string, logger *slog.Logger) (func() error, error) {
-	sc, err := sim.LoadFile(file)
+// loadRules reads the automations file. A broken file or rule is logged and
+// skipped: the hub keeps running without it.
+func loadRules(path string, logger *slog.Logger) []automation.Rule {
+	rules, errs, err := automation.LoadFile(path)
 	if err != nil {
-		return nil, err
+		logger.Error("automations not loaded", "path", path, "err", err)
+		return nil
 	}
-	s := sim.New(bus, clk, sc, logger.With("component", "sim"))
-	simCtx, cancel := context.WithCancel(ctx)
-	done := make(chan error, 1)
-	go func() { done <- s.Run(simCtx) }()
-	return func() error { cancel(); return <-done }, nil
+	for _, e := range errs {
+		logger.Warn("automation skipped", "err", e)
+	}
+	return rules
 }
