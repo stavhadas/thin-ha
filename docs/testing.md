@@ -151,7 +151,7 @@ Frequency: **PR** = every pull request · **N** = nightly · **RC** = every rele
 
 | ID | Measure | Method / script | Target | Env | When |
 |---|---|---|---|---|---|
-| G-01 | Idle RSS, core + Z2M, 50 devices | `bench/footprint` — `smem` after 1 h idle with `home-50` | ≤ 150 MB | rig | N, RC |
+| G-01 | Idle RSS, core + Z2M, 50 devices | `bench/footprint` — `smem` after 1 h idle with `home-50` | ≤ 175 MB | rig | N, RC |
 | G-01 (proxy) | Core-only RSS with sim | Same script, core only | ≤ 50 MB | CI | PR |
 | G-02 | Idle CPU | `bench/footprint` — `pidstat 60 10` | ≤ 3 % | rig | N, RC |
 | G-03 | Installed size | `du -sb` of the extracted package | ≤ 300 MB | CI | every package build |

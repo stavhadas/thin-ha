@@ -71,18 +71,19 @@ These guidelines are the project's constitution. Each one has a metric, a target
 4. **Recover by itself.** Unplugging, power loss and radio glitches are recovered from without a human.
 5. **Protect the SD card.** Writes are budgeted the same way RAM is.
 6. **No-code by default.** Normal use never needs a terminal or a text config.
+7. **Stability over thinness.** Footprint guidelines steer design and catch regressions. They are never met by capping resources or trading speed or robustness for memory, and thin-HA doesn't restrict the OS or the hardware to look thinner ([decision 0005](decisions/0005-stability-over-thinness.md)).
 
 ### 2.2 Guideline table
 
 | ID | Area | Guideline | Target | How measured |
 |---|---|---|---|---|
-| G-01 | Footprint | Idle memory (sum of RSS) with 50 Zigbee devices | ≤ 150 MB across all thin-HA processes | `smem` / `ps` on the reference rig after 1 h idle; CI benchmark |
+| G-01 | Footprint | Idle memory (sum of RSS) with 50 Zigbee devices | ≤ 175 MB across all thin-HA processes (raised from 150 MB after spike S-1, [decision 0005](decisions/0005-stability-over-thinness.md)) | `smem` / `ps` on the reference rig after 1 h idle; CI benchmark |
 | G-02 | Footprint | Idle CPU with 50 devices reporting normally | ≤ 3 % average over 10 min (one Pi 4 core = 100 %) | `pidstat 60 10` |
-| G-03 | Footprint | Installed size (excluding the OS) | ≤ 300 MB, including the bundled Node.js runtime and Zigbee2MQTT (raised from 150 MB in v0.2; to be confirmed by spike S-1, [stack.md §8](stack.md#8-spikes-before-implementation)) | `du -sh` of the install directory |
+| G-03 | Footprint | Installed size (excluding the OS) | ≤ 300 MB, including the bundled Node.js runtime and Zigbee2MQTT (raised from 150 MB in v0.2; confirmed by spike S-1 at about 217 MB, [S-1](spikes/S-1.md)) | `du -sh` of the install directory |
 | G-04 | Startup | Time from service start until the UI is reachable and the Zigbee network is up | ≤ 15 s | timed boot script, median of 10 runs |
 | G-05 | Latency | UI command → Zigbee frame sent to the coordinator | p95 ≤ 250 ms | automated end-to-end test, 1000 iterations |
 | G-06 | Latency | Device report received → automation actions dispatched | p95 ≤ 100 ms | internal trace timestamps, 1000 events |
-| G-07 | SD wear | Disk writes in steady state with 50 devices | ≤ 50 MB/day | `/proc/<pid>/io` `write_bytes` over 24 h |
+| G-07 | SD wear | Disk writes in steady state with 50 devices | ≤ 50 MB/day (Z2M's share ≤ 18 MB/day, the core's ≤ 32 MB/day, [decision 0003](decisions/0003-z2m-write-budget.md)) | `/proc/<pid>/io` `write_bytes` over 24 h |
 | G-08 | Stability | Uptime without crashes or restarts under simulated load | ≥ 30 days | soak rig with a device-traffic simulator |
 | G-09 | Stability | Recovery after the coordinator is unplugged and replugged, the network drops, or power is lost | Fully working in ≤ 60 s, no manual step | fault-injection test suite |
 | G-10 | Data safety | Config or state corrupted by a sudden power cut | 0 in 100 power-cut cycles | relay-driven power-cut test |
@@ -97,7 +98,7 @@ These guidelines are the project's constitution. Each one has a metric, a target
 | G-19 | Security | Default credentials and endpoints without auth | 0 of each. HTTPS available (self-signed certificate by default). | security checklist and automated endpoint scan |
 | G-20 | Backup | Full backup and restore onto a new Pi | One file; restore ≤ 5 min; Zigbee network keeps working without re-pairing | restore test |
 | G-21 | Update | A failed update (health check fails after the update) | Automatic rollback to the previous version in ≤ 2 min | update fault-injection test |
-| G-22 | Scale | Maximum supported size | 150 devices, 200 automations, 5 UI clients at once, with G-01 ≤ 200 MB and G-05 still met | load test with the simulator |
+| G-22 | Scale | Maximum supported size | 150 devices, 200 automations, 5 UI clients at once, with G-01 ≤ 200 MB and G-05 still met (the 200 MB figure is re-set when first measured, [decision 0005](decisions/0005-stability-over-thinness.md)) | load test with the simulator |
 
 ### 2.3 Feature admission rule
 A feature, integration or dependency is added **only if** every item below is true. The checklist goes into the PR description.
@@ -128,6 +129,8 @@ Every major HA capability, grouped by category. Each has a verdict:
 | ESPHome native API | Later | MQTT covers it in the meantime. |
 | Bluetooth / BLE and BT proxies | Later | Scanning is CPU-heavy and support varies by device. |
 | HomeKit Controller / HomeKit Bridge | Never | Apple ecosystem bridge. Out of scope. |
+| Yeelight (local LAN protocol) | Later | Exception to the Wi-Fi row below: the owner's bulbs. A second adapter behind AC-04 ([decision 0007](decisions/0007-future-device-support.md)). |
+| Sensibo (cloud API; controls the owner's AC) | Later | Exception to the cloud row below: there is no local API. Works only with internet, so it is exempt from G-18 ([decision 0007](decisions/0007-future-device-support.md)). |
 | Local Wi-Fi integrations (Hue bridge, Shelly HTTP, …) | Never | Each one is its own maintenance burden. Use Zigbee or MQTT instead. |
 | Cloud integrations (Tuya, Google, weather, …) | Never | Against the local-first principle. Breaks when vendors change their APIs. |
 
@@ -286,7 +289,7 @@ Requirements are grouped by area. **M** = MUST (v1), **S** = SHOULD (v1.x).
 ### 4.1 Zigbee
 | ID | Pri | Requirement | Acceptance criteria |
 |---|---|---|---|
-| FR-01 | M | The system detects a supported USB coordinator and forms or resumes the Zigbee network with no manual configuration. | With one supported stick plugged in on a fresh install, the network is up and shown in System Health within G-04. |
+| FR-01 | M | The system detects a supported USB coordinator and forms or resumes the Zigbee network with no manual configuration. | With one supported stick plugged in on a fresh install, the network is up and shown in System Health within G-04. A stick whose firmware Z2M doesn't support is reported in System Health with the minimum version and a link to the flashing guide ([decision 0004](decisions/0004-spike-platform-findings.md)). |
 | FR-02 | M | The user can start pairing from the UI ("Add device"). Permit-join stays open for a configurable time (default 120 s) with a visible countdown. | A bulb, a plug and a sensor each appear in the UI within 60 s of being reset, with entities created. |
 | FR-03 | M | The system interviews newly joined devices and creates entities for the supported device classes: on/off and dimmable lights, colour-temperature and colour lights, plugs/switches (incl. power metering if present), contact, motion/occupancy, temperature, humidity, illuminance, battery, buttons/remotes (as events), covers/blinds, thermostats/TRVs, locks, water leak, smoke. | For each class, a reference device from the test list is paired and its entities read and/or control correctly. |
 | FR-04 | M | The user can rename a device, assign it to an area, and remove it (with a Zigbee leave request). | A removed device disappears from the UI and can be paired again. |

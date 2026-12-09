@@ -39,6 +39,8 @@ Right after the connection is authenticated, the server sends:
 ```
 A client must check `protocol`. If it doesn't support that version, it should close and tell the user to reload or upgrade.
 
+Before users exist (M1–M3, until M4 adds authentication), there's no login and `user` is always `{ "id": "usr_local", "role": "admin" }` ([decision 0006](decisions/0006-m1-scope-adjustments.md)).
+
 ### 1.3 Keep-alive
 - The client sends `ping` at least every **30 s**. The server replies with a `result`.
 - A connection with no client message for **60 s** is closed (`4408`).

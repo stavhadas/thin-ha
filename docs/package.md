@@ -53,7 +53,7 @@ z2m/
   package.json
   index.js
   dist/ …                      # Zigbee2MQTT, unmodified upstream release
-  node_modules/ …              # production deps only (npm ci --omit=dev), arm64 native addons built in CI
+  node_modules/ …              # production deps only (pnpm install, build, prune --prod), arm64 native addons built in CI
 systemd/
   thin-ha.service              # main service (arch.md §3.2)
   thin-ha-update@.service      # oneshot, root: extract + symlink switch + rollback (arch.md §8.6)
@@ -258,7 +258,7 @@ Runs in CI (GitHub Actions) on a **signed tag** `vX.Y.Z[-pre]`. Builds from unta
 | 2. Build the UI (`npm ci`, `vite build`) | x86 | `web/dist` |
 | 3. Build the core (`CGO_ENABLED=0 GOOS=linux GOARCH=arm64`, `-trimpath`, `-ldflags "-s -w -X …version"`, UI embedded) | x86 | `bin/thin-ha` |
 | 4. Fetch the Node.js arm64 binary at the pinned version; check the upstream SHASUMS signature | arm64 | `node/` |
-| 5. Fetch Z2M at the pinned tag; `npm ci --omit=dev` (native addons build for arm64) | **arm64** | `z2m/` |
+| 5. Fetch Z2M at the pinned tag; with the pnpm version from its `packageManager` field: `pnpm install --frozen-lockfile`, `pnpm run build`, `pnpm prune --prod` (native addons build for arm64; [decision 0004](decisions/0004-spike-platform-findings.md)). Keep `dist/.hash`, so Z2M doesn't try to rebuild itself on the Pi | **arm64** | `z2m/` |
 | 6. Prune: remove docs, tests, source maps, `.d.ts` files and unneeded native build leftovers from `node_modules` | arm64 | smaller `z2m/` |
 | 7. Assemble the tree, write `RELEASE_NOTES.md`, `THIRD_PARTY.md`, `LICENSES/` | any | staging tree |
 | 8. Generate `manifest.json` (hash every file) | any | manifest |

@@ -61,7 +61,7 @@ Everything in `pr.yml`, plus:
 Follows [package.md §9](package.md#9-build-pipeline), steps 1–13:
 1. `verify-tag`: the tag is signed by an allowed key, its SemVer matches `CHANGELOG.md`, and the branch is `release/X.Y` (or `main` for `-beta.1`)
 2. `gates`: re-run all `pr.yml` gates on the tagged commit
-3. `build-arm64`: on `ubuntu-24.04-arm`: UI, core, Node (verified), Z2M `npm ci --omit=dev`, prune, assemble, manifest, reproducible tarball
+3. `build-arm64`: on `ubuntu-24.04-arm`: UI, core, Node (verified), Z2M via pnpm (`install --frozen-lockfile`, `build`, `prune --prod`; [decision 0004](decisions/0004-spike-platform-findings.md)), prune, assemble, manifest, reproducible tarball
 4. `size-gates`: package.md §10
 5. `rig-rc` (label `rig`): full G-xx RC suite (testing.md §7, column "RC"), including the 24 h G-07 run and G-20 restore. **This runs for ~26 h.**
 6. `sign` (**environment `release-signing`**, manual approval): signs `manifest.json`, puts `manifest.sig` into the archive, and re-checks with the embedded public key
@@ -146,7 +146,7 @@ Follows [package.md §9](package.md#9-build-pipeline), steps 1–13:
 
 - **Actions pinned by commit SHA** (with the version in a comment). Renovate updates them.
 - **Toolchains pinned:** Go via the `toolchain` line, Node via `.nvmrc` for build tools, plus the bundled Node and Z2M versions in `packaging/versions.env`.
-- **Verified downloads:** Node arm64 is checked against the upstream `SHASUMS256.txt` and its signature. Z2M is fetched by exact tag and its `package-lock.json` hash is compared with a committed value. `go mod verify`. `npm ci` (never `npm install`) everywhere.
+- **Verified downloads:** Node arm64 is checked against the upstream `SHASUMS256.txt` and its signature. Z2M is fetched by exact tag and its `pnpm-lock.yaml` hash is compared with a committed value. `go mod verify`. Lockfile-only installs everywhere: `npm ci` (never `npm install`) for our own frontend, `pnpm install --frozen-lockfile` for Z2M.
 - **Renovate:**
   - Runs monthly, with these groups: `go-deps`, `ui-deps`, `build-tools`, `actions`, and `z2m+node`, which needs the Z2M upgrade gate in stack.md §5.
   - Update PRs target `main` and are merged only while a feature release is being prepared. Patch releases get only security updates (versioning.md §1).

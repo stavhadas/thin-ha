@@ -52,8 +52,8 @@ Every v1 MUST requirement is listed in **exactly one** milestone: the one where 
 | | |
 |---|---|
 | **Scope** | `store` + first migrations, `registry`, `state` + bus, `broker`, `supervisor` (start Z2M), `adapter/z2m` for `light`, `switch`, `binary_sensor`, WS protocol (hello, `subscribe_states`, `command`), minimal Home screen (one area, tiles, tap to toggle), pairing (permit-join only, no naming UI), **one hard-coded automation path** (`state` trigger → `command` action) to prove the engine wiring |
-| **Completes** | FR-01, FR-02, FR-10, FR-20, FR-23, FR-101 |
-| **Exit** | A real bulb is paired on the rig and toggled from a phone. A contact sensor turns the bulb on through an automation. **First rig numbers recorded** for G-01, G-04, G-05 (they don't have to pass yet; the trend is tracked from here on). CI proxies for G-05/G-06 pass. |
+| **Completes** | FR-01, FR-02, FR-10, FR-23, FR-101 (FR-20's install check moves to M4, [decision 0006](decisions/0006-m1-scope-adjustments.md)) |
+| **Exit** | A real wall switch is paired on the rig and toggled from a phone. Switch A turning on turns switch B on through an automation ([decision 0006](decisions/0006-m1-scope-adjustments.md)). **First rig numbers recorded** for G-01, G-04, G-05 (they don't have to pass yet; the trend is tracked from here on). CI proxies for G-05/G-06 pass. |
 | **Estimate** | 6 wk |
 
 ### M2: Automations → `0.2.0`
@@ -76,7 +76,7 @@ Every v1 MUST requirement is listed in **exactly one** milestone: the one where 
 | | |
 |---|---|
 | **Scope** | Onboarding wizard, users and roles, login, sessions, API tokens, rate limiting, CSRF, TLS (self-signed + upload), mDNS name, auth on every route |
-| **Completes** | FR-60, FR-61, FR-62, FR-63, FR-64, FR-65, FR-70, FR-71, FR-102 |
+| **Completes** | FR-20 (PWA install check, needs HTTPS), FR-60, FR-61, FR-62, FR-63, FR-64, FR-65, FR-70, FR-71, FR-102 |
 | **Exit** | G-19 authscan passes (0 open routes outside the public list). Security checklist review done (with a 24 h wait, dev-guidelines §9.3). Onboarding e2e passes. |
 | **Estimate** | 4 wk |
 
@@ -99,7 +99,7 @@ Every v1 MUST requirement is listed in **exactly one** milestone: the one where 
 ### M7: Hardening → `1.0.0-rc.1` → `1.0.0`
 | | |
 |---|---|
-| **Scope** | Fix everything the full G-xx suite finds; the full fault matrix (testing.md §9); the power-cut cycles; the **G-16 usability test** with 5 people; the install guide, user guide and remote-access page (NFR-12); performance tuning against G-01 (Node heap cap, `GOMEMLIMIT`) |
+| **Scope** | Fix everything the full G-xx suite finds; the full fault matrix (testing.md §9); the power-cut cycles; the **G-16 usability test** with 5 people; the install guide, user guide and remote-access page (NFR-12); performance tuning against G-01, without memory caps or speed-for-memory trades ([decision 0005](decisions/0005-stability-over-thinness.md)) |
 | **Completes** | NFR-01…NFR-12 confirmed; all G-01…G-22 green |
 | **Exit** | `1.0.0-rc.1` passes the RC gate and then the 30-day soak (cicd.md §8). Tag `1.0.0`. |
 | **Estimate** | 4 wk of work + ~5 wk elapsed for RC and soak (developer time can go to v1.x prep meanwhile) |
@@ -151,7 +151,7 @@ Fill in as milestones finish. Keep the original estimates; don't overwrite them.
 
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
-| Z2M + Node too heavy for 1 GB (G-01) | Medium | High | Spike S-1 first; Node heap cap; turn off Z2M features; if it still fails, raise G-01 by a recorded decision or reconsider the stack ([stack.md §4](stack.md#4-footprint-budget)) |
+| Z2M + Node too heavy for 1 GB (G-01) | Medium | High | Done: S-1 measured about 133 MB for Z2M; G-01 raised to 175 MB with Node's default settings ([decision 0005](decisions/0005-stability-over-thinness.md)) |
 | Solo bus factor (illness, time) | High | High | Small milestones, each releasable; docs kept current (DC-1); no knowledge only in your head |
 | Scope creep ("just one more integration") | High | Medium | Feature admission rule; §5.3; Never/Later lists in requirements §3 |
 | A Z2M breaking change mid-project | Medium | Medium | Pinned version; adapter contract tests + fixtures (testing.md §5.4); upgrade only between milestones |
@@ -170,3 +170,7 @@ SHOULD items from requirements §4. Each is scheduled into a minor release (at m
 - FR-37 automation templates · FR-38 scripts
 - FR-66 TOTP · FR-83 encrypted backups
 - `fan` domain · schedule helper · a ready-made SD image (if not in 1.0)
+
+Later (a future major version), as named exceptions ([decision 0007](decisions/0007-future-device-support.md)):
+- Yeelight adapter (local LAN protocol)
+- Sensibo adapter (cloud API, controls the AC; exempt from G-18)
