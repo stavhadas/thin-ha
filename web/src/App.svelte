@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { Connection, defaultUrl, type WsStatus } from './api/ws';
+  import AddDevice from './add/AddDevice.svelte';
   import Home from './home/Home.svelte';
 
   let status: WsStatus = $state('connecting');
@@ -9,13 +10,23 @@
     onStatus: (s) => (status = s),
   });
   conn.start();
+
+  // Hash routes keep every screen bookmarkable without server-side routing.
+  let route = $state(location.hash);
+  const onHash = () => (route = location.hash);
+  addEventListener('hashchange', onHash);
   onDestroy(() => {
+    removeEventListener('hashchange', onHash);
     conn.stop();
   });
 </script>
 
 <main>
-  <Home {conn} {status} />
+  {#if route === '#/add'}
+    <AddDevice {conn} />
+  {:else}
+    <Home {conn} {status} />
+  {/if}
 </main>
 
 <style>

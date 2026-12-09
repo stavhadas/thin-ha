@@ -69,6 +69,7 @@
 
 <header class="top">
   <h1>{t('home.title')}</h1>
+  <a class="btn" href="#/add">{t('home.add')}</a>
 </header>
 {#if status === 'reconnecting'}
   <div class="banner" role="status">{t('app.reconnecting')}</div>
@@ -89,6 +90,7 @@
       <div class="big" aria-hidden="true">🏠</div>
       <h2>{t('home.empty_title')}</h2>
       <p class="muted">{t('home.empty_body')}</p>
+      <a class="btn primary" href="#/add">{t('home.add_first')}</a>
     </div>
   {:else}
     {#each sections as s (s.key)}
@@ -232,6 +234,21 @@
   }
   .big {
     font-size: 3rem;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 1rem;
+    border: 1px solid var(--muted);
+    border-radius: 10px;
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .btn.primary {
+    background: var(--focus);
+    border-color: var(--focus);
+    color: var(--bg);
   }
   .toast {
     position: fixed;

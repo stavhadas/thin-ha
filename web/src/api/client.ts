@@ -33,3 +33,10 @@ export async function listAreas(fetchFn: typeof fetch = fetch): Promise<Area[]> 
 export function getZigbee(fetchFn: typeof fetch = fetch): Promise<ZigbeeStatus> {
   return getJSON('/api/v1/zigbee', fetchFn);
 }
+
+export type Device = Schema['Device'];
+
+/** getDevice. */
+export function getDevice(id: string, fetchFn: typeof fetch = fetch): Promise<Device> {
+  return getJSON(`/api/v1/devices/${encodeURIComponent(id)}`, fetchFn);
+}

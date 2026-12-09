@@ -9,7 +9,9 @@
     "unassigned": "Unassigned",
     "loading": "Loading devices…",
     "empty_title": "No devices yet",
-    "empty_body": "Put your first Zigbee device in pairing mode, then add it."
+    "empty_body": "Put your first Zigbee device in pairing mode, then add it.",
+    "add": "＋ Add device",
+    "add_first": "Add your first device"
   },
   "state": {
     "on": "On",
@@ -43,5 +45,30 @@
     "rate_limited": "Too many commands. Try again in a moment.",
     "disconnected": "Not connected to thin-HA.",
     "internal": "Something went wrong."
+  },
+  "add": {
+    "title": "Add device",
+    "back": "Back to Home",
+    "time_left": "Time left to pair",
+    "listening": "Listening for new devices…",
+    "howto_title": "Put your device in pairing mode",
+    "howto_bulb": "Bulb: switch it off and on 5 times.",
+    "howto_sensor": "Sensor or button: hold its button about 5 s until the LED blinks.",
+    "howto_switch": "Wall switch: hold its button about 5 s until the LED blinks.",
+    "howto_near": "Keep it within a few metres of the hub for the first pairing.",
+    "found": "Found",
+    "new_device": "New device",
+    "setting_up": "Setting up…",
+    "ready": "Ready",
+    "unsupported": "Paired, but thin-HA can't control it yet.",
+    "failed": "Setup failed. Reset the device and try again.",
+    "stop": "Stop",
+    "nothing_title": "No device found",
+    "nothing_mode": "Make sure the device is in pairing mode (LED blinking).",
+    "nothing_closer": "Bring it closer to the hub.",
+    "nothing_reset": "Reset it. The manual usually says how.",
+    "try_again": "Try again",
+    "another": "Add another device",
+    "done": "Done"
   }
 }
