@@ -36,20 +36,20 @@ func TestCoreWithSimulator(t *testing.T) {
 		t.Fatalf("uptime after 90 s = %s", body)
 	}
 
-	if got := string(k.WaitTopic("zigbee2mqtt/bridge/state", wait)); got != `{"state":"online"}` {
+	if got := string(k.WaitTopic("thinha/z2m/bridge/state", wait)); got != `{"state":"online"}` {
 		t.Fatalf("bridge/state = %s", got)
 	}
 
 	var devices []struct {
 		IEEE string `json:"ieee_address"`
 	}
-	if err := json.Unmarshal(k.WaitTopic("zigbee2mqtt/bridge/devices", wait), &devices); err != nil || len(devices) != 1 {
+	if err := json.Unmarshal(k.WaitTopic("thinha/z2m/bridge/devices", wait), &devices); err != nil || len(devices) != 1 {
 		t.Fatalf("bridge/devices: %d devices (err %v)", len(devices), err)
 	}
 
 	// A /set round-trip through the broker: the sim applies it and reports the new state.
-	states := k.Messages("zigbee2mqtt/kitchen_light")
-	k.Publish("zigbee2mqtt/kitchen_light/set", `{"state":"ON","brightness":10}`)
+	states := k.Messages("thinha/z2m/0x00124b0000000001")
+	k.Publish("thinha/z2m/0x00124b0000000001/set", `{"state":"ON","brightness":10}`)
 	var state struct {
 		State      string `json:"state"`
 		Brightness int    `json:"brightness"`

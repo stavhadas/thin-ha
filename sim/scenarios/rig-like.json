@@ -1,0 +1,22 @@
+{
+  "name": "rig-like",
+  "description": "The reference rig's devices (two TS0011, two TS0012, a TS0044 remote), plus a dimmable light and a contact sensor for the domains the rig lacks.",
+  "bridge": {
+    "version": "sim",
+    "coordinator": { "type": "ember", "ieee_address": "0x00124b00000000ff" }
+  },
+  "devices": [
+    { "fixture": "tuya-ts0011", "ieee": "0xa4c1380000000001" },
+    { "fixture": "tuya-ts0011", "ieee": "0xa4c1380000000002" },
+    { "fixture": "tuya-ts0012", "ieee": "0xa4c1380000000003" },
+    { "fixture": "tuya-ts0012", "ieee": "0xa4c1380000000004" },
+    { "fixture": "tuya-ts0044", "ieee": "0xa4c1380000000005" },
+    { "fixture": "generic-light", "ieee": "0x00124b0000000001" },
+    { "fixture": "generic-contact", "ieee": "0x00158d0000000001" }
+  ],
+  "joins": [
+    { "fixture": "tuya-ts0011", "ieee": "0xa4c1380000000011", "after": "10s" },
+    { "fixture": "tuya-ts0044", "ieee": "0xa4c1380000000012", "after": "20s", "interview": "unsupported" },
+    { "fixture": "tuya-ts0011", "ieee": "0xa4c1380000000013", "after": "30s", "interview": "failed" }
+  ]
+}

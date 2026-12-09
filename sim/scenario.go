@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"time"
 )
 
 // Builtin holds the scenarios and fixtures shipped in this repository.
@@ -23,6 +24,9 @@ type Scenario struct {
 	Description string           `json:"description"`
 	Bridge      Bridge           `json:"bridge"`
 	Devices     []ScenarioDevice `json:"devices"`
+	// Joins are devices that join, one after another, once permit-join is
+	// opened. Each waits its After from the moment permit-join opens.
+	Joins []Join `json:"joins"`
 
 	fixtures map[string]Fixture
 }
@@ -33,11 +37,45 @@ type Bridge struct {
 	Coordinator json.RawMessage `json:"coordinator"`
 }
 
-// ScenarioDevice places one fixture on the network.
+// ScenarioDevice places one fixture on the network. Its friendly name is its
+// IEEE address, as the core configures Z2M (arch §5.3).
 type ScenarioDevice struct {
-	Fixture      string `json:"fixture"`
-	IEEE         string `json:"ieee"`
-	FriendlyName string `json:"friendly_name"`
+	Fixture string `json:"fixture"`
+	IEEE    string `json:"ieee"`
+	// Offline starts the device unavailable.
+	Offline bool `json:"offline"`
+}
+
+// Interview outcomes for a Join.
+const (
+	InterviewSuccessful  = "successful"
+	InterviewUnsupported = "unsupported"
+	InterviewFailed      = "failed"
+)
+
+// Join is a device that joins while permit-join is open.
+type Join struct {
+	Fixture   string   `json:"fixture"`
+	IEEE      string   `json:"ieee"`
+	After     Duration `json:"after"`
+	Interview string   `json:"interview"` // successful (default), unsupported or failed
+}
+
+// Duration is a time.Duration written as a Go duration string ("10s").
+type Duration time.Duration
+
+// UnmarshalJSON parses "10s".
+func (d *Duration) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err != nil {
+		return err
+	}
+	v, err := time.ParseDuration(s)
+	if err != nil {
+		return err
+	}
+	*d = Duration(v)
+	return nil
 }
 
 // Fixture is one device model: its bridge/devices entry (without the
@@ -58,34 +96,49 @@ func Load(fsys fs.FS, name string) (*Scenario, error) {
 	if err := readJSON(fsys, name, sc); err != nil {
 		return nil, err
 	}
-	if len(sc.Devices) == 0 {
+	if len(sc.Devices)+len(sc.Joins) == 0 {
 		return nil, fmt.Errorf("sim: %s: no devices", name)
 	}
 
 	fixtureDir := path.Join(path.Dir(name), "..", "fixtures")
-	ieees, names := map[string]bool{}, map[string]bool{}
-	for i, d := range sc.Devices {
+	ieees := map[string]bool{}
+	check := func(what string, i int, fixture, ieee string) error {
 		switch {
-		case !ieeeRE.MatchString(d.IEEE):
-			return nil, fmt.Errorf("sim: %s: device %d: ieee %q is not 0x + 16 lowercase hex digits", name, i, d.IEEE)
-		case d.FriendlyName == "":
-			return nil, fmt.Errorf("sim: %s: device %d: friendly_name is empty", name, i)
-		case ieees[d.IEEE] || names[d.FriendlyName]:
-			return nil, fmt.Errorf("sim: %s: device %d: duplicate ieee or friendly_name", name, i)
+		case !ieeeRE.MatchString(ieee):
+			return fmt.Errorf("sim: %s: %s %d: ieee %q is not 0x + 16 lowercase hex digits", name, what, i, ieee)
+		case ieees[ieee]:
+			return fmt.Errorf("sim: %s: %s %d: duplicate ieee", name, what, i)
 		}
-		ieees[d.IEEE], names[d.FriendlyName] = true, true
-
-		if _, ok := sc.fixtures[d.Fixture]; ok {
-			continue
+		ieees[ieee] = true
+		if _, ok := sc.fixtures[fixture]; ok {
+			return nil
 		}
 		var f Fixture
-		if err := readJSON(fsys, path.Join(fixtureDir, d.Fixture+".json"), &f); err != nil {
-			return nil, err
+		if err := readJSON(fsys, path.Join(fixtureDir, fixture+".json"), &f); err != nil {
+			return err
 		}
 		if f.Device == nil || f.State == nil {
-			return nil, fmt.Errorf("sim: fixture %s: needs both device and state", d.Fixture)
+			return fmt.Errorf("sim: fixture %s: needs both device and state", fixture)
 		}
-		sc.fixtures[d.Fixture] = f
+		sc.fixtures[fixture] = f
+		return nil
+	}
+	for i, d := range sc.Devices {
+		if err := check("device", i, d.Fixture, d.IEEE); err != nil {
+			return nil, err
+		}
+	}
+	for i, j := range sc.Joins {
+		switch j.Interview {
+		case "":
+			sc.Joins[i].Interview = InterviewSuccessful
+		case InterviewSuccessful, InterviewUnsupported, InterviewFailed:
+		default:
+			return nil, fmt.Errorf("sim: %s: join %d: unknown interview %q", name, i, j.Interview)
+		}
+		if err := check("join", i, j.Fixture, j.IEEE); err != nil {
+			return nil, err
+		}
 	}
 	return sc, nil
 }

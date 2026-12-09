@@ -1,18 +1,22 @@
 {
   "synthetic": true,
-  "note": "Hand-written in M0 from the Zigbee2MQTT bridge/devices format. Replaced by a sim/capture recording of a real bulb in M1 (testing.md §5.4).",
+  "note": "Hand-written from the Zigbee2MQTT bridge/devices format for a dimmable, tunable-white bulb. Replace with a sim/capture recording of a real bulb in M3 (testing.md §5.4).",
   "device": {
     "type": "Router",
     "network_address": 4660,
     "supported": true,
     "disabled": false,
     "interview_completed": true,
+    "interview_state": "SUCCESSFUL",
     "interviewing": false,
+    "manufacturer": "Simulated",
+    "model_id": "SIM-LIGHT-1",
     "power_source": "Mains (single phase)",
+    "software_build_id": "1.0",
     "definition": {
       "model": "SIM-LIGHT-1",
       "vendor": "Simulated",
-      "description": "Dimmable white light (synthetic fixture)",
+      "description": "Dimmable tunable-white light (synthetic fixture)",
       "exposes": [
         {
           "type": "light",
@@ -21,6 +25,7 @@
               "type": "binary",
               "name": "state",
               "property": "state",
+              "label": "State",
               "access": 7,
               "value_on": "ON",
               "value_off": "OFF",
@@ -30,9 +35,20 @@
               "type": "numeric",
               "name": "brightness",
               "property": "brightness",
+              "label": "Brightness",
               "access": 7,
               "value_min": 0,
               "value_max": 254
+            },
+            {
+              "type": "numeric",
+              "name": "color_temp",
+              "property": "color_temp",
+              "label": "Color temp",
+              "access": 7,
+              "unit": "mired",
+              "value_min": 153,
+              "value_max": 454
             }
           ]
         },
@@ -40,14 +56,16 @@
           "type": "numeric",
           "name": "linkquality",
           "property": "linkquality",
+          "label": "Linkquality",
           "access": 1,
           "unit": "lqi",
           "value_min": 0,
-          "value_max": 255
+          "value_max": 255,
+          "category": "diagnostic"
         }
       ],
       "options": []
     }
   },
-  "state": { "state": "OFF", "brightness": 128, "linkquality": 120 }
+  "state": { "state": "OFF", "brightness": 128, "color_temp": 370, "linkquality": 120 }
 }

@@ -85,9 +85,12 @@ JSON files in `sim/scenarios/`:
 | `load-150.json` | 150 devices plus a script that creates 200 automations; 5 WebSocket clients (G-22) |
 | `flapping.json` | Devices that go offline and online repeatedly (FR-05, U-5) |
 | `interview-fail.json` | Joins that fail or are unsupported (add-device error states) |
-| `pairing-demo.json` | An empty network where a device joins 10 s after permit-join (e2e of the add-device flow) |
+| `pairing-demo.json` | An empty network where a device joins 10 s after permit-join (e2e of the add-device flow). *(M1)* |
+| `one-light.json` | One dimmable light: the smoke scenario for unit and integration tests. *(M1)* |
+| `rig-like.json` | The reference rig's Tuya switches and remote, plus a light and a contact sensor; three timed joins (successful, unsupported, failed). Local development with `serve --sim`. *(M1)* |
 
 ### 5.3 Control API
+In M1, tests drive the simulator in-process through Go methods (`Report`, `SetAvailable`, `SetBridgeOnline`, `Leave`, `Received`); the HTTP control API below arrives with the load scenarios.
 Local HTTP on the sim, used by tests:
 - `POST /scenario`: load a scenario
 - `POST /devices/{ieee}/report`: push a state

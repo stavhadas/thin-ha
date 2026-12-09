@@ -1,0 +1,12 @@
+{
+  "name": "pairing-demo",
+  "description": "An empty network. Once permit-join opens, a Tuya wall switch joins after 10 s and its interview succeeds (e2e of the add-device flow, testing.md §5.2).",
+  "bridge": {
+    "version": "sim",
+    "coordinator": { "type": "ember", "ieee_address": "0x00124b00000000ff" }
+  },
+  "devices": [],
+  "joins": [
+    { "fixture": "tuya-ts0011", "ieee": "0xa4c1380000000011", "after": "10s" }
+  ]
+}
