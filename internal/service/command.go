@@ -74,6 +74,8 @@ func validate(domain, name string, params, attrs map[string]any) (map[string]any
 		default:
 			return nil, nil, invalid("/command", "enum", "%s is not a command of %s", name, domain)
 		}
+	case "cover", "climate", "lock":
+		return validateOther(domain, name, params, attrs)
 	default:
 		return nil, nil, invalid("/command", "enum", "%s entities take no commands", domain)
 	}
@@ -131,6 +133,84 @@ func validate(domain, name string, params, attrs map[string]any) (map[string]any
 	return out, notes, nil
 }
 
+// commands lists each domain's commands and their parameters
+// (schemas/command.v1.json).
+var commands = map[string]map[string][]string{
+	"cover":   {"open": nil, "close": nil, "stop": nil, "set_position": {"position"}},
+	"climate": {"set_temperature": {"temperature"}, "set_mode": {"mode"}},
+	"lock":    {"lock": nil, "unlock": nil},
+}
+
+// validateOther checks cover, climate and lock commands. Every listed
+// parameter is required.
+func validateOther(domain, name string, params, attrs map[string]any) (map[string]any, []string, error) {
+	want, ok := commands[domain][name]
+	if !ok {
+		return nil, nil, invalid("/command", "enum", "%s is not a command of %s", name, domain)
+	}
+	for k := range params {
+		if !slices.Contains(want, k) {
+			return nil, nil, invalid("/params/"+k, "additional_property", "%s is not a parameter of %s", k, name)
+		}
+	}
+	for _, k := range want {
+		if _, ok := params[k]; !ok {
+			return nil, nil, invalid("/params/"+k, "required", "%s needs %s", name, k)
+		}
+	}
+	out := map[string]any{}
+	var notes []string
+	switch name {
+	case "set_position":
+		p, ok := integer(params["position"])
+		if !ok || p < 0 || p > 100 {
+			return nil, nil, invalid("/params/position", "maximum", "position must be an integer from 0 to 100")
+		}
+		if b, _ := attrs["supports_position"].(bool); !b {
+			return nil, nil, errorf(CodeNotSupported, "this cover can't be set to a position")
+		}
+		out["position"] = p
+	case "set_temperature":
+		t, ok := num(params["temperature"])
+		if !ok || t < 5 || t > 35 {
+			return nil, nil, invalid("/params/temperature", "maximum", "temperature must be a number from 5 to 35")
+		}
+		lo, hi := floatAttr(attrs, "min_temp", 5), floatAttr(attrs, "max_temp", 35)
+		if c := math.Min(math.Max(t, lo), hi); c != t {
+			notes = append(notes, fmt.Sprintf("temperature clamped to %g", c))
+			t = c
+		}
+		out["temperature"] = t
+	case "set_mode":
+		m, _ := params["mode"].(string)
+		if !slices.Contains([]string{"off", "heat", "cool", "auto"}, m) {
+			return nil, nil, invalid("/params/mode", "enum", "mode must be off, heat, cool or auto")
+		}
+		if !listed(attrs["hvac_modes"], m) {
+			return nil, nil, errorf(CodeNotSupported, "this thermostat has no %s mode", m)
+		}
+		out["mode"] = m
+	}
+	return out, notes, nil
+}
+
+func listed(v any, s string) bool {
+	switch l := v.(type) {
+	case []any:
+		return slices.Contains(l, any(s))
+	case []string:
+		return slices.Contains(l, s)
+	}
+	return false
+}
+
+func floatAttr(attrs map[string]any, key string, def float64) float64 {
+	if n, ok := num(attrs[key]); ok {
+		return n
+	}
+	return def
+}
+
 func checkRGB(v any) error {
 	arr, ok := v.([]any)
 	if !ok || len(arr) != 3 {
@@ -145,13 +225,7 @@ func checkRGB(v any) error {
 }
 
 func modes(attrs map[string]any, mode string) bool {
-	switch m := attrs["supported_color_modes"].(type) {
-	case []any:
-		return slices.Contains(m, any(mode))
-	case []string:
-		return slices.Contains(m, mode)
-	}
-	return false
+	return listed(attrs["supported_color_modes"], mode)
 }
 
 func intAttr(attrs map[string]any, key string, def int) int {

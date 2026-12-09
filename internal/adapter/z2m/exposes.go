@@ -66,6 +66,7 @@ type expose struct {
 	ValueToggle any      `json:"value_toggle"`
 	ValueMin    *float64 `json:"value_min"`
 	ValueMax    *float64 `json:"value_max"`
+	ValueStep   *float64 `json:"value_step"`
 	Features    []expose `json:"features"`
 }
 
@@ -84,7 +85,17 @@ type capMap struct {
 	miredMin      float64
 	miredMax      float64
 
+	color string // light: colour property (xy or hue/saturation), "" if white only
+
 	scale float64 // sensor: Z2M value × scale = contract value
+
+	position string // cover: position property, "" if it can't be positioned
+
+	setpoint, localTemp, systemMode, runningState string // climate properties
+	tempMin, tempMax, tempStep                    float64
+	hvacModes                                     []string
+
+	lockState string // lock: lock_state property, for jammed
 }
 
 // mapExposes turns a definition's exposes into capabilities (arch §5.4).
@@ -107,6 +118,12 @@ func mapExposes(raw json.RawMessage) []capMap {
 		switch e.Type {
 		case "light", "switch":
 			add(mapComposite(e))
+		case "cover":
+			add(mapCover(e))
+		case "climate":
+			add(mapClimate(e))
+		case "lock":
+			add(mapLock(e))
 		case "binary":
 			hidden, ok := binaryClasses[e.Name]
 			if !ok || e.Property == "" {
@@ -173,6 +190,10 @@ func mapComposite(e expose) capMap {
 					c.brightnessMax = *f.ValueMax
 				}
 			}
+		case "color_xy", "color_hs":
+			if e.Type == "light" && f.Property != "" {
+				c.color = f.Property
+			}
 		case "color_temp":
 			if e.Type == "light" && f.ValueMin != nil && f.ValueMax != nil && *f.ValueMin > 0 && *f.ValueMax >= *f.ValueMin {
 				c.colorTemp, c.miredMin, c.miredMax = f.Property, *f.ValueMin, *f.ValueMax
@@ -196,9 +217,16 @@ func mapComposite(e expose) capMap {
 }
 
 func (c *capMap) colorModes() []string {
+	var modes []string
+	if c.colorTemp != "" {
+		modes = append(modes, "color_temp")
+	}
+	if c.color != "" {
+		modes = append(modes, "rgb")
+	}
 	switch {
-	case c.colorTemp != "":
-		return []string{"color_temp"}
+	case len(modes) > 0:
+		return modes
 	case c.brightness != "":
 		return []string{"brightness"}
 	default:
@@ -206,15 +234,32 @@ func (c *capMap) colorModes() []string {
 	}
 }
 
+// present reports whether a payload mentions any of the capability's
+// properties.
+func (c *capMap) present(p map[string]any) bool {
+	for _, prop := range []string{c.state, c.brightness, c.colorTemp, c.color, c.position, c.setpoint, c.localTemp, c.systemMode, c.runningState, c.lockState} {
+		if _, ok := p[prop]; ok && prop != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // value translates a Z2M state payload, received at now, into this
 // capability's entity state. ok is false when the payload doesn't mention
 // the capability.
 func (c *capMap) value(p map[string]any, now time.Time) (adapter.Value, bool) {
-	raw, ok := p[c.state]
-	if !ok {
+	if !c.present(p) {
 		return adapter.Value{}, false
 	}
+	raw := p[c.state]
 	switch c.Domain {
+	case "cover":
+		return c.coverValue(p), true
+	case "climate":
+		return c.climateValue(p), true
+	case "lock":
+		return c.lockValue(p), true
 	case "sensor":
 		v := adapter.Value{Key: c.Key, Attributes: c.staticAttributes()}
 		if n, ok := number(raw); ok {
@@ -245,6 +290,15 @@ func (c *capMap) value(p map[string]any, now time.Time) (adapter.Value, bool) {
 	}
 	v.Attributes = c.staticAttributes()
 	mode := c.colorModes()[0]
+	switch m, _ := p["color_mode"].(string); {
+	case m == "color_temp" && c.colorTemp != "":
+		mode = "color_temp"
+	case (m == "xy" || m == "hs") && c.color != "":
+		mode = "rgb"
+	}
+	if rgb, ok := colorRGB(p[c.color]); ok && c.color != "" {
+		v.Attributes["rgb"] = rgb
+	}
 	if b, ok := number(p[c.brightness]); ok && c.brightness != "" {
 		v.Attributes["brightness_pct"] = int(math.Round(b * 100 / c.brightnessMax))
 	}
@@ -266,7 +320,15 @@ func (c *capMap) staticAttributes() map[string]any {
 
 // payload builds the Z2M /set payload for a domain command.
 func (c *capMap) payload(cmd adapter.Command) (map[string]any, error) {
-	if c.Domain != "light" && c.Domain != "switch" {
+	switch c.Domain {
+	case "cover":
+		return c.coverPayload(cmd)
+	case "climate":
+		return c.climatePayload(cmd)
+	case "lock":
+		return c.lockPayload(cmd)
+	case "light", "switch":
+	default:
 		return nil, adapter.ErrNotSupported
 	}
 	switch cmd.Name {
@@ -286,8 +348,20 @@ func (c *capMap) payload(cmd adapter.Command) (map[string]any, error) {
 	if c.Domain != "light" {
 		return p, nil
 	}
-	if _, ok := cmd.Params["rgb"]; ok {
-		return nil, adapter.ErrNotSupported
+	if raw, ok := cmd.Params["rgb"]; ok {
+		rgb, ok := raw.([]any)
+		if !ok || len(rgb) != 3 || c.color == "" {
+			return nil, adapter.ErrNotSupported
+		}
+		col := map[string]any{}
+		for i, k := range []string{"r", "g", "b"} {
+			n, ok := number(rgb[i])
+			if !ok {
+				return nil, adapter.ErrNotSupported
+			}
+			col[k] = int(math.Round(math.Max(0, math.Min(255, n))))
+		}
+		p[c.color] = col
 	}
 	if pct, ok := number(cmd.Params["brightness_pct"]); ok {
 		if c.brightness == "" {

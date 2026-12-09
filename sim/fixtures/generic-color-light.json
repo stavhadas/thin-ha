@@ -1,0 +1,102 @@
+{
+  "synthetic": true,
+  "note": "Hand-written in M3 from the Zigbee2MQTT bridge/devices format. Exposes brightness, colour temperature (153–500 mired) and colour (xy); state reports color_mode xy or color_temp. Replace with a sim/capture recording when a real device is added (decision 0009).",
+  "device": {
+    "type": "Router",
+    "network_address": 4800,
+    "supported": true,
+    "disabled": false,
+    "interview_completed": true,
+    "interview_state": "SUCCESSFUL",
+    "interviewing": false,
+    "manufacturer": "Simulated",
+    "model_id": "SIM-RGB-1",
+    "power_source": "Mains (single phase)",
+    "software_build_id": "1.0",
+    "definition": {
+      "model": "SIM-RGB-1",
+      "vendor": "Simulated",
+      "description": "Colour and white bulb (synthetic fixture)",
+      "exposes": [
+        {
+          "type": "light",
+          "features": [
+            {
+              "type": "binary",
+              "name": "state",
+              "property": "state",
+              "label": "State",
+              "access": 7,
+              "value_on": "ON",
+              "value_off": "OFF",
+              "value_toggle": "TOGGLE"
+            },
+            {
+              "type": "numeric",
+              "name": "brightness",
+              "property": "brightness",
+              "label": "Brightness",
+              "access": 7,
+              "value_min": 0,
+              "value_max": 254
+            },
+            {
+              "type": "numeric",
+              "name": "color_temp",
+              "property": "color_temp",
+              "label": "Color temp",
+              "access": 7,
+              "unit": "mired",
+              "value_min": 153,
+              "value_max": 500
+            },
+            {
+              "type": "composite",
+              "name": "color_xy",
+              "property": "color",
+              "label": "Color (X/Y)",
+              "access": 7,
+              "features": [
+                {
+                  "type": "numeric",
+                  "name": "x",
+                  "property": "x",
+                  "access": 7
+                },
+                {
+                  "type": "numeric",
+                  "name": "y",
+                  "property": "y",
+                  "access": 7
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "numeric",
+          "name": "linkquality",
+          "property": "linkquality",
+          "label": "Linkquality",
+          "access": 1,
+          "unit": "lqi",
+          "value_min": 0,
+          "value_max": 255,
+          "category": "diagnostic"
+        }
+      ],
+      "options": []
+    }
+  },
+  "state": {
+    "state": "ON",
+    "brightness": 200,
+    "color_temp": 300,
+    "color_mode": "xy",
+    "color": {
+      "x": 0.6915,
+      "y": 0.3083
+    },
+    "linkquality": 140
+  }
+}

@@ -290,8 +290,42 @@ func (s *Sim) apply(m message) {
 		}
 		d.state[k] = v
 	}
+	follow(d.state, p)
 	if err := s.publishJSON(d.ieee, d.state, false); err != nil {
 		s.logger.Warn("sim publish state failed", "device", d.ieee, "err", err)
+	}
+}
+
+// follow updates the properties a real device changes along with a /set:
+// the colour mode of a light, a cover's position and state, a lock's
+// lock_state.
+func follow(state, set map[string]any) {
+	has := func(k string) bool { _, ok := state[k]; return ok }
+	if _, ok := set["color_temp"]; ok && has("color_mode") {
+		state["color_mode"] = "color_temp"
+	}
+	if c, ok := set["color"].(map[string]any); ok && has("color_mode") {
+		state["color_mode"] = "xy"
+		state["color"] = c
+	}
+	if has("position") {
+		switch set["state"] {
+		case "OPEN":
+			state["position"] = 100.0
+		case "CLOSE":
+			state["position"] = 0.0
+		}
+		if pos, ok := set["position"].(float64); ok {
+			state["state"] = map[bool]string{true: "OPEN", false: "CLOSE"}[pos > 0]
+		}
+	}
+	if has("lock_state") {
+		switch set["state"] {
+		case "LOCK":
+			state["lock_state"] = "locked"
+		case "UNLOCK":
+			state["lock_state"] = "unlocked"
+		}
 	}
 }
 

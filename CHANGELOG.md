@@ -12,6 +12,9 @@ None.
 - `DELETE /api/v1/devices/{id}` removes a device from the Zigbee network and thin-HA (FR-04). A device that doesn't answer the leave request returns `409 device_not_responding`; `?force=true` removes it anyway. A removed device can be paired again. The simulator answers `device/remove` and lets removed devices join again.
 - `sensor` entities (FR-03, FR-12): temperature, humidity, illuminance, pressure, power, energy, voltage, current, battery, CO₂, PM2.5 and signal strength, in metric units (mV, Wh, mA, kW and Pa are converted). Battery, battery voltage and signal strength are hidden by default. Home shows the value with its unit.
 - `event` entities for buttons and remotes: the state is the time of the last press, `event_type` the action (e.g. `1_single`) and `event_types` all of them.
+- Colour lights: `rgb` in `turn_on` and as an attribute, `color_mode` `rgb`, with Z2M's xy and hue/saturation converted.
+- `cover` (`open`, `close`, `stop`, `set_position`; states `open`, `closed`, `opening`, `closing`), `climate` (`set_temperature` clamped to the device range and step, `set_mode` within `hvac_modes`; `current_temperature`, `target_temperature`, `hvac_action`) and `lock` (`lock`, `unlock`; `jammed`) entities (FR-12, FR-22).
+- Simulator fixtures for a colour bulb, a roller blind, a radiator thermostat and a door lock; the simulator moves a cover, a lock's state and a light's colour mode as a real device would.
 - Simulator fixtures for a temperature/humidity sensor, a motion sensor with illuminance, a metering plug, a water-leak sensor and a smoke detector (synthetic until real devices are captured, decision 0009).
 - WebSocket: `subscribe_states` delivers `entity_updated` and `entity_removed`; topic `device` includes `device_removed`.
 ### Fixed
