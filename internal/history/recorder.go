@@ -38,6 +38,7 @@ const (
 	KindDeviceInterviewed = "device_interviewed"
 	KindDeviceLeft        = "device_left"
 	KindDeviceRemoved     = "device_removed"
+	KindCommand           = "command"
 )
 
 // deviceEvents are the bus events (service.Event*) that go into the logbook
@@ -200,11 +201,19 @@ func (r *Recorder) record(ev state.Event) bool {
 		if st, ok := ev.Data.(state.State); ok {
 			r.recordState(st, now)
 		}
+	case ev.Type == "command":
+		if e, ok := r.opts.Entity(ev.EntityID); ok {
+			data, _ := ev.Data.(map[string]any)
+			r.event(now, KindCommand, ev.EntityID, e.DeviceID, data)
+		}
 	case ev.Type == "entity_removed":
 		delete(r.last, ev.EntityID)
 		delete(r.presses, ev.EntityID)
 	case deviceEvents[ev.Type] != "":
 		data, _ := ev.Data.(map[string]any)
+		if ev.Type == "device_interviewed" && data["result"] == "started" {
+			break // the outcome follows
+		}
 		deviceID, _ := data["device_id"].(string)
 		r.event(now, deviceEvents[ev.Type], "", deviceID, without(data, "device_id", "at"))
 	}
@@ -305,6 +314,9 @@ func (r *Recorder) event(now time.Time, kind, entityID, deviceID string, data ma
 	}
 	r.events = append(r.events, store.HistoryEvent{At: now, Kind: kind, EntityID: entityID, DeviceID: deviceID, Data: b})
 }
+
+// Flush writes what is pending now (before a backup snapshot, in tests).
+func (r *Recorder) Flush(ctx context.Context) { r.flush(ctx) }
 
 // flush writes the pending rows in one transaction. If the write fails the
 // rows are kept for the next flush, up to maxPending.

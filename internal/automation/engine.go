@@ -183,7 +183,7 @@ func (e *Engine) run(ctx context.Context, i int, r Rule, tr Trace) {
 	tr.Result = ResultCompleted
 	for j, a := range r.Actions {
 		step := Step{Path: fmt.Sprintf("actions/%d", j), StartedAt: e.opts.Clock.Now(), Result: "ok"}
-		_, err := e.opts.Service.Command(ctx, a.Entity, a.Command, a.Params)
+		_, err := e.opts.Service.Command(service.WithSource(ctx, service.Source{Kind: "automation", ID: r.Name}), a.Entity, a.Command, a.Params)
 		step.FinishedAt = e.opts.Clock.Now()
 		if err != nil {
 			step.Result = service.CodeOf(err)

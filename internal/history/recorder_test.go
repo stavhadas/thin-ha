@@ -370,3 +370,21 @@ func TestOverflowResubscribes(t *testing.T) {
 		return l != nil && l.value == float64(queueSize+9)
 	})
 }
+
+func TestCommandsAndInterviews(t *testing.T) {
+	r := newRig(t, 7)
+	r.start(t)
+	src := map[string]any{"kind": "automation", "id": "Night"}
+	r.states.Publish(state.Event{Type: "command", EntityID: "switch.s", Data: map[string]any{"command": "toggle", "source": src}})
+	r.states.Publish(state.Event{Type: "command", EntityID: "switch.gone", Data: map[string]any{"command": "toggle"}}) // unknown: skipped
+	r.states.Publish(state.Event{Type: "device_interviewed", Data: map[string]any{"device_id": "0x09", "result": "started"}})
+	r.states.Publish(state.Event{Type: "device_interviewed", Data: map[string]any{"device_id": "0x09", "result": "successful", "supported": true}})
+	r.settle(t, 2)
+	r.flush(t, 1)
+	_, events := r.st.rows()
+	want := []string{`command:switch.s0x02{"command":"toggle","source":{"id":"Night","kind":"automation"}}`,
+		`device_interviewed:0x09{"result":"successful","supported":true}`}
+	if !slices.Equal(events, want) {
+		t.Fatalf("events = %q", events)
+	}
+}

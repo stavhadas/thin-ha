@@ -71,6 +71,7 @@ func New(opts Options) *Server {
 	s.addREST()
 	s.addEdits()
 	s.addSettings()
+	s.addHistory()
 	s.addWS()
 	if opts.UI != nil {
 		s.add(Route{Method: http.MethodGet, Path: "/", Role: RolePublic, Handler: opts.UI})

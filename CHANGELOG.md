@@ -19,6 +19,8 @@ None.
 - WebSocket: `subscribe_states` delivers `entity_updated` and `entity_removed`; topic `device` includes `device_removed`.
 - `GET` and `PATCH /api/v1/settings` (FR-72, JSON merge patch, `ETag`/`If-Match`). New section `zigbee.availability`: a mains-powered device is marked unavailable after `mains_timeout_min` (default 10) minutes of silence, a battery device after `battery_timeout_h` (default 25) hours (FR-05). Changing them restarts Zigbee2MQTT with the new configuration. The other sections are stored; they take effect in the milestones that use them.
 - History recorder (FR-50, G-07): state changes go to the new `history_states` table, and state changes of non-numeric entities, availability, button presses and device joins, interviews and removals go to `history_events` (the logbook). Rows are written in batches every 30 s or 500 rows, and when the core stops. Numeric values are stored only when they move by more than a deadband or every 15 min. Rows older than `history.retention_days` (default 7) are purged every hour. At startup each entity gets back its last recorded state until its device reports. Database migration `0002_history`.
+- `GET /api/v1/history` (FR-51): recorded states of 1–20 entities, oldest first, paginated; each entity starts with its state at `from`.
+- `GET /api/v1/logbook` (FR-52): state changes, availability, button presses, commands with their source (a user or an automation) and device joins, set-ups and removals, newest first; filters by time, area, device and entity; paginated.
 - Simulator: a scenario device can `flap` (go offline for `down` once every `every`); new `flapping.json` scenario.
 ### Fixed
 - `GET /api/v1/zigbee` shows the coordinator's detected serial port instead of an empty string.

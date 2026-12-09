@@ -1131,7 +1131,11 @@ paths:
         - $ref: "#/components/parameters/Cursor"
       responses:
         "200":
-          description: History points, oldest first. `limit` counts points across all entities.
+          description: >
+            History points in [from, to), oldest first; `to` defaults to now. `limit` counts points
+            across all entities. On the first page each entity starts with the state it was in at
+            `from` (a point at `from`), if one was recorded before it. Every requested entity is listed,
+            possibly with no points.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/HistoryPage" }
@@ -2123,10 +2127,15 @@ components:
             required: [t, kind, message]
             properties:
               t: { $ref: "../schemas/common.json#/$defs/timestamp" }
-              kind: { type: string, description: "e.g. state_changed, event, automation_run, device_joined, user_login" }
+              kind:
+                type: string
+                description: >
+                  state_changed, availability, event (a button press), command (data: command, params, source),
+                  device_joined, device_interviewed, device_left, device_removed; more kinds come with later
+                  features (automation_run, user_login). Clients show unknown kinds by their message.
               entity_id: { $ref: "../schemas/common.json#/$defs/entity_id" }
               device_id: { $ref: "../schemas/common.json#/$defs/device_id" }
-              message: { type: string, description: "Human-readable, localised." }
+              message: { type: string, description: "Human-readable (English in v0.x; the UI may build its own text from kind and data)." }
               data: { type: object }
         next_cursor: { type: [string, "null"] }
 

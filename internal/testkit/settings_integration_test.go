@@ -1,16 +1,18 @@
 //go:build integration
 
-package testkit
+package testkit_test
 
 import (
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/stavhadas/thin-ha/internal/testkit"
 )
 
 func TestSettings(t *testing.T) {
-	k := Start(t)
+	k := testkit.Start(t)
 	var st struct {
 		Units  string
 		Zigbee struct {

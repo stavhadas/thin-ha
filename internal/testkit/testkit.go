@@ -25,6 +25,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/adapter/z2m"
 	"github.com/stavhadas/thin-ha/internal/broker"
 	"github.com/stavhadas/thin-ha/internal/clock"
+	"github.com/stavhadas/thin-ha/internal/history"
 	"github.com/stavhadas/thin-ha/internal/httpapi"
 	"github.com/stavhadas/thin-ha/internal/registry"
 	"github.com/stavhadas/thin-ha/internal/service"
@@ -57,12 +58,26 @@ type Kit struct {
 	Adapter *z2m.Adapter
 	Service *service.Service
 	API     *httpapi.Server
+	History *history.Recorder
 
 	settingsMu      sync.Mutex
 	settingsChanged []string
 
 	contract *Contract
 	subID    atomic.Int64
+}
+
+// subscribedBus tells when the adapter has subscribed.
+type subscribedBus struct {
+	*broker.Broker
+	once sync.Once
+	done chan struct{}
+}
+
+func (b *subscribedBus) Subscribe(filter string, id int, h func(topic string, payload []byte)) error {
+	err := b.Broker.Subscribe(filter, id, h)
+	b.once.Do(func() { close(b.done) })
+	return err
 }
 
 // Start starts a core with the built-in one-light scenario.
@@ -101,14 +116,21 @@ func StartScenario(t testing.TB, scenario string) *Kit {
 		t.Fatal(err)
 	}
 	k.Sim = sim.New(b, k.Clock, sc, nil)
-	k.Adapter = z2m.New(z2m.Options{Bus: b, Clock: k.Clock})
+	adapterBus := &subscribedBus{Broker: b, done: make(chan struct{})}
+	k.Adapter = z2m.New(z2m.Options{Bus: adapterBus, Clock: k.Clock})
 	settings := system.NewManager(db, func(section string) {
 		k.settingsMu.Lock()
 		k.settingsChanged = append(k.settingsChanged, section)
 		k.settingsMu.Unlock()
 	})
-	k.Service = service.New(service.Options{Registry: reg, States: state.New(k.Clock, state.NewBus()), Adapter: k.Adapter, Clock: k.Clock,
-		Settings: settings})
+	states := state.New(k.Clock, state.NewBus())
+	k.Service = service.New(service.Options{Registry: reg, States: states, Adapter: k.Adapter, Clock: k.Clock,
+		Settings: settings, History: db})
+	k.History = history.New(history.Options{Store: db, States: states, Entity: reg.Entity, Clock: k.Clock,
+		RetentionDays: func(ctx context.Context) (int, error) {
+			st, err := settings.Get(ctx)
+			return st.History.RetentionDays, err
+		}})
 
 	var wg sync.WaitGroup
 	run := func(name string, f func(context.Context) error) {
@@ -120,9 +142,13 @@ func StartScenario(t testing.TB, scenario string) *Kit {
 			}
 		}()
 	}
-	run("sim", k.Sim.Run)
+	// As in production, where Z2M starts long after the adapter: the
+	// simulator's first messages aren't retained and would be lost.
 	run("adapter", k.Adapter.Run)
+	<-adapterBus.done
+	run("sim", k.Sim.Run)
 	run("service", k.Service.Run)
+	run("history", k.History.Run)
 
 	k.API = httpapi.New(httpapi.Options{Clock: k.Clock, Started: k.Clock.Now(), Service: k.Service})
 	srv := httptest.NewServer(k.API)
@@ -209,6 +235,16 @@ func (k *Kit) SettingsChanged() []string {
 	return append([]string(nil), k.settingsChanged...)
 }
 
+// FlushHistory writes the recorder's pending rows until cond holds (the
+// recorder takes events from the bus on its own goroutine).
+func (k *Kit) FlushHistory(what string, cond func() bool) {
+	k.t.Helper()
+	k.Eventually(what, func() bool {
+		k.History.Flush(context.Background())
+		return cond()
+	})
+}
+
 // Contract returns the CT-4 validator.
 func (k *Kit) Contract() *Contract { return k.contract }
 
@@ -236,12 +272,18 @@ func (k *Kit) Ready(n int) {
 func (k *Kit) WaitState(entityID string, want any) service.Entity {
 	k.t.Helper()
 	var e service.Entity
-	k.Eventually(entityID+" = "+toString(want), func() bool {
+	deadline := time.Now().Add(5 * time.Second)
+	for {
 		var ok bool
 		e, ok = k.Service.Entity(entityID)
-		return ok && e.State == want
-	})
-	return e
+		if ok && e.State == want {
+			return e
+		}
+		if time.Now().After(deadline) {
+			k.t.Fatalf("testkit: %s = %s (available %v, known %v), want %s", entityID, toString(e.State), e.Available, ok, toString(want))
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
 }
 
 func toString(v any) string {

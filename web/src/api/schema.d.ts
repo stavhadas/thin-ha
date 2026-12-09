@@ -1344,11 +1344,11 @@ export interface components {
         LogbookPage: {
             items: {
                 t: components["schemas"]["timestamp"];
-                /** @description e.g. state_changed, event, automation_run, device_joined, user_login */
+                /** @description state_changed, availability, event (a button press), command (data: command, params, source), device_joined, device_interviewed, device_left, device_removed; more kinds come with later features (automation_run, user_login). Clients show unknown kinds by their message. */
                 kind: string;
                 entity_id?: components["schemas"]["entity_id"];
                 device_id?: components["schemas"]["device_id"];
-                /** @description Human-readable, localised. */
+                /** @description Human-readable (English in v0.x; the UI may build its own text from kind and data). */
                 message: string;
                 data?: Record<string, never>;
             }[];
@@ -3583,7 +3583,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description History points, oldest first. `limit` counts points across all entities. */
+            /** @description History points in [from, to), oldest first; `to` defaults to now. `limit` counts points across all entities. On the first page each entity starts with the state it was in at `from` (a point at `from`), if one was recorded before it. Every requested entity is listed, possibly with no points. */
             200: {
                 headers: {
                     [name: string]: unknown;

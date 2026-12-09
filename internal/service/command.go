@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/stavhadas/thin-ha/internal/adapter"
+	"github.com/stavhadas/thin-ha/internal/state"
 )
 
 // Accepted is the result of a command (api/openapi.yaml CommandAccepted).
@@ -41,6 +42,9 @@ func (s *Service) Command(ctx context.Context, entityID, name string, params map
 	err = s.ad.Command(ctx, adapter.Command{DeviceID: e.DeviceID, Key: e.Property, Name: name, Params: params})
 	switch {
 	case err == nil:
+		src := SourceOf(ctx)
+		s.states.Publish(state.Event{Type: EventCommand, EntityID: entityID,
+			Data: map[string]any{"command": name, "params": params, "source": map[string]any{"kind": src.Kind, "id": src.ID}}})
 		return Accepted{At: s.clk.Now(), Notes: notes}, nil
 	case errors.Is(err, adapter.ErrNotSupported):
 		return Accepted{}, &Error{Code: CodeNotSupported, Detail: fmt.Sprintf("%s can't do %s with these params", entityID, name), Err: err}

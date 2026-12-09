@@ -51,6 +51,9 @@ type Options struct {
 	// Settings reads and changes the settings; nil serves the defaults
 	// read-only.
 	Settings *system.Manager
+	// History reads recorded history; nil answers history queries with an
+	// internal error.
+	History HistoryReader
 }
 
 // Service is the core's use-case layer. It is safe for concurrent use.
@@ -62,6 +65,7 @@ type Service struct {
 	log    *slog.Logger
 
 	settings *system.Manager
+	history  HistoryReader
 
 	mu          sync.Mutex
 	known       map[string]bool // entity IDs already announced
@@ -75,8 +79,8 @@ func New(opts Options) *Service {
 		opts.Logger = slog.New(slog.DiscardHandler)
 	}
 	s := &Service{reg: opts.Registry, states: opts.States, ad: opts.Adapter, clk: opts.Clock, log: opts.Logger,
-		settings: opts.Settings,
-		known:    map[string]bool{}, deviceAvail: map[string]bool{}}
+		settings: opts.Settings, history: opts.History,
+		known: map[string]bool{}, deviceAvail: map[string]bool{}}
 	for _, e := range s.reg.Entities() {
 		s.known[e.ID] = true
 		s.states.Ensure(e.ID, false) // unavailable until the adapter is ready
