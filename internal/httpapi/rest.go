@@ -368,16 +368,17 @@ var problems = map[string]struct {
 	status int
 	title  string
 }{
-	service.CodeValidation:         {http.StatusBadRequest, "Validation failed"},
-	service.CodeForbidden:          {http.StatusForbidden, "Forbidden"},
-	service.CodeNotFound:           {http.StatusNotFound, "Not found"},
-	service.CodeEntityNotFound:     {http.StatusNotFound, "Entity not found"},
-	service.CodeEntityUnavailable:  {http.StatusConflict, "Entity unavailable"},
-	service.CodeNotSupported:       {http.StatusConflict, "Not supported"},
-	service.CodeRateLimited:        {http.StatusTooManyRequests, "Too many requests"},
-	service.CodeAdapterUnavailable: {http.StatusServiceUnavailable, "Zigbee adapter unavailable"},
-	service.CodeConflict:           {http.StatusPreconditionFailed, "Changed since it was read"},
-	service.CodeInternal:           {http.StatusInternalServerError, "Internal error"},
+	service.CodeValidation:          {http.StatusBadRequest, "Validation failed"},
+	service.CodeForbidden:           {http.StatusForbidden, "Forbidden"},
+	service.CodeNotFound:            {http.StatusNotFound, "Not found"},
+	service.CodeEntityNotFound:      {http.StatusNotFound, "Entity not found"},
+	service.CodeEntityUnavailable:   {http.StatusConflict, "Entity unavailable"},
+	service.CodeNotSupported:        {http.StatusConflict, "Not supported"},
+	service.CodeRateLimited:         {http.StatusTooManyRequests, "Too many requests"},
+	service.CodeAdapterUnavailable:  {http.StatusServiceUnavailable, "Zigbee adapter unavailable"},
+	service.CodeConflict:            {http.StatusPreconditionFailed, "Changed since it was read"},
+	service.CodeDeviceNotResponding: {http.StatusConflict, "Device not responding"},
+	service.CodeInternal:            {http.StatusInternalServerError, "Internal error"},
 }
 
 // Problem returns the RFC 9457 body and HTTP status for err.

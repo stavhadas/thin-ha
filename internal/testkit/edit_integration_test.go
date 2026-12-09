@@ -113,3 +113,33 @@ func TestEditAreasDevicesEntities(t *testing.T) {
 		}
 	}
 }
+
+// FR-04: a removed device disappears and can be paired again.
+func TestRemoveAndRepair(t *testing.T) {
+	k := testkit.Start(t)
+	k.Ready(1)
+	k.WaitState(light, "off")
+
+	if code, _ := k.Do(http.MethodDelete, "/api/v1/devices/0x00124b00000000ff", ""); code != http.StatusNotFound {
+		t.Fatalf("unknown = %d", code)
+	}
+	if code, _ := k.Do(http.MethodDelete, "/api/v1/devices/"+bulb+"?force=maybe", ""); code != http.StatusBadRequest {
+		t.Fatalf("bad force = %d", code)
+	}
+	if err := k.Sim.SetAvailable(bulb, false); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := k.Do(http.MethodDelete, "/api/v1/devices/"+bulb, ""); code != http.StatusConflict {
+		t.Fatalf("offline remove = %d", code)
+	}
+	if code, _ := k.Do(http.MethodDelete, "/api/v1/devices/"+bulb+"?force=true", ""); code != http.StatusNoContent {
+		t.Fatalf("forced remove = %d", code)
+	}
+	if code, _ := k.Do(http.MethodGet, "/api/v1/devices/"+bulb, ""); code != http.StatusNotFound {
+		t.Fatalf("after remove = %d", code)
+	}
+	if status := k.PairDevice(bulb); status != "ready" {
+		t.Fatalf("re-paired status = %s", status)
+	}
+	k.WaitState(light, "off")
+}

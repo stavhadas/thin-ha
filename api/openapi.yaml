@@ -510,10 +510,11 @@ paths:
       parameters:
         - name: force
           in: query
-          description: Remove from thin-HA even if the device does not answer the leave request.
+          description: Remove from thin-HA even if the device does not answer the leave request (`409 device_not_responding` without it).
           schema: { type: boolean, default: false }
       responses:
         "204": { description: Removed. }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1705,7 +1706,7 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     Conflict:
-      description: "State conflict, e.g. `operation_in_progress`, `last_admin`, `entity_unavailable`, `slug_taken`."
+      description: "State conflict, e.g. `operation_in_progress`, `last_admin`, `entity_unavailable`, `slug_taken`, `device_not_responding`."
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }

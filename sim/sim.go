@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -89,6 +90,7 @@ type Sim struct {
 	permitUntil time.Time
 	timers      []clock.Timer // permit-join close and pending joins
 	nextJoin    int
+	rejoins     []Join // removed devices; they join again the next time pairing opens
 	stopped     bool
 }
 
@@ -206,13 +208,7 @@ func (s *Sim) Leave(ieee string) error {
 	if _, ok := s.devices[ieee]; !ok {
 		return fmt.Errorf("sim: unknown device %s", ieee)
 	}
-	delete(s.devices, ieee)
-	for i, d := range s.order {
-		if d.ieee == ieee {
-			s.order = append(s.order[:i], s.order[i+1:]...)
-			break
-		}
-	}
+	s.drop(ieee)
 	if err := s.event("device_leave", map[string]any{"ieee_address": ieee, "friendly_name": ieee}); err != nil {
 		return err
 	}
@@ -299,12 +295,44 @@ func (s *Sim) apply(m message) {
 	}
 }
 
+// drop forgets a device. The caller holds s.mu.
+func (s *Sim) drop(ieee string) {
+	delete(s.devices, ieee)
+	for i, d := range s.order {
+		if d.ieee == ieee {
+			s.order = append(s.order[:i], s.order[i+1:]...)
+			break
+		}
+	}
+}
+
+// remove answers bridge/request/device/remove. A device that is offline
+// doesn't answer the leave request, so it is removed only with force.
+// The caller holds s.mu.
+func (s *Sim) remove(id string, force bool, resp map[string]any) {
+	d, ok := s.devices[id]
+	switch {
+	case !ok:
+		resp["status"], resp["error"] = "error", "Device '"+id+"' does not exist"
+		return
+	case !d.online && !force:
+		resp["status"], resp["error"] = "error", "Failed to remove device '"+id+"' (block: false, force: false) (Error: timeout)"
+		return
+	}
+	s.drop(id)
+	s.rejoins = append(s.rejoins, Join{Fixture: d.fixture, IEEE: id, After: Duration(InterviewTime), Interview: InterviewSuccessful})
+	resp["data"] = map[string]any{"id": id, "block": false, "force": force}
+	s.logOnErr(s.publishDevices())
+}
+
 // request answers bridge/request/<name>.
 func (s *Sim) request(m message) {
 	name := strings.TrimPrefix(m.target, "bridge/request/")
 	var req struct {
 		Time        *float64 `json:"time"`
 		Value       *bool    `json:"value"`
+		ID          string   `json:"id"`
+		Force       bool     `json:"force"`
 		Transaction any      `json:"transaction"`
 	}
 	resp := map[string]any{"status": "ok"}
@@ -318,6 +346,8 @@ func (s *Sim) request(m message) {
 	switch {
 	case err != nil:
 		resp["status"], resp["error"] = "error", "invalid JSON"
+	case name == "device/remove":
+		s.remove(req.ID, req.Force, resp)
 	case name != "permit_join":
 		resp["status"], resp["error"] = "error", "unsupported request "+name
 	default:
@@ -367,6 +397,9 @@ func (s *Sim) setPermitJoin(secs int) {
 		}
 		s.timers = append(s.timers, s.clk.AfterFunc(time.Duration(j.After), func() { s.join(i) }))
 	}
+	for _, j := range s.rejoins {
+		s.timers = append(s.timers, s.clk.AfterFunc(time.Duration(j.After), func() { s.rejoin(j) }))
+	}
 	s.publishInfoOrLog()
 }
 
@@ -390,7 +423,23 @@ func (s *Sim) join(i int) {
 		return
 	}
 	s.nextJoin++
-	j := s.sc.Joins[i]
+	s.joinLocked(s.sc.Joins[i])
+}
+
+// rejoin makes a removed device join again.
+func (s *Sim) rejoin(j Join) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.rejoins, func(r Join) bool { return r.IEEE == j.IEEE })
+	if s.stopped || i < 0 || !s.permitOpen() {
+		return
+	}
+	s.rejoins = slices.Delete(s.rejoins, i, i+1)
+	s.joinLocked(j)
+}
+
+// joinLocked runs one join. The caller holds s.mu.
+func (s *Sim) joinLocked(j Join) {
 	d := &device{ieee: j.IEEE, fixture: j.Fixture, state: maps.Clone(s.sc.fixtures[j.Fixture].State),
 		online: true, phase: phaseInterviewing}
 	s.add(d)

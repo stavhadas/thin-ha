@@ -557,12 +557,22 @@ func (a *Adapter) PermitJoin(ctx context.Context, seconds int) error {
 	if seconds < 0 || seconds > 254 {
 		return fmt.Errorf("z2m: permit_join time %d out of range", seconds)
 	}
-	_, err := a.request(ctx, "permit_join", map[string]any{"time": seconds})
+	_, err := a.request(ctx, "permit_join", map[string]any{"time": seconds}, a.opts.RequestTimeout)
+	return err
+}
+
+// removeTimeout bounds a device removal: Z2M waits for the device's leave
+// answer, which a sleeping battery device can take a while to give.
+const removeTimeout = 60 * time.Second
+
+// RemoveDevice sends bridge/request/device/remove (arch §5.2).
+func (a *Adapter) RemoveDevice(ctx context.Context, id string, force bool) error {
+	_, err := a.request(ctx, "device/remove", map[string]any{"id": id, "force": force}, max(removeTimeout, a.opts.RequestTimeout))
 	return err
 }
 
 // request sends bridge/request/<name> and waits for the matching response.
-func (a *Adapter) request(ctx context.Context, name string, body map[string]any) (json.RawMessage, error) {
+func (a *Adapter) request(ctx context.Context, name string, body map[string]any, timeout time.Duration) (json.RawMessage, error) {
 	a.mu.Lock()
 	if a.current().State != adapter.StatusReady {
 		a.mu.Unlock()
@@ -588,10 +598,10 @@ func (a *Adapter) request(ctx context.Context, name string, body map[string]any)
 	select {
 	case r := <-ch:
 		if r.Status != "ok" {
-			return nil, fmt.Errorf("z2m: %s: %s", name, orDefault(r.Error, r.Status))
+			return nil, fmt.Errorf("z2m: %s: %s: %w", name, orDefault(r.Error, r.Status), adapter.ErrRejected)
 		}
 		return r.Data, nil
-	case <-a.opts.Clock.After(a.opts.RequestTimeout):
+	case <-a.opts.Clock.After(timeout):
 		cleanup()
 		return nil, fmt.Errorf("z2m: %s: %w", name, adapter.ErrTimeout)
 	case <-ctx.Done():

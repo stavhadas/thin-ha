@@ -23,6 +23,7 @@ func (s *Server) addEdits() {
 		{http.MethodPatch, "/areas/{area_id}", RoleAdmin, s.updateArea},
 		{http.MethodDelete, "/areas/{area_id}", RoleAdmin, s.deleteArea},
 		{http.MethodPatch, "/devices/{device_id}", RoleAdmin, s.updateDevice},
+		{http.MethodDelete, "/devices/{device_id}", RoleAdmin, s.removeDevice},
 		{http.MethodPatch, "/entities/{entity_id}", RoleAdmin, s.updateEntity},
 	} {
 		s.add(Route{Method: r.method, Path: API + r.path, Role: r.role, API: true, Handler: r.h})
@@ -143,6 +144,18 @@ func (s *Server) updateDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, deviceJSON(d))
+}
+
+func (s *Server) removeDevice(w http.ResponseWriter, r *http.Request) {
+	force, err := boolQuery(r, "force")
+	if err == nil {
+		err = s.opts.Service.RemoveDevice(r.Context(), r.PathValue("device_id"), force != nil && *force)
+	}
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) updateEntity(w http.ResponseWriter, r *http.Request) {

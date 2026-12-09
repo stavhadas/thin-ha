@@ -83,6 +83,7 @@ WebSocket errors carry the same `code`, `message` and `errors[]` ([ws-protocol.m
 | `operation_in_progress` | 409 | Another backup, restore or update is running |
 | `entity_unavailable` | 409 | Command to an `unavailable` entity |
 | `not_supported` | 409 | Valid command, but this device can't do it |
+| `device_not_responding` | 409 | The device didn't answer the leave request; remove it again with `force=true` |
 | `last_admin` | 409 | Would leave no admin |
 | `slug_taken` | 409 | Helper slug already used |
 | `already_running` | 409 | Manual run of a `single`-mode automation that is running |

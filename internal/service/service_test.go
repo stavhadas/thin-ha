@@ -41,6 +41,7 @@ type fakeAdapter struct {
 	cmds    []adapter.Command
 	permits []int
 	err     error
+	removed []string
 }
 
 func (f *fakeAdapter) Name() string                 { return "zigbee" }
@@ -70,6 +71,13 @@ func (f *fakeAdapter) Command(_ context.Context, c adapter.Command) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.cmds = append(f.cmds, c)
+	return f.err
+}
+
+func (f *fakeAdapter) RemoveDevice(_ context.Context, id string, force bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.removed = append(f.removed, id+map[bool]string{true: "!", false: ""}[force])
 	return f.err
 }
 

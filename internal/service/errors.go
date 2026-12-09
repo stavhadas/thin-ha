@@ -7,16 +7,17 @@ import (
 
 // Error codes (contracts.md §2.5). They are part of the public contract.
 const (
-	CodeValidation         = "validation_failed"
-	CodeForbidden          = "forbidden"
-	CodeNotFound           = "not_found"
-	CodeEntityNotFound     = "entity_not_found"
-	CodeEntityUnavailable  = "entity_unavailable"
-	CodeNotSupported       = "not_supported"
-	CodeRateLimited        = "rate_limited"
-	CodeAdapterUnavailable = "adapter_unavailable"
-	CodeConflict           = "conflict"
-	CodeInternal           = "internal"
+	CodeValidation          = "validation_failed"
+	CodeForbidden           = "forbidden"
+	CodeNotFound            = "not_found"
+	CodeEntityNotFound      = "entity_not_found"
+	CodeEntityUnavailable   = "entity_unavailable"
+	CodeNotSupported        = "not_supported"
+	CodeRateLimited         = "rate_limited"
+	CodeAdapterUnavailable  = "adapter_unavailable"
+	CodeConflict            = "conflict"
+	CodeDeviceNotResponding = "device_not_responding"
+	CodeInternal            = "internal"
 )
 
 // FieldError is one entry of errors[] (contracts.md §2.5).

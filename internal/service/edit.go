@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/stavhadas/thin-ha/internal/adapter"
 	"github.com/stavhadas/thin-ha/internal/ids"
 	"github.com/stavhadas/thin-ha/internal/registry"
 	"github.com/stavhadas/thin-ha/internal/state"
@@ -172,4 +173,49 @@ func (s *Service) wrap(err error) error {
 		return invalid("/area_ids", "invalid_order", "the order must list every area exactly once")
 	}
 	return &Error{Code: CodeInternal, Detail: "saving failed", Err: err}
+}
+
+// RemoveDevice asks the device to leave the network, then deletes it and
+// its entities (FR-04). A device Zigbee2MQTT no longer knows (status
+// removed) is only deleted. With force the device is deleted even if it
+// doesn't answer the leave request.
+func (s *Service) RemoveDevice(ctx context.Context, id string, force bool) error {
+	if err := requireAdmin(ctx); err != nil {
+		return err
+	}
+	d, ok := s.reg.Device(id)
+	if !ok {
+		return errorf(CodeNotFound, "no such device")
+	}
+	if d.Status != registry.StatusRemoved {
+		err := s.ad.RemoveDevice(ctx, id, force)
+		switch {
+		case errors.Is(err, adapter.ErrUnavailable):
+			return &Error{Code: CodeAdapterUnavailable, Detail: "the Zigbee adapter is not ready", Err: err}
+		case errors.Is(err, adapter.ErrRejected), errors.Is(err, adapter.ErrTimeout):
+			return &Error{Code: CodeDeviceNotResponding, Detail: "the device didn't answer; wake it up, or remove it with force", Err: err}
+		case err != nil:
+			return &Error{Code: CodeInternal, Detail: "removing the device failed", Err: err}
+		}
+	}
+	gone, err := s.reg.RemoveDevice(ctx, id)
+	if errors.Is(err, registry.ErrNotFound) {
+		return nil // reconciliation got there first
+	}
+	if err != nil {
+		return s.wrap(err)
+	}
+	s.mu.Lock()
+	delete(s.deviceAvail, id)
+	for _, e := range gone {
+		delete(s.known, e)
+	}
+	s.mu.Unlock()
+	for _, e := range gone {
+		s.states.Remove(e)
+		s.states.Publish(state.Event{Type: EventEntityRemoved, EntityID: e, Data: map[string]any{"entity_id": e}})
+	}
+	s.states.Publish(state.Event{Type: EventDeviceRemoved, Data: map[string]any{"device_id": id}})
+	s.log.Info("device removed", "device", id, "force", force)
+	return nil
 }

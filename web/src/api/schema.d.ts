@@ -2025,7 +2025,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description State conflict, e.g. `operation_in_progress`, `last_admin`, `entity_unavailable`, `slug_taken`. */
+        /** @description State conflict, e.g. `operation_in_progress`, `last_admin`, `entity_unavailable`, `slug_taken`, `device_not_responding`. */
         Conflict: {
             headers: {
                 [name: string]: unknown;
@@ -2716,7 +2716,7 @@ export interface operations {
     removeDevice: {
         parameters: {
             query?: {
-                /** @description Remove from thin-HA even if the device does not answer the leave request. */
+                /** @description Remove from thin-HA even if the device does not answer the leave request (`409 device_not_responding` without it). */
                 force?: boolean;
             };
             header?: never;
@@ -2734,6 +2734,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

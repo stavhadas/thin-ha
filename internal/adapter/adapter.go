@@ -40,6 +40,9 @@ var (
 	ErrNotSupported = errors.New("not supported by the device")
 	// ErrTimeout: the adapter didn't answer a request in time.
 	ErrTimeout = errors.New("adapter request timed out")
+	// ErrRejected: the radio stack refused the request, e.g. a device that
+	// didn't answer a leave request.
+	ErrRejected = errors.New("adapter request rejected")
 	// ErrUnknownDevice: the adapter doesn't know the device or capability.
 	ErrUnknownDevice = errors.New("unknown device")
 )
@@ -59,6 +62,9 @@ type Adapter interface {
 	// Command sends a validated domain command to a device. It returns once
 	// the command has been sent, not once the device has changed.
 	Command(ctx context.Context, cmd Command) error
+	// RemoveDevice asks the device to leave the network and forgets it.
+	// With force the device is forgotten even if it doesn't answer.
+	RemoveDevice(ctx context.Context, id string, force bool) error
 	// Events delivers what happens, in order. It is closed when Run returns.
 	Events() <-chan Event
 }

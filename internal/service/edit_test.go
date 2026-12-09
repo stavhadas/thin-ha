@@ -2,9 +2,11 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
+	"github.com/stavhadas/thin-ha/internal/adapter"
 	"github.com/stavhadas/thin-ha/internal/registry"
 	"github.com/stavhadas/thin-ha/internal/state"
 )
@@ -137,5 +139,64 @@ func TestEdits(t *testing.T) {
 		case <-time.After(3 * time.Second):
 			t.Fatal("no entity_removed")
 		}
+	}
+}
+
+func TestRemoveDevice(t *testing.T) {
+	r := start(t)
+	r.until(t, EventEntityAdded, func(ev state.Event) bool { return ev.EntityID == swR })
+	ctx := context.Background()
+
+	if err := r.svc.RemoveDevice(WithRole(ctx, RoleUser), sw, false); CodeOf(err) != CodeForbidden {
+		t.Fatalf("user = %v", err)
+	}
+	if err := r.svc.RemoveDevice(ctx, "0xnope", false); CodeOf(err) != CodeNotFound {
+		t.Fatalf("unknown = %v", err)
+	}
+	for err, code := range map[error]string{
+		adapter.ErrRejected:    CodeDeviceNotResponding,
+		adapter.ErrTimeout:     CodeDeviceNotResponding,
+		adapter.ErrUnavailable: CodeAdapterUnavailable,
+		errors.New("boom"):     CodeInternal,
+	} {
+		r.ad.set(func(f *fakeAdapter) { f.err = err })
+		if got := r.svc.RemoveDevice(ctx, sw, false); CodeOf(got) != code {
+			t.Fatalf("%v → %v; want %s", err, got, code)
+		}
+	}
+	r.ad.set(func(f *fakeAdapter) { f.err = nil })
+	if err := r.svc.RemoveDevice(ctx, sw, true); err != nil {
+		t.Fatal(err)
+	}
+	r.until(t, EventEntityRemoved, func(ev state.Event) bool { return ev.EntityID == swL })
+	r.until(t, EventDeviceRemoved, nil)
+	if _, ok := r.svc.Device(sw); ok {
+		t.Fatal("device still there")
+	}
+	if _, ok := r.svc.Entity(swL); ok {
+		t.Fatal("entity still there")
+	}
+	if st := r.svc.States([]string{swL}); len(st) != 0 {
+		t.Fatalf("state still there: %v", st)
+	}
+	r.ad.mu.Lock()
+	removed := r.ad.removed
+	r.ad.mu.Unlock()
+	if len(removed) != 5 || removed[4] != sw+"!" {
+		t.Fatalf("adapter removals = %v", removed)
+	}
+
+	// A device Zigbee2MQTT already forgot is deleted without asking it.
+	r.ad.set(func(f *fakeAdapter) { f.devices = f.devices[1:2] }) // only the bulb is left
+	r.send(adapter.Event{Kind: adapter.EventDevices})
+	r.until(t, EventDeviceUpdated, func(ev state.Event) bool { return ev.Data.(Device).ID == door })
+	if err := r.svc.RemoveDevice(ctx, door, false); err != nil {
+		t.Fatal(err)
+	}
+	r.ad.mu.Lock()
+	n := len(r.ad.removed)
+	r.ad.mu.Unlock()
+	if n != 5 {
+		t.Fatalf("asked the adapter for a removed device: %d", n)
 	}
 }
