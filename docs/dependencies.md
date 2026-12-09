@@ -21,7 +21,7 @@ Every direct dependency of thin-HA is listed here. CI checks this file against `
 | 1 | Zigbee2MQTT | Zigbee | GPL-3.0 (separate process, stack §6) | Coordinator drivers and the device converter database | Not realistically | planned |
 | 2 | Node.js runtime | Zigbee | MIT | Runs Z2M | Only together with Z2M | planned |
 | 3 | `github.com/mochi-mqtt/server/v2` | Core | MIT | Embedded MQTT broker; avoids a third process (AC-01) | External Mosquitto, at the cost of a process | in use (v2.7.9) |
-| 4 | `modernc.org/sqlite` | Core | BSD-3-Clause | Embedded datastore without cgo (AC-03) | Not realistically | planned |
+| 4 | `modernc.org/sqlite` | Core | BSD-3-Clause | Embedded datastore without cgo (AC-03) | Not realistically | in use (v1.64.0) |
 | 5 | `github.com/coder/websocket` | Core | ISC | WebSocket endpoint | Not realistically (no stdlib WebSocket) | planned |
 | 6 | `golang.org/x/crypto` | Core | BSD-3-Clause | argon2id password hashing | Not realistically | planned |
 | 7 | `github.com/nathan-osman/go-sunrise` | Core | MIT | Sunrise and sunset times | Vendor or rewrite (~200 LOC) | planned |

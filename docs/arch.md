@@ -284,8 +284,8 @@ Each time `bridge/devices` arrives (always on connect, because it is retained):
 | `sessions` | `id_hash`, `user_id`, `created_at`, `last_seen`, `user_agent`, `ip` | FR-62 |
 | `api_tokens` | `id`, `token_hash`, `user_id`, `name`, `created_at`, `last_used` | FR-63 |
 | `areas` | `id`, `name`, `sort` | |
-| `devices` | `id` (IEEE), `adapter`, `name`, `area_id`, `manufacturer`, `model`, `power_source`, `status` | |
-| `entities` | `id` (entity ID), `device_id`, `domain`, `property`, `name`, `icon`, `hidden`, `favorite`, `capabilities` (JSON) | |
+| `devices` | `id` (IEEE), `adapter`, `name`, `area_id`, `manufacturer`, `model`, `firmware`, `power_source`, `status` (`interviewing`/`ready`/`unsupported`/`removed`) | Matches the API's `Device` |
+| `entities` | `id` (entity ID), `device_id`, `domain`, `property`, `name`, `area_id` (NULL = the device's area), `icon`, `hidden`, `favorite`, `device_class`, `capabilities` (JSON) | Matches the API's `Entity` |
 | `automations` | `id`, `name`, `enabled`, `mode`, `rule` (JSON), `rule_version`, `updated_at` | AC-06 |
 | `scenes` | `id`, `name`, `targets` (JSON), `scene_version` | FR-40 |
 | `helpers` | `id` (entity ID), `type` (`toggle`/`timer`), `config` (JSON), `state` (JSON) | FR-41, FR-42 |
