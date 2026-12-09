@@ -191,3 +191,10 @@ func (s *Store) Subscribe(size int, match func(Event) bool) ([]State, *Sub) {
 	defer s.mu.Unlock()
 	return s.list(nil), s.bus.Subscribe(size, match)
 }
+
+// Watch subscribes to events published from now on, without a snapshot.
+func (s *Store) Watch(size int, match func(Event) bool) *Sub {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.bus.Subscribe(size, match)
+}
