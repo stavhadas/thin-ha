@@ -187,7 +187,7 @@ func TestReadSide(t *testing.T) {
 	}
 	ts12 := devs[2]
 	if ts12.ID != "0xa4c1380000000003" || ts12.Manufacturer != "Tuya" || ts12.Model != "TS0012" || ts12.Firmware != "1.1.0" ||
-		ts12.PowerSource != adapter.PowerBattery || !ts12.Supported || ts12.Interview != adapter.InterviewSuccessful || len(ts12.Capabilities) != 2 {
+		ts12.PowerSource != adapter.PowerBattery || !ts12.Supported || ts12.Interview != adapter.InterviewSuccessful || len(ts12.Capabilities) != 3 {
 		t.Fatalf("ts0012 = %+v", ts12)
 	}
 
@@ -199,7 +199,8 @@ func TestReadSide(t *testing.T) {
 	for ev.DeviceID != "0x00158d0000000001" || ev.Values[0].State != "on" {
 		ev = r.next(t, adapter.EventState)
 	}
-	if len(ev.Values) != 1 || ev.Values[0].Key != "contact" || ev.Values[0].State != "on" {
+	// The report carries the device's whole state: contact, battery and signal.
+	if len(ev.Values) != 3 || ev.Values[0].Key != "contact" || ev.Values[0].State != "on" || ev.Values[1].State != 97.0 {
 		t.Fatalf("state = %+v", ev)
 	}
 	if err := r.sim.SetAvailable("0x00158d0000000001", false); err != nil {

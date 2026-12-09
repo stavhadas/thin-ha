@@ -1,0 +1,61 @@
+{
+  "synthetic": true,
+  "note": "Hand-written in M3 from the Zigbee2MQTT bridge/devices format. Z2M reports water_leak=true when water is detected. Replace with a sim/capture recording when a real device is added (decision 0009).",
+  "device": {
+    "type": "EndDevice",
+    "network_address": 4700,
+    "supported": true,
+    "disabled": false,
+    "interview_completed": true,
+    "interview_state": "SUCCESSFUL",
+    "interviewing": false,
+    "manufacturer": "Simulated",
+    "model_id": "SIM-LEAK-1",
+    "power_source": "Battery",
+    "software_build_id": "1.0",
+    "definition": {
+      "model": "SIM-LEAK-1",
+      "vendor": "Simulated",
+      "description": "Water leak sensor (synthetic fixture)",
+      "exposes": [
+        {
+          "type": "binary",
+          "name": "water_leak",
+          "property": "water_leak",
+          "label": "Water leak",
+          "access": 1,
+          "value_on": true,
+          "value_off": false
+        },
+        {
+          "type": "numeric",
+          "name": "battery",
+          "property": "battery",
+          "label": "Battery",
+          "access": 1,
+          "unit": "%",
+          "value_min": 0,
+          "value_max": 100,
+          "category": "diagnostic"
+        },
+        {
+          "type": "numeric",
+          "name": "linkquality",
+          "property": "linkquality",
+          "label": "Linkquality",
+          "access": 1,
+          "unit": "lqi",
+          "value_min": 0,
+          "value_max": 255,
+          "category": "diagnostic"
+        }
+      ],
+      "options": []
+    }
+  },
+  "state": {
+    "water_leak": false,
+    "battery": 100,
+    "linkquality": 90
+  }
+}

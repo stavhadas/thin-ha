@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/stavhadas/thin-ha/internal/adapter"
 )
@@ -20,6 +21,36 @@ var binaryClasses = map[string]bool{
 	"battery_low": true,
 }
 
+// sensorClass is how a numeric expose becomes a sensor (entity-model §4.4).
+type sensorClass struct {
+	class, unit, stateClass string
+	hidden                  bool
+}
+
+// sensorClasses maps numeric expose names to sensor classes (arch §5.4).
+// Other numeric exposes aren't mapped; their raw values show on the device
+// page.
+var sensorClasses = map[string]sensorClass{
+	"temperature":     {"temperature", "°C", "measurement", false},
+	"humidity":        {"humidity", "%", "measurement", false},
+	"illuminance":     {"illuminance", "lx", "measurement", false},
+	"illuminance_lux": {"illuminance", "lx", "measurement", false},
+	"pressure":        {"pressure", "hPa", "measurement", false},
+	"power":           {"power", "W", "measurement", false},
+	"energy":          {"energy", "kWh", "total_increasing", false},
+	"voltage":         {"voltage", "V", "measurement", false},
+	"current":         {"current", "A", "measurement", false},
+	"battery":         {"battery", "%", "measurement", true},
+	"co2":             {"co2", "ppm", "measurement", false},
+	"pm25":            {"pm25", "µg/m³", "measurement", false},
+	"linkquality":     {"signal_strength", "LQI", "measurement", true}, // labelled "Signal strength" (U-4)
+}
+
+// unitScale converts a Z2M unit into the contract's unit (entity-model §5).
+var unitScale = map[[2]string]float64{
+	{"mV", "V"}: 0.001, {"Wh", "kWh"}: 0.001, {"mA", "A"}: 0.001, {"kW", "W"}: 1000, {"Pa", "hPa"}: 0.01, {"kPa", "hPa"}: 10,
+}
+
 // expose is one entry of a Z2M definition's exposes list.
 type expose struct {
 	Type        string   `json:"type"`
@@ -27,6 +58,8 @@ type expose struct {
 	Label       string   `json:"label"`
 	Property    string   `json:"property"`
 	Endpoint    string   `json:"endpoint"`
+	Unit        string   `json:"unit"`
+	Values      []string `json:"values"`
 	Access      int      `json:"access"`
 	ValueOn     any      `json:"value_on"`
 	ValueOff    any      `json:"value_off"`
@@ -50,10 +83,12 @@ type capMap struct {
 	colorTemp     string  // light: color_temp property (mired), "" if not tunable
 	miredMin      float64
 	miredMax      float64
+
+	scale float64 // sensor: Z2M value × scale = contract value
 }
 
 // mapExposes turns a definition's exposes into capabilities (arch §5.4).
-// Exposes that M1 doesn't map (sensors, actions, enums) are skipped.
+// Exposes it doesn't map are skipped.
 func mapExposes(raw json.RawMessage) []capMap {
 	var exposes []expose
 	if len(raw) == 0 || json.Unmarshal(raw, &exposes) != nil {
@@ -83,9 +118,42 @@ func mapExposes(raw json.RawMessage) []capMap {
 					Label: orDefault(e.Label, e.Name), Hidden: hidden},
 				state: e.Property, valueOn: e.ValueOn, valueOff: e.ValueOff,
 			})
+		case "numeric":
+			if c, ok := mapSensor(e); ok {
+				add(c)
+			}
+		case "enum":
+			if e.Name == "action" && e.Property != "" && len(e.Values) > 0 {
+				add(capMap{
+					Capability: adapter.Capability{Key: normalize(e.Property), Domain: "event", DeviceClass: "button",
+						Label: "Button", Attributes: map[string]any{"event_types": e.Values}},
+					state: e.Property,
+				})
+			}
 		}
 	}
 	return out
+}
+
+func mapSensor(e expose) (capMap, bool) {
+	sc, ok := sensorClasses[e.Name]
+	if !ok || e.Property == "" {
+		return capMap{}, false
+	}
+	scale := 1.0
+	if e.Unit != "" && !strings.EqualFold(e.Unit, sc.unit) {
+		scale, ok = unitScale[[2]string{e.Unit, sc.unit}]
+		if !ok {
+			return capMap{}, false // a unit we can't convert
+		}
+	}
+	hidden := sc.hidden || e.Name == "voltage" && e.Unit == "mV" // a battery's voltage
+	return capMap{
+		Capability: adapter.Capability{Key: normalize(e.Property), Domain: "sensor", DeviceClass: sc.class,
+			Label: sensorLabel(e, sc), Hidden: hidden,
+			Attributes: map[string]any{"unit": sc.unit, "state_class": sc.stateClass}},
+		state: e.Property, scale: scale,
+	}, true
 }
 
 func mapComposite(e expose) capMap {
@@ -138,12 +206,33 @@ func (c *capMap) colorModes() []string {
 	}
 }
 
-// value translates a Z2M state payload into this capability's entity
-// state. ok is false when the payload doesn't mention the capability.
-func (c *capMap) value(p map[string]any) (adapter.Value, bool) {
+// value translates a Z2M state payload, received at now, into this
+// capability's entity state. ok is false when the payload doesn't mention
+// the capability.
+func (c *capMap) value(p map[string]any, now time.Time) (adapter.Value, bool) {
 	raw, ok := p[c.state]
 	if !ok {
 		return adapter.Value{}, false
+	}
+	switch c.Domain {
+	case "sensor":
+		v := adapter.Value{Key: c.Key, Attributes: c.staticAttributes()}
+		if n, ok := number(raw); ok {
+			v.State = n
+			if c.scale != 1 {
+				v.State = math.Round(n*c.scale*1e6) / 1e6
+			}
+		}
+		return v, true
+	case "event":
+		// An action is momentary: the state is when it happened.
+		s, ok := raw.(string)
+		if !ok || s == "" {
+			return adapter.Value{}, false
+		}
+		v := adapter.Value{Key: c.Key, State: now.UTC().Format("2006-01-02T15:04:05.000Z"), Attributes: c.staticAttributes()}
+		v.Attributes["event_type"] = s
+		return v, true
 	}
 	v := adapter.Value{Key: c.Key, State: "off", Attributes: map[string]any{}}
 	if equal(raw, c.valueOn) {
@@ -154,9 +243,7 @@ func (c *capMap) value(p map[string]any) (adapter.Value, bool) {
 	if c.Domain != "light" {
 		return v, true
 	}
-	for k, a := range c.Attributes {
-		v.Attributes[k] = a
-	}
+	v.Attributes = c.staticAttributes()
 	mode := c.colorModes()[0]
 	if b, ok := number(p[c.brightness]); ok && c.brightness != "" {
 		v.Attributes["brightness_pct"] = int(math.Round(b * 100 / c.brightnessMax))
@@ -166,6 +253,15 @@ func (c *capMap) value(p map[string]any) (adapter.Value, bool) {
 	}
 	v.Attributes["color_mode"] = mode
 	return v, true
+}
+
+// staticAttributes returns a copy of the capability's fixed attributes.
+func (c *capMap) staticAttributes() map[string]any {
+	out := make(map[string]any, len(c.Attributes)+2)
+	for k, a := range c.Attributes {
+		out[k] = a
+	}
+	return out
 }
 
 // payload builds the Z2M /set payload for a domain command.
@@ -268,4 +364,13 @@ func orDefault(s, def string) string {
 		return def
 	}
 	return s
+}
+
+// sensorLabel names a sensor entity; Z2M's own label, except for the link
+// quality, which the UI calls signal strength (U-4: no jargon).
+func sensorLabel(e expose, sc sensorClass) string {
+	if sc.class == "signal_strength" {
+		return "Signal strength"
+	}
+	return orDefault(e.Label, title(strings.ReplaceAll(e.Name, "_", " ")))
 }

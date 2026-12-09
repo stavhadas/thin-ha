@@ -68,7 +68,7 @@ func TestRESTEndToEnd(t *testing.T) {
 	var dev struct {
 		Entities []struct{ ID string }
 	}
-	if code := k.JSON(http.MethodGet, "/api/v1/devices/"+bulb, "", &dev); code != http.StatusOK || len(dev.Entities) != 1 {
+	if code := k.JSON(http.MethodGet, "/api/v1/devices/"+bulb, "", &dev); code != http.StatusOK || len(dev.Entities) != 2 { // the light and its hidden signal strength
 		t.Fatalf("device = %d %+v", code, dev)
 	}
 

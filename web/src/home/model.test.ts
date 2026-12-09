@@ -171,6 +171,11 @@ describe('tile text', () => {
   it('says what the state means', () => {
     expect(stateText(tile({ available: false }))).toBe('⚠ Unavailable');
     expect(stateText(tile({ state: null }))).toBe('Unknown');
+    expect(stateText(tile({ domain: 'sensor', state: 21.4, attributes: { unit: '°C' } }))).toBe(
+      '21.4 °C',
+    );
+    expect(stateText(tile({ domain: 'sensor', state: 3, attributes: {} }))).toBe('3');
+    expect(stateText(tile({ domain: 'sensor', state: null }))).toBe('Unknown');
     expect(stateText(tile({ state: 'on' }))).toBe('On');
     expect(
       stateText(tile({ domain: 'light', state: 'on', attributes: { brightness_pct: 40 } })),

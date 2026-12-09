@@ -17,6 +17,13 @@ const BINARY: Record<string, [Key, Key]> = {
 export function stateText(tile: Tile): string {
   const e = tile.entity;
   if (!e.available) return t('state.unavailable');
+  if (e.domain === 'sensor' && typeof tile.state === 'number') {
+    const unit = e.attributes.unit;
+    return t('state.measurement', {
+      value: tile.state,
+      unit: typeof unit === 'string' ? unit : '',
+    }).trim();
+  }
   if (tile.state !== 'on' && tile.state !== 'off') return t('state.unknown');
   const on = tile.state === 'on';
   if (e.domain === 'binary_sensor') {

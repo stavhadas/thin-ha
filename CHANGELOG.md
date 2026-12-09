@@ -10,6 +10,9 @@ None.
 - `PATCH /api/v1/devices/{id}` renames a device or moves it to an area (FR-04). Entity names that start with the old device name follow the new one.
 - `PATCH /api/v1/entities/{id}` changes an entity's name, area, icon, hidden and favorite flags; entity IDs never change (FR-11).
 - `DELETE /api/v1/devices/{id}` removes a device from the Zigbee network and thin-HA (FR-04). A device that doesn't answer the leave request returns `409 device_not_responding`; `?force=true` removes it anyway. A removed device can be paired again. The simulator answers `device/remove` and lets removed devices join again.
+- `sensor` entities (FR-03, FR-12): temperature, humidity, illuminance, pressure, power, energy, voltage, current, battery, CO₂, PM2.5 and signal strength, in metric units (mV, Wh, mA, kW and Pa are converted). Battery, battery voltage and signal strength are hidden by default. Home shows the value with its unit.
+- `event` entities for buttons and remotes: the state is the time of the last press, `event_type` the action (e.g. `1_single`) and `event_types` all of them.
+- Simulator fixtures for a temperature/humidity sensor, a motion sensor with illuminance, a metering plug, a water-leak sensor and a smoke detector (synthetic until real devices are captured, decision 0009).
 - WebSocket: `subscribe_states` delivers `entity_updated` and `entity_removed`; topic `device` includes `device_removed`.
 ### Fixed
 - `GET /api/v1/zigbee` shows the coordinator's detected serial port instead of an empty string.

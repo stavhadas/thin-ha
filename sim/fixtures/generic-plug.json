@@ -1,0 +1,99 @@
+{
+  "synthetic": true,
+  "note": "Hand-written in M3 from the Zigbee2MQTT bridge/devices format. Energy is reported in kWh, power in W. Replace with a sim/capture recording when a real device is added (decision 0009).",
+  "device": {
+    "type": "Router",
+    "network_address": 4700,
+    "supported": true,
+    "disabled": false,
+    "interview_completed": true,
+    "interview_state": "SUCCESSFUL",
+    "interviewing": false,
+    "manufacturer": "Simulated",
+    "model_id": "SIM-PLUG-1",
+    "power_source": "Mains (single phase)",
+    "software_build_id": "1.0",
+    "definition": {
+      "model": "SIM-PLUG-1",
+      "vendor": "Simulated",
+      "description": "Smart plug with power metering (synthetic fixture)",
+      "exposes": [
+        {
+          "type": "switch",
+          "features": [
+            {
+              "type": "binary",
+              "name": "state",
+              "property": "state",
+              "label": "State",
+              "access": 7,
+              "value_on": "ON",
+              "value_off": "OFF",
+              "value_toggle": "TOGGLE"
+            }
+          ]
+        },
+        {
+          "type": "numeric",
+          "name": "power",
+          "property": "power",
+          "label": "Power",
+          "access": 1,
+          "unit": "W",
+          "value_min": 0,
+          "value_max": 3680
+        },
+        {
+          "type": "numeric",
+          "name": "energy",
+          "property": "energy",
+          "label": "Energy",
+          "access": 1,
+          "unit": "kWh",
+          "value_min": 0,
+          "value_max": 100000
+        },
+        {
+          "type": "numeric",
+          "name": "voltage",
+          "property": "voltage",
+          "label": "Voltage",
+          "access": 1,
+          "unit": "V",
+          "value_min": 0,
+          "value_max": 260
+        },
+        {
+          "type": "numeric",
+          "name": "current",
+          "property": "current",
+          "label": "Current",
+          "access": 1,
+          "unit": "A",
+          "value_min": 0,
+          "value_max": 16
+        },
+        {
+          "type": "numeric",
+          "name": "linkquality",
+          "property": "linkquality",
+          "label": "Linkquality",
+          "access": 1,
+          "unit": "lqi",
+          "value_min": 0,
+          "value_max": 255,
+          "category": "diagnostic"
+        }
+      ],
+      "options": []
+    }
+  },
+  "state": {
+    "state": "ON",
+    "power": 42.5,
+    "energy": 12.34,
+    "voltage": 231,
+    "current": 0.21,
+    "linkquality": 180
+  }
+}

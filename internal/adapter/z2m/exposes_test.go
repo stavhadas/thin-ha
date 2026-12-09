@@ -29,13 +29,29 @@ func fixtureCaps(t *testing.T, name string) []capMap {
 }
 
 func TestMapFixtures(t *testing.T) {
-	type want struct{ key, domain, class, label, state string }
+	type want struct {
+		key, domain, class, label, state string
+		hidden                           bool
+	}
+	lqi := want{"linkquality", "sensor", "signal_strength", "Signal strength", "linkquality", true}
+	battery := want{"battery", "sensor", "battery", "Battery", "battery", true}
 	cases := map[string][]want{
-		"tuya-ts0011":     {{"switch", "switch", "", "", "state"}},
-		"tuya-ts0012":     {{"switch_left", "switch", "", "Left", "state_left"}, {"switch_right", "switch", "", "Right", "state_right"}},
-		"tuya-ts0044":     nil, // actions and battery: M3
-		"generic-light":   {{"light", "light", "", "", "state"}},
-		"generic-contact": {{"contact", "binary_sensor", "contact", "Contact", "contact"}},
+		"tuya-ts0011": {{"switch", "switch", "", "", "state", false}, lqi},
+		"tuya-ts0012": {{"switch_left", "switch", "", "Left", "state_left", false}, {"switch_right", "switch", "", "Right", "state_right", false}, lqi},
+		"tuya-ts0044": {battery, {"voltage", "sensor", "voltage", "Voltage", "voltage", true},
+			{"action", "event", "button", "Button", "action", false}, lqi},
+		"generic-light":   {{"light", "light", "", "", "state", false}, lqi},
+		"generic-contact": {{"contact", "binary_sensor", "contact", "Contact", "contact", false}, battery, lqi},
+		"generic-climate-sensor": {{"temperature", "sensor", "temperature", "Temperature", "temperature", false},
+			{"humidity", "sensor", "humidity", "Humidity", "humidity", false}, {"pressure", "sensor", "pressure", "Pressure", "pressure", false},
+			battery, {"voltage", "sensor", "voltage", "Voltage", "voltage", true}, lqi},
+		"generic-motion": {{"occupancy", "binary_sensor", "occupancy", "Occupancy", "occupancy", false},
+			{"illuminance", "sensor", "illuminance", "Illuminance", "illuminance", false}, battery, lqi},
+		"generic-plug": {{"switch", "switch", "", "", "state", false}, {"power", "sensor", "power", "Power", "power", false},
+			{"energy", "sensor", "energy", "Energy", "energy", false}, {"voltage", "sensor", "voltage", "Voltage", "voltage", false},
+			{"current", "sensor", "current", "Current", "current", false}, lqi},
+		"generic-leak":  {{"water_leak", "binary_sensor", "water_leak", "Water leak", "water_leak", false}, battery, lqi},
+		"generic-smoke": {{"smoke", "binary_sensor", "smoke", "Smoke", "smoke", false}, {"battery_low", "binary_sensor", "battery_low", "Battery low", "battery_low", true}, lqi},
 	}
 	for fixture, wants := range cases {
 		caps := fixtureCaps(t, fixture)
@@ -44,7 +60,7 @@ func TestMapFixtures(t *testing.T) {
 		}
 		for i, w := range wants {
 			c := caps[i]
-			if c.Key != w.key || c.Domain != w.domain || c.DeviceClass != w.class || c.Label != w.label || c.state != w.state {
+			if c.Key != w.key || c.Domain != w.domain || c.DeviceClass != w.class || c.Label != w.label || c.state != w.state || c.Hidden != w.hidden {
 				t.Errorf("%s[%d] = %+v, want %+v", fixture, i, c, w)
 			}
 		}
@@ -58,27 +74,73 @@ func TestMapFixtures(t *testing.T) {
 
 func TestValues(t *testing.T) {
 	light := fixtureCaps(t, "generic-light")[0]
-	v, ok := light.value(map[string]any{"state": "ON", "brightness": 127.0, "color_temp": 370.0})
+	v, ok := light.value(map[string]any{"state": "ON", "brightness": 127.0, "color_temp": 370.0}, epoch)
 	if !ok || v.State != "on" || v.Attributes["brightness_pct"] != 50 || v.Attributes["color_temp_kelvin"] != 2703 ||
 		v.Attributes["color_mode"] != "color_temp" || v.Attributes["max_color_temp_kelvin"] != 6536 {
 		t.Fatalf("light = %+v", v)
 	}
-	if _, ok := light.value(map[string]any{"linkquality": 3.0}); ok {
+	if _, ok := light.value(map[string]any{"linkquality": 3.0}, epoch); ok {
 		t.Fatal("unrelated payload mapped")
 	}
-	if v, _ := light.value(map[string]any{"state": "WEIRD"}); v.State != nil {
+	if v, _ := light.value(map[string]any{"state": "WEIRD"}, epoch); v.State != nil {
 		t.Fatalf("undeclared value = %v", v.State)
 	}
 
 	contact := fixtureCaps(t, "generic-contact")[0]
 	for raw, want := range map[bool]string{true: "off", false: "on"} { // contact=true is closed
-		if v, _ := contact.value(map[string]any{"contact": raw}); v.State != want {
+		if v, _ := contact.value(map[string]any{"contact": raw}, epoch); v.State != want {
 			t.Errorf("contact=%v → %v, want %v", raw, v.State, want)
 		}
 	}
 	right := fixtureCaps(t, "tuya-ts0012")[1]
-	if v, _ := right.value(map[string]any{"state_left": "OFF", "state_right": "ON"}); v.State != "on" || len(v.Attributes) != 0 {
+	if v, _ := right.value(map[string]any{"state_left": "OFF", "state_right": "ON"}, epoch); v.State != "on" || len(v.Attributes) != 0 {
 		t.Fatalf("right = %+v", v)
+	}
+}
+
+func TestSensorAndEventValues(t *testing.T) {
+	caps := fixtureCaps(t, "generic-climate-sensor")
+	temp, voltage := caps[0], caps[4]
+	v, ok := temp.value(map[string]any{"temperature": 21.4, "humidity": 48.0}, epoch)
+	if !ok || v.State != 21.4 || !reflect.DeepEqual(v.Attributes, map[string]any{"unit": "°C", "state_class": "measurement"}) {
+		t.Fatalf("temperature = %+v", v)
+	}
+	if v, _ := voltage.value(map[string]any{"voltage": 3005.0}, epoch); v.State != 3.005 || v.Attributes["unit"] != "V" {
+		t.Fatalf("voltage = %+v", v)
+	}
+	if v, ok := temp.value(map[string]any{"temperature": nil}, epoch); !ok || v.State != nil {
+		t.Fatalf("null temperature = %+v", v)
+	}
+	if energy := fixtureCaps(t, "generic-plug")[2]; energy.Attributes["state_class"] != "total_increasing" {
+		t.Fatalf("energy = %+v", energy)
+	}
+
+	action := fixtureCaps(t, "tuya-ts0044")[2]
+	if types := action.Attributes["event_types"].([]string); len(types) != 12 || types[0] != "1_single" {
+		t.Fatalf("event types = %v", types)
+	}
+	v, ok = action.value(map[string]any{"action": "2_double", "battery": 100.0}, epoch)
+	if !ok || v.State != "2027-04-02T19:00:00.000Z" || v.Attributes["event_type"] != "2_double" || v.Attributes["event_types"] == nil {
+		t.Fatalf("action = %+v", v)
+	}
+	if action.Attributes["event_type"] != nil {
+		t.Fatal("the static attributes were changed")
+	}
+	for _, raw := range []any{"", nil, 3.0} {
+		if _, ok := action.value(map[string]any{"action": raw}, epoch); ok {
+			t.Fatalf("action %v counted as an event", raw)
+		}
+	}
+
+	// Units the contract can't take are not mapped.
+	if _, ok := mapSensor(expose{Name: "temperature", Property: "temperature", Unit: "°F"}); ok {
+		t.Fatal("°F mapped")
+	}
+	if c, ok := mapSensor(expose{Name: "energy", Property: "energy", Unit: "Wh"}); !ok || c.scale != 0.001 {
+		t.Fatalf("Wh = %+v", c)
+	}
+	if _, ok := mapSensor(expose{Name: "soil_moisture", Property: "soil_moisture"}); ok {
+		t.Fatal("an unknown sensor was mapped")
 	}
 }
 
@@ -101,7 +163,8 @@ func TestPayloads(t *testing.T) {
 		{"switch off", sw, "turn_off", nil, map[string]any{"state_left": "OFF"}, nil},
 		{"switch toggle", sw, "toggle", nil, map[string]any{"state_left": "TOGGLE"}, nil},
 		{"switch unknown", sw, "open", nil, nil, adapter.ErrNotSupported},
-		{"sensor", contact, "turn_on", nil, nil, adapter.ErrNotSupported},
+		{"binary sensor", contact, "turn_on", nil, nil, adapter.ErrNotSupported},
+		{"sensor", fixtureCaps(t, "generic-climate-sensor")[0], "turn_on", nil, nil, adapter.ErrNotSupported},
 		{"light dim", light, "turn_on", map[string]any{"brightness_pct": 50.0, "transition": 1.5},
 			map[string]any{"state": "ON", "brightness": 127, "transition": 1.5}, nil},
 		{"light zero", light, "turn_on", map[string]any{"brightness_pct": 0.0}, map[string]any{"state": "OFF"}, nil},

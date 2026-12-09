@@ -484,13 +484,14 @@ func (a *Adapter) onState(ieee string, payload []byte) {
 		return
 	}
 	var values []adapter.Value
+	now := a.opts.Clock.Now()
 	for i := range d.caps {
-		if v, ok := d.caps[i].value(p); ok {
+		if v, ok := d.caps[i].value(p, now); ok {
 			values = append(values, v)
 		}
 	}
 	if len(values) > 0 {
-		a.emit(adapter.Event{Kind: adapter.EventState, At: a.opts.Clock.Now(), DeviceID: ieee, Values: values})
+		a.emit(adapter.Event{Kind: adapter.EventState, At: now, DeviceID: ieee, Values: values})
 	}
 }
 

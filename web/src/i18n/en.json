@@ -17,6 +17,7 @@
     "on": "On",
     "off": "Off",
     "on_brightness": "On · {pct}%",
+    "measurement": "{value} {unit}",
     "unknown": "Unknown",
     "unavailable": "⚠ Unavailable",
     "open": "Open",
