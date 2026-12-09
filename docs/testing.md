@@ -160,8 +160,8 @@ Frequency: **PR** = every pull request · **N** = nightly · **RC** = every rele
 | G-03 | Installed size | `du -sb` of the extracted package | ≤ 300 MB | CI | every package build |
 | G-04 | Cold start → UI + Zigbee ready | `bench/startup` — 10 runs, median | ≤ 15 s | rig | N, RC |
 | G-04 (proxy) | Core ready (no Z2M) | Same, core only | ≤ 1 s | CI | PR |
-| G-05 | UI command → frame sent | `bench/latency-command` — 1000 WS commands; core receive → sim `/received` (CI) or Z2M serial log (rig) | p95 ≤ 250 ms | CI + rig | PR, N |
-| G-06 | Report → actions dispatched | `bench/latency-automation` — 1000 reports, trace timestamps | p95 ≤ 100 ms | CI + rig | PR, N |
+| G-05 | UI command → frame sent | `bench/latency-command` — 1000 WS commands; command sent → `<ieee>/set` frame on the broker, in-process with the simulator (CI) or Z2M serial log (rig) | p95 ≤ 250 ms | CI + rig | PR, N |
+| G-06 | Report → actions dispatched | `bench/latency-automation` — 1000 reports; report published on the broker → automation action dispatched, in-process with the simulator (CI) or trace timestamps (rig) | p95 ≤ 100 ms | CI + rig | PR, N |
 | G-07 | Disk writes per day | `bench/writes` — `/proc/<pid>/io` over 24 h with `home-50` (nightly: 1 h × 24) | ≤ 50 MB/day | rig | N (extrapolated), RC (24 h) |
 | G-08 | Uptime without crashes | Soak: `home-50` + random commands and automations for 30 days; watcher checks `/health` every minute | 30 days, 0 restarts | rig | FR |
 | G-09 | Self-recovery | `bench/faults` — coordinator off/on (`uhubctl`), `kill -9` core, kill Z2M, drop the network | Working ≤ 60 s, no manual step | rig | N (subset), RC (all) |

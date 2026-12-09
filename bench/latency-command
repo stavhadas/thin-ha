@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# G-05: UI command → frame sent, p95 ≤ 250 ms. Needs the WebSocket command
-# path (M1); until then it reports "na".
+# G-05 CI proxy: WebSocket command → <ieee>/set frame on the broker, p95 ≤
+# 250 ms over 1000 commands (internal/testkit latency test, simulator).
+# The rig number (to the Z2M serial log) is measured by hand.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source bench/lib.sh
-emit G-05 na ms 250 na
+bench_go G-05 TestLatencyCommand 250

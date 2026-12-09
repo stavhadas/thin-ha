@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# G-06: report → actions dispatched, p95 ≤ 100 ms. Needs the automation
-# engine (M2); until then it reports "na".
+# G-06 CI proxy: device report on the broker → automation action
+# dispatched, p95 ≤ 100 ms over 1000 reports (internal/testkit latency
+# test, simulator, the M1 state-trigger → command path).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source bench/lib.sh
-emit G-06 na ms 100 na
+bench_go G-06 TestLatencyAutomation 100

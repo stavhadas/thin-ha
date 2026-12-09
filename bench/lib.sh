@@ -31,3 +31,22 @@ wait_health() {
     sleep 0.005
   done
 }
+
+# bench_go ID TEST TARGET_MS: runs an in-process latency test from
+# internal/testkit with 1000 samples and emits its p95.
+bench_go() {
+  local out
+  out=$(mktemp)
+  if ! THIN_HA_BENCH_N=${BENCH_N:-1000} THIN_HA_BENCH_OUT=$out \
+    go test -tags integration -count=1 -run "^$2\$" ./internal/testkit/ >&2; then
+    rm -f "$out"
+    emit "$1" na ms "$3" false
+    return 1
+  fi
+  local p95 pass
+  p95=$(awk -v id="$1" '$1 == id { print $2 }' "$out")
+  rm -f "$out"
+  pass=$(awk -v v="$p95" -v t="$3" 'BEGIN { print (v <= t) ? "true" : "false" }')
+  emit "$1" "$p95" ms "$3" "$pass"
+  [[ $pass == true ]]
+}

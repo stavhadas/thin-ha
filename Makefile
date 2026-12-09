@@ -114,7 +114,7 @@ package-dev:
 print-version:
 	@echo $(VERSION)
 
-## bench-ci: CI proxies for G-01, G-04 (real numbers come from the rig) plus the placeholders
+## bench-ci: CI proxies for G-01, G-04, G-05, G-06 (real numbers come from the rig) plus the G-19 placeholder
 bench-ci: build
 	@for b in startup footprint latency-command latency-automation authscan; do bench/$$b || exit 1; done
 
