@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { t, translate } from './index';
+import { errorText, t, translate } from './index';
 
 const cat = { a: { b: 'Hello {name}, {name}!', c: 'plain' }, top: 'Top' };
 
@@ -27,6 +27,13 @@ describe('translate', () => {
 describe('t', () => {
   it('uses the English catalogue', () => {
     expect(t('app.name')).toBe('thin-HA');
-    expect(t('app.version', { version: '1.2.3' })).toBe('Version 1.2.3');
+    expect(t('state.on_brightness', { pct: 40 })).toBe('On · 40%');
+  });
+});
+
+describe('errorText', () => {
+  it('translates known codes and falls back for unknown ones', () => {
+    expect(errorText('rate_limited')).toBe('Too many commands. Try again in a moment.');
+    expect(errorText('no_such_code')).toBe('Something went wrong.');
   });
 });

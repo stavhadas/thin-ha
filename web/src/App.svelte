@@ -1,33 +1,61 @@
 <script lang="ts">
-  import { getHealth } from './api/client';
-  import { t } from './i18n';
+  import { onDestroy } from 'svelte';
+  import { Connection, defaultUrl, type WsStatus } from './api/ws';
+  import Home from './home/Home.svelte';
 
-  const health = getHealth();
+  let status: WsStatus = $state('connecting');
+  const conn = new Connection({
+    url: defaultUrl(),
+    onStatus: (s) => (status = s),
+  });
+  conn.start();
+  onDestroy(() => {
+    conn.stop();
+  });
 </script>
 
 <main>
-  <h1>{t('app.name')}</h1>
-  {#await health}
-    <p>{t('app.loading')}</p>
-  {:then h}
-    <p>{t('app.version', { version: h.version })}</p>
-  {:catch}
-    <p role="alert">{t('app.unreachable')}</p>
-  {/await}
+  <Home {conn} {status} />
 </main>
 
 <style>
+  :global(:root) {
+    color-scheme: light dark;
+    --bg: #f3f4f6;
+    --fg: #111827;
+    --muted: #4b5563;
+    --tile: #ffffff;
+    --tile-on: #fde68a;
+    --fg-on: #111827;
+    --banner: #e5e7eb;
+    --banner-err: #fecaca;
+    --toast: #111827;
+    --toast-fg: #f9fafb;
+    --focus: #2563eb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :global(:root) {
+      --bg: #111827;
+      --fg: #f9fafb;
+      --muted: #9ca3af;
+      --tile: #1f2937;
+      --tile-on: #fcd34d;
+      --fg-on: #111827;
+      --banner: #374151;
+      --banner-err: #7f1d1d;
+      --toast: #f9fafb;
+      --toast-fg: #111827;
+      --focus: #93c5fd;
+    }
+  }
   :global(body) {
     margin: 0;
     font-family: system-ui, sans-serif;
-    background: #111827;
-    color: #f9fafb;
+    background: var(--bg);
+    color: var(--fg);
   }
   main {
-    padding: 1rem;
-  }
-  h1 {
-    font-size: 1.5rem;
-    margin: 0 0 0.5rem;
+    max-width: 1100px;
+    margin: 0 auto;
   }
 </style>

@@ -12,7 +12,10 @@ export default defineConfig({
   },
   server: {
     // `npm run dev` talks to a core started with `bin/thin-ha serve`.
-    proxy: { '/health': 'http://127.0.0.1:8080', '/api': 'http://127.0.0.1:8080' },
+    proxy: {
+      '/health': 'http://127.0.0.1:8080',
+      '/api': { target: 'http://127.0.0.1:8080', ws: true },
+    },
   },
   test: {
     include: ['src/**/*.test.ts'],

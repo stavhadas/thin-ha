@@ -17,6 +17,8 @@ export default defineConfig({
   testDir: 'e2e',
   forbidOnly: !!process.env.CI,
   retries: 0,
+  // Tests change the one simulated core's state, so they run one at a time.
+  workers: 1,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: `http://127.0.0.1:${String(port)}`, trace: 'retain-on-failure' },
   projects: [

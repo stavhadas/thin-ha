@@ -1,8 +1,47 @@
 {
   "app": {
     "name": "thin-HA",
-    "version": "Version {version}",
-    "loading": "Connecting…",
-    "unreachable": "The server is not reachable."
+    "reconnecting": "Reconnecting…"
+  },
+  "home": {
+    "title": "Home",
+    "favorites": "Favorites",
+    "unassigned": "Unassigned",
+    "loading": "Loading devices…",
+    "empty_title": "No devices yet",
+    "empty_body": "Put your first Zigbee device in pairing mode, then add it."
+  },
+  "state": {
+    "on": "On",
+    "off": "Off",
+    "on_brightness": "On · {pct}%",
+    "unknown": "Unknown",
+    "unavailable": "⚠ Unavailable",
+    "open": "Open",
+    "closed": "Closed",
+    "detected": "Detected",
+    "clear": "Clear",
+    "leak": "Leak",
+    "dry": "Dry",
+    "smoke": "Smoke",
+    "vibrating": "Vibrating",
+    "still": "Still",
+    "tampered": "Tampered",
+    "low": "Low",
+    "ok": "OK"
+  },
+  "zigbee": {
+    "starting": "Zigbee is starting…",
+    "down": "Zigbee is not running. Retrying…",
+    "no_stick": "The Zigbee stick is not plugged in. Plug it in; thin-HA keeps trying.",
+    "firmware": "The Zigbee stick's firmware is too old. Update it, then restart thin-HA."
+  },
+  "errors": {
+    "not_confirmed": "The device didn't confirm the change.",
+    "entity_unavailable": "The device is unavailable.",
+    "adapter_unavailable": "Zigbee is not running.",
+    "rate_limited": "Too many commands. Try again in a moment.",
+    "disconnected": "Not connected to thin-HA.",
+    "internal": "Something went wrong."
   }
 }

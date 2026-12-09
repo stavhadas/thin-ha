@@ -27,3 +27,10 @@ export function translate(cat: Catalogue, key: string, params: Params = {}): str
 export function t(key: Key, params?: Params): string {
   return translate(en, key, params);
 }
+
+/** The message for an API error code (ux.md §5: never raw codes). */
+export function errorText(code: string): string {
+  const key = `errors.${code}`;
+  const text = translate(en, key);
+  return text === key ? t('errors.internal') : text;
+}

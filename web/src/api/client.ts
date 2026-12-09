@@ -1,7 +1,10 @@
 // Typed calls to the core. Shapes come only from the generated schema (FE-4).
 import type { components } from './schema';
 
-export type Health = components['schemas']['Health'];
+type Schema = components['schemas'];
+export type Health = Schema['Health'];
+export type Area = Schema['Area'];
+export type ZigbeeStatus = Schema['ZigbeeStatus'];
 
 export class ApiError extends Error {
   constructor(readonly status: number) {
@@ -10,9 +13,23 @@ export class ApiError extends Error {
   }
 }
 
-/** GET /health. */
-export async function getHealth(fetchFn: typeof fetch = fetch): Promise<Health> {
-  const res = await fetchFn('/health', { headers: { Accept: 'application/json' } });
+async function getJSON<T>(path: string, fetchFn: typeof fetch): Promise<T> {
+  const res = await fetchFn(path, { headers: { Accept: 'application/json' } });
   if (!res.ok) throw new ApiError(res.status);
-  return (await res.json()) as Health;
+  return (await res.json()) as T;
+}
+
+/** GET /health. */
+export function getHealth(fetchFn: typeof fetch = fetch): Promise<Health> {
+  return getJSON('/health', fetchFn);
+}
+
+/** listAreas. */
+export async function listAreas(fetchFn: typeof fetch = fetch): Promise<Area[]> {
+  return (await getJSON<{ areas: Area[] }>('/api/v1/areas', fetchFn)).areas;
+}
+
+/** getZigbee. */
+export function getZigbee(fetchFn: typeof fetch = fetch): Promise<ZigbeeStatus> {
+  return getJSON('/api/v1/zigbee', fetchFn);
 }
