@@ -11,3 +11,7 @@ None.
 - Embedded MQTT broker on `127.0.0.1:1883` (`serve --mqtt`); it refuses non-loopback addresses.
 - `serve --sim <scenario>` runs a Zigbee2MQTT simulator for development and tests.
 - Project licence: Apache-2.0 ([decision 0001](docs/decisions/0001-license-apache-2.0.md)).
+- REST API for the M1 slice: `GET /api/v1/areas`, `/devices`, `/devices/{id}`, `/entities`, `/entities/{id}`, `/states`, `/zigbee`; `POST /api/v1/entities/{id}/command`; `POST` and `DELETE /api/v1/zigbee/permit_join`. Errors are RFC 9457 problems with the codes of contracts.md §2.5.
+- `GET /api/v1/devices`, `/entities` and `/states` document a `400 validation_failed` response for invalid query parameters (additive).
+- Zigbee2MQTT adapter for `light`, `switch` and `binary_sensor` entities, with pairing (permit-join) and availability.
+- The core runs Zigbee2MQTT as a supervised child process with a generated configuration, network identity and MQTT credentials.

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/stavhadas/thin-ha/internal/clock"
+	"github.com/stavhadas/thin-ha/internal/service"
 	"github.com/stavhadas/thin-ha/internal/version"
 )
 
@@ -38,6 +39,9 @@ type Options struct {
 	Clock   clock.Clock  // source of time for uptime
 	Started time.Time    // when the core started
 	UI      http.Handler // serves the static UI; nil serves nothing
+	// Service answers the API. Routes are registered even when it is nil
+	// (tools/routes lists them without running a core).
+	Service *service.Service
 }
 
 // Server is the HTTP handler of the core.
@@ -51,6 +55,7 @@ type Server struct {
 func New(opts Options) *Server {
 	s := &Server{opts: opts, mux: http.NewServeMux()}
 	s.add(Route{Method: http.MethodGet, Path: "/health", Role: RolePublic, API: true, Handler: http.HandlerFunc(s.health)})
+	s.addREST()
 	if opts.UI != nil {
 		s.add(Route{Method: http.MethodGet, Path: "/", Role: RolePublic, Handler: opts.UI})
 	}

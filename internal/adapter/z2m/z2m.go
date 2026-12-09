@@ -274,7 +274,7 @@ func (a *Adapter) onBridgeInfo(payload []byte) {
 		return
 	}
 	a.updateStatus(func(s *adapter.Status) {
-		s.Coordinator.Family = info.Coordinator.Type
+		s.Coordinator.Family = family(info.Coordinator.Type)
 		s.Coordinator.Firmware = firmware(info.Coordinator.Meta)
 		s.Network = adapter.Network{Channel: info.Network.Channel, PanID: info.Network.PanID,
 			ExtPanID: fmt.Sprint(orNil(info.Network.ExtendedPanID))}
@@ -290,6 +290,19 @@ func orNil(v any) any {
 		return ""
 	}
 	return v
+}
+
+// family maps Z2M's coordinator type to the API's families (ZigbeeStatus).
+func family(t string) string {
+	switch l := strings.ToLower(t); {
+	case strings.Contains(l, "zstack"):
+		return "zstack"
+	case strings.Contains(l, "ember"), strings.Contains(l, "ezsp"):
+		return "ezsp"
+	case strings.Contains(l, "deconz"), strings.Contains(l, "conbee"):
+		return "deconz"
+	}
+	return ""
 }
 
 // firmware reads the coordinator firmware from bridge/info meta: ember and

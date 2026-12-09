@@ -34,6 +34,9 @@ Every direct dependency of thin-HA is listed here. CI checks this file against `
 | Name | Licence | Why | Status |
 |---|---|---|---|
 | `go.uber.org/goleak` | MIT | Goroutine leak checks in tests (GO-6) | in use (v1.3.0) |
+| `github.com/santhosh-tekuri/jsonschema/v6` | Apache-2.0 | CT-4: validates API responses against `api/openapi.yaml` in `internal/testkit` | in use (v6.0.3) |
+| `github.com/dlclark/regexp2` | MIT | ECMAScript patterns (lookahead) in the specs, for the CT-4 validator | in use (v1.11.0) |
+| `gopkg.in/yaml.v3` | MIT, Apache-2.0 | Reads `api/openapi.yaml` for CT-4 | in use (v3.0.1) |
 
 ## Build & CI tools (do not count)
 

@@ -1,24 +1,36 @@
 // Package testkit starts a whole core in-process for integration tests
-// (testing.md §4): the embedded broker on a random port, the Zigbee2MQTT
-// simulator, the HTTP API on an httptest server and a fake clock.
+// (testing.md §4): the store in a temp dir, the embedded broker on a random
+// port, the Zigbee2MQTT simulator, the Z2M adapter, the service, the HTTP
+// API on an httptest server and a fake clock. It is wired like
+// cmd/thin-ha, minus the supervisor (the simulator stands in for Z2M).
 //
-// M0 wires the broker, simulator and /health. PairDevice and WaitState arrive
-// with the adapter and state engine in M1; ValidateResponse (CT-4) arrives
-// with the first /api/v1 operation.
+// Every response read through Do is validated against api/openapi.yaml
+// (CT-4).
 package testkit
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/stavhadas/thin-ha/internal/adapter"
+	"github.com/stavhadas/thin-ha/internal/adapter/z2m"
 	"github.com/stavhadas/thin-ha/internal/broker"
 	"github.com/stavhadas/thin-ha/internal/clock"
 	"github.com/stavhadas/thin-ha/internal/httpapi"
+	"github.com/stavhadas/thin-ha/internal/registry"
+	"github.com/stavhadas/thin-ha/internal/service"
+	"github.com/stavhadas/thin-ha/internal/state"
+	"github.com/stavhadas/thin-ha/internal/store"
+	"github.com/stavhadas/thin-ha/migrations"
 	"github.com/stavhadas/thin-ha/sim"
 )
 
@@ -36,77 +48,203 @@ type Message struct {
 
 // Kit is one running core. All of it is stopped by t.Cleanup.
 type Kit struct {
-	t      testing.TB
-	URL    string
-	Clock  *clock.Fake
-	Broker *broker.Broker
-	Sim    *sim.Sim
+	t       testing.TB
+	URL     string
+	Clock   *clock.Fake
+	Broker  *broker.Broker
+	Sim     *sim.Sim
+	Adapter *z2m.Adapter
+	Service *service.Service
+	API     *httpapi.Server
 
-	subID atomic.Int64
+	contract *Contract
+	subID    atomic.Int64
 }
 
 // Start starts a core with the built-in one-light scenario.
 func Start(t testing.TB) *Kit {
 	t.Helper()
-	k := &Kit{t: t, Clock: clock.NewFake(Epoch)}
+	return StartScenario(t, Scenario)
+}
 
-	b, err := broker.Start(context.Background(), broker.Options{Addr: "127.0.0.1:0"})
+// StartScenario starts a core simulating a built-in scenario.
+func StartScenario(t testing.TB, scenario string) *Kit {
+	t.Helper()
+	k := &Kit{t: t, Clock: clock.NewFake(Epoch)}
+	c, err := LoadContract()
+	if err != nil {
+		t.Fatal(err)
+	}
+	k.contract = c
+
+	ctx, cancel := context.WithCancel(context.Background())
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "thin-ha.db"), migrations.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg, err := registry.Open(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := broker.Start(ctx, broker.Options{Addr: "127.0.0.1:0"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	k.Broker = b
-	t.Cleanup(func() {
-		if err := b.Close(); err != nil {
-			t.Error(err)
-		}
-	})
 
-	sc, err := sim.Load(sim.Builtin, Scenario)
+	sc, err := sim.Load(sim.Builtin, scenario)
 	if err != nil {
 		t.Fatal(err)
 	}
 	k.Sim = sim.New(b, k.Clock, sc, nil)
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() { done <- k.Sim.Run(ctx) }()
+	k.Adapter = z2m.New(z2m.Options{Bus: b, Clock: k.Clock})
+	k.Service = service.New(service.Options{Registry: reg, States: state.New(k.Clock, state.NewBus()), Adapter: k.Adapter, Clock: k.Clock})
+
+	var wg sync.WaitGroup
+	run := func(name string, f func(context.Context) error) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := f(ctx); err != nil {
+				t.Errorf("testkit: %s: %v", name, err)
+			}
+		}()
+	}
+	run("sim", k.Sim.Run)
+	run("adapter", k.Adapter.Run)
+	run("service", k.Service.Run)
+
+	k.API = httpapi.New(httpapi.Options{Clock: k.Clock, Started: k.Clock.Now(), Service: k.Service})
+	srv := httptest.NewServer(k.API)
+	k.URL = srv.URL
 	t.Cleanup(func() {
+		srv.Close()
 		cancel()
-		if err := <-done; err != nil {
+		wg.Wait()
+		if err := b.Close(); err != nil {
+			t.Error(err)
+		}
+		if err := db.Close(); err != nil {
 			t.Error(err)
 		}
 	})
-
-	api := httpapi.New(httpapi.Options{Clock: k.Clock, Started: k.Clock.Now()})
-	srv := httptest.NewServer(api)
-	k.URL = srv.URL
-	t.Cleanup(srv.Close)
 	return k
 }
 
 // Get requests path from the core and returns the status code and body.
 func (k *Kit) Get(path string) (int, []byte) {
 	k.t.Helper()
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, k.URL+path, nil)
+	return k.Do(http.MethodGet, path, "")
+}
+
+// Do sends a request with an optional JSON body and validates the response
+// against api/openapi.yaml (CT-4).
+func (k *Kit) Do(method, path, body string) (int, []byte) {
+	k.t.Helper()
+	var rd io.Reader
+	if body != "" {
+		rd = strings.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(context.Background(), method, k.URL+path, rd)
 	if err != nil {
 		k.t.Fatal(err)
+	}
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		k.t.Fatal(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(resp.Body)
+	out, err := io.ReadAll(resp.Body)
 	if err != nil {
 		k.t.Fatal(err)
 	}
-	return resp.StatusCode, body
+	if err := k.contract.Validate(method, path, resp.StatusCode, resp.Header.Get("Content-Type"), out); err != nil {
+		k.t.Errorf("%v\nbody: %s", err, out)
+	}
+	if err := CheckErrorCode(resp.Header.Get("Content-Type"), out); err != nil {
+		k.t.Error(err)
+	}
+	return resp.StatusCode, out
+}
+
+// JSON is Do that decodes the response into v.
+func (k *Kit) JSON(method, path, body string, v any) int {
+	k.t.Helper()
+	code, out := k.Do(method, path, body)
+	if err := json.Unmarshal(out, v); err != nil {
+		k.t.Fatalf("%s %s: %v: %s", method, path, err, out)
+	}
+	return code
+}
+
+// Contract returns the CT-4 validator.
+func (k *Kit) Contract() *Contract { return k.contract }
+
+// Eventually polls cond (real time) until it holds.
+func (k *Kit) Eventually(what string, cond func() bool) {
+	k.t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			k.t.Fatalf("testkit: timed out waiting for %s", what)
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+// Ready waits until the adapter is ready and the registry has n entities.
+func (k *Kit) Ready(n int) {
+	k.t.Helper()
+	k.Eventually("adapter ready", func() bool {
+		return k.Adapter.Status().State == adapter.StatusReady && len(k.Service.Entities(service.EntityFilter{IncludeHidden: true})) >= n
+	})
+}
+
+// WaitState waits until an entity's state is want and returns it.
+func (k *Kit) WaitState(entityID string, want any) service.Entity {
+	k.t.Helper()
+	var e service.Entity
+	k.Eventually(entityID+" = "+toString(want), func() bool {
+		var ok bool
+		e, ok = k.Service.Entity(entityID)
+		return ok && e.State == want
+	})
+	return e
+}
+
+func toString(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+// PairDevice opens permit-join through the API and moves the fake clock
+// until the device ieee has joined and been interviewed, as in the
+// pairing-demo scenario. It returns the device's registry status.
+func (k *Kit) PairDevice(ieee string) string {
+	k.t.Helper()
+	if code, body := k.Do(http.MethodPost, "/api/v1/zigbee/permit_join", `{"seconds":60}`); code != http.StatusOK {
+		k.t.Fatalf("permit_join = %d %s", code, body)
+	}
+	var status string
+	k.Eventually("device "+ieee+" interviewed", func() bool {
+		if d, ok := k.Service.Device(ieee); ok && d.Status != registry.StatusInterviewing {
+			status = d.Status
+			return true
+		}
+		k.Clock.Advance(time.Second)
+		return false
+	})
+	return status
 }
 
 // Messages subscribes to filter until the test ends. Retained messages come first.
 func (k *Kit) Messages(filter string) <-chan Message {
 	k.t.Helper()
 	ch := make(chan Message, 256)
-	id := int(k.subID.Add(1))
+	id := int(k.subID.Add(1)) + 1000
 	err := k.Broker.Subscribe(filter, id, func(topic string, payload []byte) {
 		select {
 		case ch <- Message{Topic: topic, Payload: append([]byte(nil), payload...)}:

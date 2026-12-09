@@ -79,7 +79,7 @@ func validate(domain, name string, params, attrs map[string]any) (map[string]any
 	}
 	for k := range params {
 		if !allowed[k] {
-			return nil, nil, invalid("/params/"+k, "additionalProperties", "%s is not a parameter of %s", k, name)
+			return nil, nil, invalid("/params/"+k, "additional_property", "%s is not a parameter of %s", k, name)
 		}
 	}
 	out := map[string]any{}
@@ -87,14 +87,14 @@ func validate(domain, name string, params, attrs map[string]any) (map[string]any
 	if v, ok := params["transition"]; ok {
 		t, ok := num(v)
 		if !ok || t < 0 || t > 300 {
-			return nil, nil, invalid("/params/transition", "range", "transition must be a number from 0 to 300")
+			return nil, nil, invalid("/params/transition", "maximum", "transition must be a number from 0 to 300")
 		}
 		out["transition"] = t
 	}
 	if v, ok := params["brightness_pct"]; ok {
 		b, ok := integer(v)
 		if !ok || b < 0 || b > 100 {
-			return nil, nil, invalid("/params/brightness_pct", "range", "brightness_pct must be an integer from 0 to 100")
+			return nil, nil, invalid("/params/brightness_pct", "maximum", "brightness_pct must be an integer from 0 to 100")
 		}
 		if modes(attrs, "onoff") {
 			return nil, nil, errorf(CodeNotSupported, "this light can't be dimmed")
@@ -116,7 +116,7 @@ func validate(domain, name string, params, attrs map[string]any) (map[string]any
 	if v, ok := params["color_temp_kelvin"]; ok {
 		k, ok := integer(v)
 		if !ok || k < 1000 || k > 10000 {
-			return nil, nil, invalid("/params/color_temp_kelvin", "range", "color_temp_kelvin must be an integer from 1000 to 10000")
+			return nil, nil, invalid("/params/color_temp_kelvin", "maximum", "color_temp_kelvin must be an integer from 1000 to 10000")
 		}
 		if !modes(attrs, "color_temp") {
 			return nil, nil, errorf(CodeNotSupported, "this light has no colour temperature")
@@ -138,7 +138,7 @@ func checkRGB(v any) error {
 	}
 	for _, c := range arr {
 		if n, ok := integer(c); !ok || n < 0 || n > 255 {
-			return invalid("/params/rgb", "range", "rgb values must be integers from 0 to 255")
+			return invalid("/params/rgb", "maximum", "rgb values must be integers from 0 to 255")
 		}
 	}
 	return nil
@@ -185,7 +185,7 @@ func (s *Service) PermitJoin(ctx context.Context, seconds int) (time.Time, error
 		return time.Time{}, err
 	}
 	if seconds < 1 || seconds > 254 {
-		return time.Time{}, invalid("/seconds", "range", "seconds must be from 1 to 254")
+		return time.Time{}, invalid("/seconds", "maximum", "seconds must be from 1 to 254")
 	}
 	if err := s.adapterCall(s.ad.PermitJoin(ctx, seconds)); err != nil {
 		return time.Time{}, err

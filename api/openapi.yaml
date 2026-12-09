@@ -457,6 +457,7 @@ paths:
                 required: [devices]
                 properties:
                   devices: { type: array, items: { $ref: "#/components/schemas/Device" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
   /devices/{device_id}:
     parameters:
@@ -542,6 +543,7 @@ paths:
                 required: [entities]
                 properties:
                   entities: { type: array, items: { $ref: "#/components/schemas/Entity" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
   /entities/{entity_id}:
     parameters:
@@ -639,6 +641,7 @@ paths:
                 required: [states]
                 properties:
                   states: { type: array, items: { $ref: "#/components/schemas/EntityState" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
   # ───────────────────────────── zigbee ────────────────────────────

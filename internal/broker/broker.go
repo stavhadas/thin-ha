@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"sync"
 
 	mqtt "github.com/mochi-mqtt/server/v2"
 	"github.com/mochi-mqtt/server/v2/hooks/auth"
@@ -41,6 +42,10 @@ type Credentials struct {
 type Broker struct {
 	srv *mqtt.Server
 	ln  net.Listener
+
+	// retainMu serializes retained publishes with inline subscribes: mochi
+	// scans retained messages in Subscribe without a lock that Publish takes.
+	retainMu sync.Mutex
 }
 
 // Start listens on opts.Addr and starts serving. Close stops it.
@@ -87,6 +92,10 @@ func (b *Broker) Addr() string { return b.ln.Addr().String() }
 
 // Publish sends payload to topic at QoS 0.
 func (b *Broker) Publish(topic string, payload []byte, retain bool) error {
+	if retain {
+		b.retainMu.Lock()
+		defer b.retainMu.Unlock()
+	}
 	if err := b.srv.Publish(topic, payload, retain, 0); err != nil {
 		return fmt.Errorf("broker: publish %s: %w", topic, err)
 	}
@@ -95,8 +104,11 @@ func (b *Broker) Publish(topic string, payload []byte, retain bool) error {
 
 // Subscribe registers h for filter under id. Retained messages that match are
 // delivered before Subscribe returns. The same id is needed to Unsubscribe.
-// h runs on the publisher's goroutine, so it must not block.
+// h runs on the publisher's goroutine, so it must not block, and it must not
+// publish retained messages or subscribe.
 func (b *Broker) Subscribe(filter string, id int, h func(topic string, payload []byte)) error {
+	b.retainMu.Lock()
+	defer b.retainMu.Unlock()
 	err := b.srv.Subscribe(filter, id, func(_ *mqtt.Client, _ packets.Subscription, pk packets.Packet) {
 		h(pk.TopicName, pk.Payload)
 	})

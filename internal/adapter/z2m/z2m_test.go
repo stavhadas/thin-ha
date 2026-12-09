@@ -178,7 +178,7 @@ func TestReadSide(t *testing.T) {
 	}
 
 	s := r.a.Status()
-	if s.Coordinator.Family != "ember" || s.PermitJoin {
+	if s.Coordinator.Family != "ezsp" || s.PermitJoin {
 		t.Fatalf("status = %+v", s)
 	}
 	devs := r.a.Devices()
@@ -223,7 +223,7 @@ func TestReadSide(t *testing.T) {
 	}
 	r.a.SetProcessStatus(&adapter.Status{State: adapter.StatusDegraded, Reason: "firmware_too_old"})
 	r.next(t, adapter.EventStatus)
-	if s := r.a.Status(); s.State != adapter.StatusDegraded || s.Coordinator.Family != "ember" {
+	if s := r.a.Status(); s.State != adapter.StatusDegraded || s.Coordinator.Family != "ezsp" {
 		t.Fatalf("override = %+v", s)
 	}
 	r.a.SetProcessStatus(nil)

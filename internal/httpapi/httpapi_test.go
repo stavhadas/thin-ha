@@ -59,13 +59,13 @@ func TestRoutesAndUI(t *testing.T) {
 	s := New(Options{Clock: clock.NewFake(time.Time{}), UI: ui})
 
 	routes := s.Routes()
-	if len(routes) != 2 {
-		t.Fatalf("Routes() has %d entries, want 2", len(routes))
+	if len(routes) != 12 {
+		t.Fatalf("Routes() has %d entries, want 12", len(routes))
 	}
 	if r := routes[0]; r.Method != http.MethodGet || r.Path != "/health" || r.Role != RolePublic || !r.API {
 		t.Fatalf("routes[0] = %+v", r)
 	}
-	if routes[1].API {
+	if routes[len(routes)-1].API {
 		t.Fatal("the UI route must not be an API route")
 	}
 

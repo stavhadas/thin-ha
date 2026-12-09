@@ -80,9 +80,7 @@ func New(opts Options) *Service {
 // ctx is cancelled.
 func (s *Service) Run(ctx context.Context) error {
 	defer s.stopPermitTicker()
-	if err := s.reconcile(ctx); err != nil {
-		return err
-	}
+	s.logErr(ctx, s.reconcile(ctx))
 	for {
 		select {
 		case <-ctx.Done():
@@ -91,9 +89,7 @@ func (s *Service) Run(ctx context.Context) error {
 			if !ok {
 				return nil
 			}
-			if err := s.handle(ctx, ev); err != nil {
-				return err
-			}
+			s.logErr(ctx, s.handle(ctx, ev))
 		}
 	}
 }
@@ -417,4 +413,12 @@ func capabilities(raw json.RawMessage) map[string]any {
 	m := map[string]any{}
 	_ = json.Unmarshal(raw, &m) // stored JSON is always an object
 	return m
+}
+
+// logErr logs a failed registry write. Reconciliation runs again on the
+// next device list, so the core keeps going.
+func (s *Service) logErr(ctx context.Context, err error) {
+	if err != nil && ctx.Err() == nil {
+		s.log.Error("reconcile failed", "err", err)
+	}
 }
