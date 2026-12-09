@@ -16,7 +16,7 @@ The spike also tried Node memory settings:
 - fewer malloc arenas (`MALLOC_ARENA_MAX=2`)
 - running without the JIT compiler (`--jitless`)
 
-Together they reached about 110 MB, but `--jitless` slows every message and start-up, and a heap cap turns a memory spike into a crash.
+Even all of them together (except the heap cap) ended at 115.5 MB, still over the 110 MB share. `--jitless` slows every message and start-up, and a heap cap turns a memory spike into a crash.
 
 On the 1 GB reference Pi, about 650 MB stayed free in every variant. Nothing the user sees changes between 133 MB and 110 MB.
 
