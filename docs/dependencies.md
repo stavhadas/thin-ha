@@ -26,7 +26,7 @@ Every direct dependency of thin-HA is listed here. CI checks this file against `
 | 6 | `golang.org/x/crypto` | Core | BSD-3-Clause | argon2id password hashing | Not realistically | planned |
 | 7 | `github.com/nathan-osman/go-sunrise` | Core | MIT | Sunrise and sunset times | Vendor or rewrite (~200 LOC) | planned |
 | 8 | `svelte` | UI | MIT | UI framework (mostly compiled away) | Not realistically | in use (5.60.0) |
-| 9 | `uplot` | UI | MIT | History charts | Hand-written canvas charts | planned |
+| 9 | `uplot` | UI | MIT | History charts; loaded on first use as its own chunk (FE-7) | Hand-written canvas charts | in use (1.6.32) |
 
 ## Test (does not count)
 

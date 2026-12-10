@@ -118,18 +118,35 @@ export class HomeModel {
     return this.pending.get(e.id)?.want ?? e.state;
   }
 
+  /** One entity, hidden ones included. */
+  get(id: string): Entity | undefined {
+    return this.entities.get(id);
+  }
+
+  /** Every entity, hidden ones included. */
+  list(): Entity[] {
+    return [...this.entities.values()];
+  }
+
+  /** The state to show for an entity: the optimistic one while a toggle is pending. */
+  tile(id: string): Tile | undefined {
+    const e = this.entities.get(id);
+    if (!e) return undefined;
+    return {
+      entity: e,
+      state: this.shown(e),
+      pending: this.pending.has(id),
+      toggles: TOGGLES.has(e.domain),
+    };
+  }
+
   get empty(): boolean {
     return this.loaded && this.entities.size === 0;
   }
 
   /** Favorites first, then one section per area in order, then unassigned (U-3). */
   sections(areas: readonly Area[]): Section[] {
-    const tile = (e: Entity): Tile => ({
-      entity: e,
-      state: this.shown(e),
-      pending: this.pending.has(e.id),
-      toggles: TOGGLES.has(e.domain),
-    });
+    const tile = (e: Entity): Tile => this.tile(e.id) as Tile;
     const byName = (a: Entity, b: Entity) => a.name.localeCompare(b.name);
     const all = [...this.entities.values()].filter((e) => !e.hidden).sort(byName);
     const out: Section[] = [];

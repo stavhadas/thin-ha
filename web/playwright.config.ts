@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { pairingPort, pairingURL, port } from './e2e/servers';
+import { homePort, homeURL, pairingPort, pairingURL, port } from './e2e/servers';
 
 // The e2e suite runs against the real core binary with the UI embedded:
 // `make web build` first. THIN_HA_BIN overrides the binary path.
@@ -37,6 +37,12 @@ export default defineConfig({
     {
       command: `${bin} serve --http 127.0.0.1:${String(pairingPort)} --mqtt 127.0.0.1:0 --data ${mkdtempSync(join(tmpdir(), 'thin-ha-e2e-'))} --sim ../sim/scenarios/pairing-demo.json`,
       url: `${pairingURL}/health`,
+      reuseExistingServer: false,
+      timeout: 10_000,
+    },
+    {
+      command: `${bin} serve --http 127.0.0.1:${String(homePort)} --mqtt 127.0.0.1:0 --data ${mkdtempSync(join(tmpdir(), 'thin-ha-e2e-'))} --sim ../sim/scenarios/home-50.json`,
+      url: `${homeURL}/health`,
       reuseExistingServer: false,
       timeout: 10_000,
     },

@@ -1,6 +1,7 @@
 // The Add device flow (ux.md add-device, FR-02/FR-03): open permit-join for
 // 120 s, show devices as they join and are set up, and end with "Nothing
-// found" if none did. Naming and rooms come in M2 (decision 0006).
+// found" if none did. Each device that is set up then gets the Name & room
+// step (NameDevice.svelte).
 import { SvelteMap } from 'svelte/reactivity';
 import type { WsEvent } from '../api/ws';
 

@@ -16,7 +16,8 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "svelte": "5.60.0"
+    "svelte": "5.60.0",
+    "uplot": "1.6.32"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

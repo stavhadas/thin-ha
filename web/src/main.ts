@@ -1,5 +1,6 @@
 import { mount } from 'svelte';
 import App from './App.svelte';
+import './settings/settings.css';
 import { t } from './i18n';
 
 document.title = t('app.name');

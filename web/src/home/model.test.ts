@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIRM_MS, HomeModel, type Entity } from './model.svelte';
-import { icon, stateText, zigbeeBanner } from './text';
+import { eventWord, icon, stateText, when, word, zigbeeBanner } from './text';
 
 function entity(over: Partial<Entity>): Entity {
   return {
@@ -199,7 +199,64 @@ describe('tile text', () => {
   it('picks an icon', () => {
     expect(icon(entity({ domain: 'light' }))).toBe('💡');
     expect(icon(entity({ domain: 'binary_sensor', device_class: 'contact' }))).toBe('🚪');
-    expect(icon(entity({ domain: 'sensor' }))).toBe('•');
+    expect(icon(entity({ domain: 'sensor' }))).toBe('📈');
+    expect(icon(entity({ domain: 'sensor', device_class: 'battery' }))).toBe('🔋');
+    expect(icon(entity({ domain: 'helper' }))).toBe('•');
+  });
+
+  it('summarises every domain', () => {
+    expect(stateText(tile({ domain: 'cover', state: 'open', attributes: { position: 40 } }))).toBe(
+      'Open · 40%',
+    );
+    expect(stateText(tile({ domain: 'cover', state: 'open', attributes: { position: 100 } }))).toBe(
+      'Open',
+    );
+    expect(stateText(tile({ domain: 'cover', state: 'closing' }))).toBe('Closing…');
+    expect(
+      stateText(
+        tile({ domain: 'climate', state: 'heat', attributes: { target_temperature: 20.5 } }),
+      ),
+    ).toBe('Heat · 20.5 °C');
+    expect(
+      stateText(
+        tile({ domain: 'climate', state: 'off', attributes: { target_temperature: 20.5 } }),
+      ),
+    ).toBe('Off');
+    expect(stateText(tile({ domain: 'lock', state: 'locked' }))).toBe('Locked');
+    expect(stateText(tile({ domain: 'lock', state: 'jammed' }))).toBe('⚠ Jammed');
+    expect(stateText(tile({ domain: 'event', state: 'unknown' }))).toBe('No presses yet');
+    expect(
+      stateText(
+        tile({
+          domain: 'event',
+          state: '2026-12-10T10:00:00.000Z',
+          attributes: { event_type: '1_double' },
+        }),
+      ),
+    ).toBe('Double press');
+    expect(stateText(tile({ domain: 'sensor', state: 21.456, attributes: { unit: '°C' } }))).toBe(
+      '21.5 °C',
+    );
+    expect(stateText(tile({ domain: 'sensor', state: 'high' }))).toBe('Unknown');
+  });
+
+  it('formats times and words', () => {
+    expect(when('not a time')).toBe('');
+    expect(when('2026-12-10T10:00:00.000Z')).not.toBe('');
+    expect(word('heating')).toBe('Heating');
+    expect(word(42)).toBe('Unknown');
+    expect(eventWord('hold')).toBe('Long press');
+    expect(eventWord('brightness_up')).toBe('Pressed');
+    expect(eventWord(undefined)).toBe('Pressed');
+  });
+
+  it('exposes entities and tiles', () => {
+    const { model } = setup();
+    model.snapshot({ entities: [entity({ id: 'switch.h', hidden: true })] });
+    expect(model.get('switch.h')?.hidden).toBe(true);
+    expect(model.list()).toHaveLength(1);
+    expect(model.tile('switch.h')?.toggles).toBe(true);
+    expect(model.tile('switch.none')).toBeUndefined();
   });
 
   it('explains why Zigbee is not ready', () => {

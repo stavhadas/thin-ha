@@ -61,7 +61,8 @@ CI (`.github/workflows/_gates.yml`) runs exactly these targets; a PR needs all o
   - Changing any contract follows docs/contracts.md §8.
 - **UI:**
   - All user-visible text comes from `web/src/i18n/en.json`; a custom ESLint rule rejects literal text in markup.
-  - Runtime deps are limited to Svelte (and uPlot later).
+  - Runtime deps are limited to Svelte and uPlot (uPlot only through a dynamic `import()`, so it stays a lazy chunk).
+  - Screens read one shared `Hub` (`web/src/hub.svelte.ts`) and route through `web/src/router.ts`.
   - Initial bundle ≤ 150 KB gzipped.
 - **Dependencies:** a new runtime dependency needs an entry in `docs/dependencies.md` and must stay within G-13 (≤ 15 direct); CI compares the manifests.
 

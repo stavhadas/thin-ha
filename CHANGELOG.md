@@ -24,6 +24,12 @@ None.
 - Simulator: a scenario device can `report` periodically (numbers that wander, values that switch, seeded so runs repeat). New scenarios `home-50.json` (50 devices of every class at realistic rates), `load-150.json` and `interview-fail.json`.
 - `make bench-load`: `bench/writes` (G-07 proxy, core only) and `bench/scale` (G-22 smoke: 150 devices, 200 automations, 5 WebSocket clients via `tools/wsload`).
 - Simulator: a scenario device can `flap` (go offline for `down` once every `every`); new `flapping.json` scenario.
+- Web UI shell: Home and Settings tabs at the bottom on phones and as a side rail from 900 px; every screen has a bookmarkable address (`#/entity/<id>`, `#/device/<id>`, `#/settings/...`). One shared model follows entities, devices, rooms and the Zigbee status over the WebSocket, so a change on one screen shows on all of them.
+- Home tiles for every domain: "On · 40%", "Open · 40%", "Heat · 20.5 °C", "Locked", sensor values with units, a button's last press. Tapping a light or switch toggles it; "⋯" (or tapping any other tile) opens its page (FR-21).
+- Entity page (FR-11, FR-21, FR-22): brightness, white tone and colour swatches for lights; open, stop, close and position for covers; target temperature and mode for thermostats; lock and unlock, with a confirmation before unlocking; rename, Show in Favorites, Hide from Home; "Unavailable since …"; a history graph with a 6 h / 24 h / 7 days picker (FR-51) and recent activity from the logbook. The graph uses uPlot, loaded only when a graph is first shown.
+- Add device: each device that is set up gets a Name & room step (name, room chips, "＋ New room", the entities it provides); "Save & add another" or "Save & done". A device thin-HA can't control can be removed right there (FR-02, FR-04).
+- Settings (FR-04, FR-12, FR-50, FR-52, FR-05): Devices (room, model, battery or mains, online/offline) and a page per device (rename, room, entities, details, remove with confirmation and "Remove anyway" when it doesn't answer); Rooms (add, rename, reorder, delete); History ("Keep history for N days"); Zigbee (offline timeouts); Activity (the logbook, filtered by room, device and time).
+- e2e: a third simulated core runs `home-50`; Playwright and axe cover every domain's controls, the naming flow, rooms, devices, history and Zigbee settings, the activity page and dark mode.
 ### Fixed
 - `GET /api/v1/zigbee` shows the coordinator's detected serial port instead of an empty string.
 

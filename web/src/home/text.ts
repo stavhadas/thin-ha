@@ -14,15 +14,75 @@ const BINARY: Record<string, [Key, Key]> = {
   battery_low: ['state.low', 'state.ok'],
 };
 
+const WORDS: Record<string, Key> = {
+  open: 'state.open',
+  closed: 'state.closed',
+  opening: 'state.opening',
+  closing: 'state.closing',
+  locked: 'state.locked',
+  unlocked: 'state.unlocked',
+  jammed: 'state.jammed',
+  off: 'state.off',
+  heat: 'state.heat',
+  cool: 'state.cool',
+  auto: 'state.auto',
+  idle: 'state.idle',
+  heating: 'state.heating',
+  cooling: 'state.cooling',
+};
+
+/** The word for a state or mode (cover, climate, lock, hvac_action). */
+export function word(state: unknown): string {
+  const key = typeof state === 'string' ? WORDS[state] : undefined;
+  return key ? t(key) : t('state.unknown');
+}
+
+/** A number with its unit, e.g. "21.4 °C". */
+export function measurement(value: number, unit: unknown): string {
+  const v = Math.round(value * 10) / 10;
+  return t('state.measurement', { value: v, unit: typeof unit === 'string' ? unit : '' }).trim();
+}
+
+const EVENT_WORDS: [RegExp, Key][] = [
+  [/single$/, 'state.press_single'],
+  [/double$/, 'state.press_double'],
+  [/(hold|long)$/, 'state.press_hold'],
+  [/release$/, 'state.press_release'],
+];
+
+/** The word for a button's last event type. */
+export function eventWord(type: unknown): string {
+  if (typeof type !== 'string') return t('state.pressed');
+  for (const [re, key] of EVENT_WORDS) if (re.test(type)) return t(key);
+  return t('state.pressed');
+}
+
 export function stateText(tile: Tile): string {
   const e = tile.entity;
+  const a = e.attributes;
   if (!e.available) return t('state.unavailable');
-  if (e.domain === 'sensor' && typeof tile.state === 'number') {
-    const unit = e.attributes.unit;
-    return t('state.measurement', {
-      value: tile.state,
-      unit: typeof unit === 'string' ? unit : '',
-    }).trim();
+  switch (e.domain) {
+    case 'sensor':
+      return typeof tile.state === 'number' ? measurement(tile.state, a.unit) : t('state.unknown');
+    case 'event':
+      return tile.state === 'unknown' || tile.state === null
+        ? t('state.no_events')
+        : eventWord(a.event_type);
+    case 'cover':
+      if (tile.state === 'open' && typeof a.position === 'number' && a.position < 100) {
+        return t('state.with_pct', { state: word('open'), pct: a.position });
+      }
+      return word(tile.state);
+    case 'climate':
+      if (tile.state !== 'off' && typeof a.target_temperature === 'number') {
+        return t('state.with_value', {
+          state: word(tile.state),
+          value: measurement(a.target_temperature, '°C'),
+        });
+      }
+      return word(tile.state);
+    case 'lock':
+      return word(tile.state);
   }
   if (tile.state !== 'on' && tile.state !== 'off') return t('state.unknown');
   const on = tile.state === 'on';
@@ -30,7 +90,7 @@ export function stateText(tile: Tile): string {
     const words = BINARY[e.device_class ?? ''] ?? ['state.on', 'state.off'];
     return t(on ? words[0] : words[1]);
   }
-  const pct = e.attributes.brightness_pct;
+  const pct = a.brightness_pct;
   if (on && e.domain === 'light' && typeof pct === 'number' && !tile.pending) {
     return t('state.on_brightness', { pct });
   }
@@ -40,11 +100,26 @@ export function stateText(tile: Tile): string {
 const ICONS: Record<string, string> = {
   light: '💡',
   switch: '🔌',
+  cover: '🪟',
+  climate: '🌡️',
+  lock: '🔒',
+  event: '🔘',
+  sensor: '📈',
   contact: '🚪',
   occupancy: '🚶',
   motion: '🚶',
   water_leak: '💧',
   smoke: '🔥',
+  temperature: '🌡️',
+  humidity: '💦',
+  illuminance: '☀️',
+  power: '⚡',
+  energy: '⚡',
+  voltage: '⚡',
+  current: '⚡',
+  battery: '🔋',
+  pressure: '🧭',
+  co2: '🫧',
 };
 
 export function icon(e: Entity): string {
@@ -67,4 +142,16 @@ export function zigbeeBanner(status: string, reason?: string | null): string | n
     default:
       return t('zigbee.down');
   }
+}
+
+/** A short local date and time, e.g. "10 Dec, 14:05". */
+export function when(ts: string): string {
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }

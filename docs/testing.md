@@ -81,7 +81,7 @@ A small Go program that **acts like Zigbee2MQTT** on the core's embedded MQTT br
 JSON files in `sim/scenarios/`:
 | Scenario | Use |
 |---|---|
-| `home-50.json` | 50 devices across all v1 classes, realistic rates (a scenario device's `report: {every, walk, cycle}`). Reference load for G-01, G-02, G-05, G-06, G-07. *(M3)* |
+| `home-50.json` | 50 devices across all v1 classes, realistic rates (a scenario device's `report: {every, walk, cycle}`). Reference load for G-01, G-02, G-05, G-06, G-07, and the e2e core for every domain's controls and the Settings pages (port 18082). *(M3)* |
 | `load-150.json` | 150 devices (`home-50` three times); `bench/scale` adds 200 automations and 5 WebSocket clients (G-22). *(M3)* |
 | `flapping.json` | Devices that go offline and online repeatedly: a scenario device's `flap: {every, down}` (FR-05, U-5). *(M3)* |
 | `interview-fail.json` | Joins that fail or are unsupported (add-device error states). *(M3)* |

@@ -2,11 +2,26 @@
   import { onDestroy, onMount } from 'svelte';
   import { getDevice, getZigbee } from '../api/client';
   import type { Connection } from '../api/ws';
+  import type { Hub } from '../hub.svelte';
   import { errorText, t, type Key } from '../i18n';
   import { zigbeeBanner } from '../home/text';
+  import { href } from '../router';
   import { AddModel, clock, type FoundStatus } from './model.svelte';
+  import NameDevice from './NameDevice.svelte';
 
-  let { conn }: { conn: Connection } = $props();
+  let { conn, hub }: { conn: Connection; hub: Hub } = $props();
+
+  /** Devices named in this visit. */
+  let saved = $state<string[]>([]);
+
+  function done(id: string, next: 'another' | 'done') {
+    saved = [...saved, id];
+    if (next === 'done') {
+      void model.stop().then(() => (location.hash = href({ name: 'home' })));
+    } else if (model.phase !== 'listening' && model.phase !== 'starting') {
+      void model.start();
+    }
+  }
 
   let error = $state<string | null>(null);
   let zigbee = $state<{ status: string; reason?: string | null } | null>(null);
@@ -21,6 +36,12 @@
   const banner = $derived(zigbee ? zigbeeBanner(zigbee.status, zigbee.reason) : null);
   const remaining = $derived(model.remaining(now));
   const found = $derived([...model.found.values()]);
+  /** The device whose Name & room step is open. */
+  const naming = $derived(
+    found.find(
+      (d) => (d.status === 'ready' || d.status === 'unsupported') && !saved.includes(d.id),
+    ),
+  );
 
   const STATUS: Record<FoundStatus, Key> = {
     setting_up: 'add.setting_up',
@@ -62,7 +83,7 @@
 </script>
 
 <header class="top">
-  <a class="back" href="#/" aria-label={t('add.back')}>‹</a>
+  <a class="back" href={href({ name: 'home' })} aria-label={t('add.back')}>‹</a>
   <h1>{t('add.title')}</h1>
 </header>
 <div class="content">
@@ -78,6 +99,19 @@
       <div class="big" role="timer" aria-label={t('add.time_left')}>{clock(remaining)}</div>
       <p class="muted">{t('add.listening')}</p>
     </div>
+  {/if}
+
+  {#if naming}
+    {#key naming.id}
+      <NameDevice
+        {hub}
+        id={naming.id}
+        unsupported={naming.status === 'unsupported'}
+        ondone={(next: 'another' | 'done') => {
+          done(naming.id, next);
+        }}
+      />
+    {/key}
   {/if}
 
   {#if found.length > 0}
@@ -110,7 +144,7 @@
       type="button"
       class="btn block"
       onclick={() => {
-        void model.stop().then(() => (location.hash = '#/'));
+        void model.stop().then(() => (location.hash = href({ name: 'home' })));
       }}
     >
       {t('add.stop')}
@@ -128,7 +162,7 @@
     <button type="button" class="btn primary block" onclick={again}>{t('add.try_again')}</button>
   {:else if model.phase === 'closed'}
     <button type="button" class="btn primary block" onclick={again}>{t('add.another')}</button>
-    <a class="btn block" href="#/">{t('add.done')}</a>
+    <a class="btn block" href={href({ name: 'home' })}>{t('add.done')}</a>
   {:else}
     <button type="button" class="btn primary block" onclick={again}>{t('add.try_again')}</button>
   {/if}

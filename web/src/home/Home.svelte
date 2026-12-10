@@ -1,82 +1,20 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
-  import { getZigbee, listAreas, type Area } from '../api/client';
-  import type { Connection, WsStatus } from '../api/ws';
-  import { errorText, t } from '../i18n';
-  import { HomeModel } from './model.svelte';
-  import { icon, stateText, zigbeeBanner } from './text';
+  import type { WsStatus } from '../api/ws';
+  import { t } from '../i18n';
+  import type { Hub } from '../hub.svelte';
+  import { href } from '../router';
+  import { icon, stateText } from './text';
 
-  let { conn, status }: { conn: Connection; status: WsStatus } = $props();
+  let { hub, status }: { hub: Hub; status: WsStatus } = $props();
 
-  const TOAST_MS = 5000;
-  let areas: Area[] = $state([]);
-  let toast = $state<string | null>(null);
-  let zigbee = $state<{ status: string; reason?: string | null } | null>(null);
-  let toastTimer: ReturnType<typeof setTimeout> | undefined;
-
-  const model = new HomeModel({
-    command: (id, command) => conn.request({ type: 'command', entity: id, command }),
-    onError: (code) => {
-      toast = errorText(code);
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => (toast = null), TOAST_MS);
-    },
-    setTimeout: (fn, ms) => setTimeout(fn, ms),
-    clearTimeout: (h) => {
-      clearTimeout(h as ReturnType<typeof setTimeout>);
-    },
-  });
-  const sections = $derived(model.sections(areas));
-  const banner = $derived(zigbee ? zigbeeBanner(zigbee.status, zigbee.reason) : null);
-
-  const stops: (() => void)[] = [];
-  onMount(() => {
-    listAreas().then(
-      (a) => (areas = a),
-      () => undefined, // without areas, every tile is in Unassigned
-    );
-    stops.push(
-      conn.subscribe(
-        { type: 'subscribe_states' },
-        (data) => {
-          model.snapshot(data);
-        },
-        (ev) => {
-          model.event(ev);
-        },
-      ),
-      conn.subscribe(
-        { type: 'subscribe_events', topics: ['zigbee'] },
-        () => {
-          getZigbee().then(
-            (z) => (zigbee = { status: z.adapter_status, reason: z.reason }),
-            () => undefined,
-          );
-        },
-        (ev) => {
-          if (ev.type === 'adapter_status') {
-            zigbee = { status: ev.status as string, reason: ev.reason as string | undefined };
-          }
-        },
-      ),
-    );
-  });
-  onDestroy(() => {
-    for (const stop of stops) stop();
-    clearTimeout(toastTimer);
-  });
+  const model = $derived(hub.home);
+  const sections = $derived(model.sections(hub.areas));
 </script>
 
 <header class="top">
   <h1>{t('home.title')}</h1>
-  <a class="btn" href="#/add">{t('home.add')}</a>
+  <a class="btn" href={href({ name: 'add' })}>{t('home.add')}</a>
 </header>
-{#if status === 'reconnecting'}
-  <div class="banner" role="status">{t('app.reconnecting')}</div>
-{/if}
-{#if banner}
-  <div class="banner err" role="status">{banner}</div>
-{/if}
 <div class="content" class:stale={status !== 'open'}>
   {#if !model.loaded}
     <p class="muted">{t('home.loading')}</p>
@@ -100,33 +38,45 @@
         </h2>
         <div class="grid">
           {#each s.tiles as tile (tile.entity.id)}
+            {@const detail = href({ name: 'entity', id: tile.entity.id })}
             {#if tile.toggles}
-              <button
-                type="button"
-                class="tile"
-                class:on={tile.state === 'on'}
-                class:unavailable={!tile.entity.available}
-                class:pending={tile.pending}
-                aria-pressed={tile.state === 'on'}
-                disabled={!tile.entity.available}
-                onclick={() => {
-                  model.toggle(tile.entity.id);
-                }}
-              >
-                <span class="ico" aria-hidden="true">{icon(tile.entity)}</span>
-                <span class="name">{tile.entity.name}</span>
-                <span class="state">{stateText(tile)}</span>
-              </button>
-            {:else}
-              <div
-                class="tile"
-                class:on={tile.state === 'on'}
-                class:unavailable={!tile.entity.available}
-              >
-                <span class="ico" aria-hidden="true">{icon(tile.entity)}</span>
-                <span class="name">{tile.entity.name}</span>
-                <span class="state">{stateText(tile)}</span>
+              <div class="cell">
+                <button
+                  type="button"
+                  class="tile"
+                  class:on={tile.state === 'on'}
+                  class:unavailable={!tile.entity.available}
+                  class:pending={tile.pending}
+                  aria-pressed={tile.state === 'on'}
+                  disabled={!tile.entity.available}
+                  onclick={() => {
+                    model.toggle(tile.entity.id);
+                  }}
+                >
+                  <span class="ico" aria-hidden="true">{icon(tile.entity)}</span>
+                  <span class="name">{tile.entity.name}</span>
+                  <span class="state">{stateText(tile)}</span>
+                </button>
+                <a
+                  class="more"
+                  class:on={tile.state === 'on' && tile.entity.available}
+                  href={detail}
+                  aria-label={t('home.details', { name: tile.entity.name })}
+                >
+                  ⋯
+                </a>
               </div>
+            {:else}
+              <a
+                class="tile"
+                class:on={tile.state === 'on' || tile.state === 'open' || tile.state === 'unlocked'}
+                class:unavailable={!tile.entity.available}
+                href={detail}
+              >
+                <span class="ico" aria-hidden="true">{icon(tile.entity)}</span>
+                <span class="name">{tile.entity.name}</span>
+                <span class="state">{stateText(tile)}</span>
+              </a>
             {/if}
           {/each}
         </div>
@@ -134,11 +84,43 @@
     {/each}
   {/if}
 </div>
-{#if toast}
-  <div class="toast" role="alert">{toast}</div>
-{/if}
 
 <style>
+  .cell {
+    position: relative;
+    display: flex;
+  }
+  .cell .tile {
+    flex: 1;
+  }
+  .more {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 10px;
+    color: var(--fg);
+    font-size: 1.3rem;
+    text-decoration: none;
+  }
+  .more.on {
+    color: var(--fg-on);
+  }
+  .more:focus-visible,
+  a.tile:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  a.tile {
+    text-decoration: none;
+  }
+  a.tile.unavailable {
+    cursor: pointer;
+  }
   .top {
     display: flex;
     align-items: center;
@@ -161,16 +143,6 @@
   }
   .stale {
     opacity: 0.6;
-  }
-  .banner {
-    margin: 0 1rem 0.5rem;
-    padding: 0.6rem 0.8rem;
-    border-radius: 8px;
-    background: var(--banner);
-    color: var(--fg);
-  }
-  .banner.err {
-    background: var(--banner-err);
   }
   .grid {
     display: grid;
@@ -249,15 +221,5 @@
     background: var(--focus);
     border-color: var(--focus);
     color: var(--bg);
-  }
-  .toast {
-    position: fixed;
-    left: 1rem;
-    right: 1rem;
-    bottom: 1rem;
-    padding: 0.8rem 1rem;
-    border-radius: 10px;
-    background: var(--toast);
-    color: var(--toast-fg);
   }
 </style>
