@@ -8,6 +8,7 @@ require (
 	github.com/coder/websocket v1.8.16
 	github.com/dlclark/regexp2 v1.11.0
 	github.com/mochi-mqtt/server/v2 v2.7.9
+	github.com/nathan-osman/go-sunrise v1.1.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	go.uber.org/goleak v1.3.0
 	gopkg.in/yaml.v3 v3.0.1

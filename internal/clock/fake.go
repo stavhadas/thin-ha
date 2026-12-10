@@ -121,3 +121,15 @@ func (w *fakeWaiter) Stop() bool {
 	}
 	return false
 }
+
+// Jump moves the wall clock by d without firing timers, as when NTP sets
+// the system clock. Pending timers keep their remaining time (real timers
+// use the monotonic clock), so they fire d later in wall-clock terms.
+func (f *Fake) Jump(d time.Duration) {
+	f.mu.Lock()
+	f.now = f.now.Add(d)
+	for _, w := range f.waiters {
+		w.at = w.at.Add(d)
+	}
+	f.mu.Unlock()
+}

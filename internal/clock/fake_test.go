@@ -108,3 +108,22 @@ func TestRealClock(t *testing.T) {
 		t.Fatal("Stop() on a pending real timer = false")
 	}
 }
+
+func TestFakeJump(t *testing.T) {
+	start := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	f := NewFake(start)
+	fired := false
+	f.AfterFunc(time.Hour, func() { fired = true })
+	f.Jump(2 * time.Hour)
+	if fired || !f.Now().Equal(start.Add(2*time.Hour)) {
+		t.Fatalf("jump fired=%v now=%v", fired, f.Now())
+	}
+	f.Advance(59 * time.Minute)
+	if fired {
+		t.Fatal("a jump doesn't shorten a timer")
+	}
+	f.Advance(time.Minute)
+	if !fired {
+		t.Fatal("the timer fires after its remaining time")
+	}
+}

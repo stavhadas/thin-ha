@@ -24,7 +24,7 @@ Every direct dependency of thin-HA is listed here. CI checks this file against `
 | 4 | `modernc.org/sqlite` | Core | BSD-3-Clause | Embedded datastore without cgo (AC-03) | Not realistically | in use (v1.64.0) |
 | 5 | `github.com/coder/websocket` | Core | ISC | WebSocket endpoint | Not realistically (no stdlib WebSocket) | in use (v1.8.16) |
 | 6 | `golang.org/x/crypto` | Core | BSD-3-Clause | argon2id password hashing | Not realistically | planned |
-| 7 | `github.com/nathan-osman/go-sunrise` | Core | MIT | Sunrise and sunset times | Vendor or rewrite (~200 LOC) | planned |
+| 7 | `github.com/nathan-osman/go-sunrise` | Core | MIT | Sunrise and sunset times | Vendor or rewrite (~200 LOC) | in use (v1.1.0) |
 | 8 | `svelte` | UI | MIT | UI framework (mostly compiled away) | Not realistically | in use (5.60.0) |
 | 9 | `uplot` | UI | MIT | History charts; loaded on first use as its own chunk (FE-7) | Hand-written canvas charts | in use (1.6.32) |
 
