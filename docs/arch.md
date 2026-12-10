@@ -286,12 +286,13 @@ Each time `bridge/devices` arrives (always on connect, because it is retained):
 | `areas` | `id`, `name`, `sort` | |
 | `devices` | `id` (IEEE), `adapter`, `name`, `area_id`, `manufacturer`, `model`, `firmware`, `power_source`, `status` (`interviewing`/`ready`/`unsupported`/`removed`) | Matches the API's `Device` |
 | `entities` | `id` (entity ID), `device_id`, `domain`, `property`, `name`, `area_id` (NULL = the device's area), `icon`, `hidden`, `favorite`, `device_class`, `capabilities` (JSON) | Matches the API's `Entity` |
-| `automations` | `id`, `name`, `enabled`, `mode`, `rule` (JSON), `rule_version`, `updated_at` | AC-06 |
-| `scenes` | `id`, `name`, `targets` (JSON), `scene_version` | FR-40 |
-| `helpers` | `id` (entity ID), `type` (`toggle`/`timer`), `config` (JSON), `state` (JSON) | FR-41, FR-42 |
-| `pending_timers` | `id`, `kind` (delay/wait/timer), `owner`, `fire_at`, `payload` (JSON) | FR-36 |
+| `automations` | `id`, `rule` (JSON: the whole document, including name, enabled and mode), `rule_version`, `created_at`, `updated_at` | AC-06 |
+| `scenes` | `id`, `scene` (JSON document), `scene_version`, `created_at`, `updated_at` | FR-40 |
+| `links` | `id`, `link` (JSON document: members and buttons, rule-format §11), `link_version`, `created_at`, `updated_at` | linked devices |
+| `helpers` | `entity_id`, `config` (JSON document, with its type), `state` (JSON, for restore), `created_at`, `updated_at` | FR-41, FR-42 |
+| `pending_timers` | `id`, `kind` (delay/wait/for/timer), `owner`, `fire_at`, `payload` (JSON) | FR-36 |
 | `traces` | `automation_id` (PK, last run only), `trace` (JSON) | FR-35 |
-| `notifications` | `id`, `created_at`, `title`, `body`, `read` | FR-26 |
+| `notifications` | `id`, `created_at`, `title`, `message`, `read`, `source_kind`, `source_id` | FR-26 |
 | `history_entities` | `id`, `entity_id` | Small integer keys for history rows ([0010](decisions/0010-history-write-layout.md)) |
 | `history_states` | `eid`, `ts`, `state`, `attrs` (JSON, numeric fields only); index `(ts, eid)` only | FR-50, FR-51; append-only, keyframe every 6 h |
 | `history_events` | `id`, `ts`, `kind`, `entity_id`, `device_id`, `data` (JSON); no secondary index | FR-52 (logbook); append-only |
