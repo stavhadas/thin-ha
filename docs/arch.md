@@ -155,6 +155,7 @@ Only `/var/lib/thin-ha` is writable by the service (G-07, NFR-06). At most 2 rel
 | `internal/adapter/z2m` | Z2M implementation: MQTT topic mapping, exposes → entities, commands, availability, Z2M backup | FR-01–09 |
 | `internal/broker` | Embedded mochi-mqtt broker: localhost listener, auth hook, inline client | AC-01 |
 | `internal/supervisor` | Writes the Z2M config, starts, stops and restarts Z2M, captures its logs, monitors it | G-09, NFR-05 |
+| `internal/rules` | Automation, scene and helper documents: strict decoding into typed structs, schema and server checks (no runtime JSON-Schema library) | FR-30, FR-40–42 |
 | `internal/automation` | Rule model, validation, trigger index, condition evaluator, action runner, run modes, traces | FR-30–36 |
 | `internal/link` | Linked devices: keeps link members in the same on/off state and brightness, toggles them on a button press (rule-format §11) | FR-30 |
 | `internal/scheduler` | Time, sun and delay timers; persistent pending timers; restored after restart | FR-31, FR-36, FR-42 |

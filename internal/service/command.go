@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/stavhadas/thin-ha/internal/adapter"
+	"github.com/stavhadas/thin-ha/internal/rules"
 	"github.com/stavhadas/thin-ha/internal/state"
 )
 
@@ -62,7 +63,7 @@ func (s *Service) Command(ctx context.Context, entityID, name string, params map
 func validate(domain, name string, params, attrs map[string]any) (map[string]any, []string, error) {
 	var allowed map[string]bool
 	switch domain {
-	case "switch":
+	case "switch", "toggle":
 		if !slices.Contains([]string{"turn_on", "turn_off", "toggle"}, name) {
 			return nil, nil, invalid("/command", "enum", "%s is not a command of %s", name, domain)
 		}
@@ -78,6 +79,8 @@ func validate(domain, name string, params, attrs map[string]any) (map[string]any
 		default:
 			return nil, nil, invalid("/command", "enum", "%s is not a command of %s", name, domain)
 		}
+	case "timer":
+		return validateTimer(name, params)
 	case "cover", "climate", "lock":
 		return validateOther(domain, name, params, attrs)
 	default:
@@ -102,7 +105,7 @@ func validate(domain, name string, params, attrs map[string]any) (map[string]any
 		if !ok || b < 0 || b > 100 {
 			return nil, nil, invalid("/params/brightness_pct", "maximum", "brightness_pct must be an integer from 0 to 100")
 		}
-		if modes(attrs, "onoff") {
+		if attrs != nil && modes(attrs, "onoff") {
 			return nil, nil, errorf(CodeNotSupported, "this light can't be dimmed")
 		}
 		out["brightness_pct"] = b
@@ -114,7 +117,7 @@ func validate(domain, name string, params, attrs map[string]any) (map[string]any
 		if err := checkRGB(params["rgb"]); err != nil {
 			return nil, nil, err
 		}
-		if !modes(attrs, "rgb") {
+		if attrs != nil && !modes(attrs, "rgb") {
 			return nil, nil, errorf(CodeNotSupported, "this light has no colour")
 		}
 		out["rgb"] = params["rgb"]
@@ -124,7 +127,7 @@ func validate(domain, name string, params, attrs map[string]any) (map[string]any
 		if !ok || k < 1000 || k > 10000 {
 			return nil, nil, invalid("/params/color_temp_kelvin", "maximum", "color_temp_kelvin must be an integer from 1000 to 10000")
 		}
-		if !modes(attrs, "color_temp") {
+		if attrs != nil && !modes(attrs, "color_temp") {
 			return nil, nil, errorf(CodeNotSupported, "this light has no colour temperature")
 		}
 		lo, hi := intAttr(attrs, "min_color_temp_kelvin", 1000), intAttr(attrs, "max_color_temp_kelvin", 10000)
@@ -170,7 +173,7 @@ func validateOther(domain, name string, params, attrs map[string]any) (map[strin
 		if !ok || p < 0 || p > 100 {
 			return nil, nil, invalid("/params/position", "maximum", "position must be an integer from 0 to 100")
 		}
-		if b, _ := attrs["supports_position"].(bool); !b {
+		if b, _ := attrs["supports_position"].(bool); attrs != nil && !b {
 			return nil, nil, errorf(CodeNotSupported, "this cover can't be set to a position")
 		}
 		out["position"] = p
@@ -190,7 +193,7 @@ func validateOther(domain, name string, params, attrs map[string]any) (map[strin
 		if !slices.Contains([]string{"off", "heat", "cool", "auto"}, m) {
 			return nil, nil, invalid("/params/mode", "enum", "mode must be off, heat, cool or auto")
 		}
-		if !listed(attrs["hvac_modes"], m) {
+		if attrs != nil && !listed(attrs["hvac_modes"], m) {
 			return nil, nil, errorf(CodeNotSupported, "this thermostat has no %s mode", m)
 		}
 		out["mode"] = m
@@ -287,4 +290,51 @@ func (s *Service) adapterCall(err error) error {
 		return &Error{Code: CodeAdapterUnavailable, Detail: "the Zigbee adapter is not ready", Err: err}
 	}
 	return &Error{Code: CodeInternal, Detail: "the Zigbee adapter refused the request", Err: err}
+}
+
+// validateTimer checks timer helper commands (entity-model §4.10).
+func validateTimer(name string, params map[string]any) (map[string]any, []string, error) {
+	switch name {
+	case "start":
+		for k := range params {
+			if k != "duration" {
+				return nil, nil, invalid("/params/"+k, "additional_property", "%s is not a parameter of start", k)
+			}
+		}
+		if v, ok := params["duration"]; ok {
+			s, _ := v.(string)
+			d, ok := rules.ParseDuration(s, false)
+			if !ok || d <= 0 || d > rules.MaxDuration {
+				return nil, nil, invalid("/params/duration", "pattern", "duration must be like 90s, 10m or 1h30m, at most 24h")
+			}
+			return map[string]any{"duration": s}, nil, nil
+		}
+		return map[string]any{}, nil, nil
+	case "pause", "cancel":
+		if len(params) > 0 {
+			return nil, nil, invalid("/params", "additional_property", "%s takes no parameters", name)
+		}
+		return map[string]any{}, nil, nil
+	}
+	return nil, nil, invalid("/command", "enum", "%s is not a command of timer", name)
+}
+
+// CheckCommand checks a domain command for documents (rules.Checker). nil
+// attrs check the shape only, not the device's capabilities.
+func CheckCommand(domain, name string, params, attrs map[string]any) *rules.Problem {
+	if params == nil {
+		params = map[string]any{}
+	}
+	_, _, err := validate(domain, name, params, attrs)
+	if err == nil {
+		return nil
+	}
+	var e *Error
+	if errors.As(err, &e) {
+		if len(e.Fields) > 0 {
+			return &rules.Problem{Path: e.Fields[0].Path, Code: e.Fields[0].Code, Message: e.Fields[0].Message}
+		}
+		return &rules.Problem{Path: "/command", Code: e.Code, Message: e.Detail}
+	}
+	return &rules.Problem{Path: "/command", Code: CodeOf(err), Message: err.Error()}
 }
