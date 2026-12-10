@@ -26,6 +26,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/clock"
 	"github.com/stavhadas/thin-ha/internal/history"
 	"github.com/stavhadas/thin-ha/internal/httpapi"
+	"github.com/stavhadas/thin-ha/internal/link"
 	"github.com/stavhadas/thin-ha/internal/registry"
 	"github.com/stavhadas/thin-ha/internal/service"
 	"github.com/stavhadas/thin-ha/internal/state"
@@ -218,7 +219,10 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	settings := system.NewManager(db, onSettings)
 	var rec *history.Recorder
 	svc := service.New(service.Options{Registry: reg, States: states, Adapter: ad,
-		Clock: clk, Logger: logger.With("component", "service"), Settings: settings, History: db, FlushHistory: func(ctx context.Context) { rec.Flush(ctx) }})
+		Clock: clk, Logger: logger.With("component", "service"), Settings: settings, History: db, Links: db, FlushHistory: func(ctx context.Context) { rec.Flush(ctx) }})
+	if err := svc.LoadLinks(ctx); err != nil {
+		logger.Warn("links not loaded", "err", err)
+	}
 	// History: the last recorded states come back before anything reports.
 	rec = history.New(history.Options{Store: db, States: states, Entity: reg.Entity, Clock: clk,
 		Logger: logger.With("component", "history"),
@@ -231,9 +235,11 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	}
 	start("history", rec.Run)
 	eng := automation.New(automation.Options{Service: svc, Clock: clk, Rules: rules, Logger: logger.With("component", "automation")})
+	links := link.New(link.Options{Service: svc, Clock: clk, Logger: logger.With("component", "link")})
 	start("adapter", ad.Run)
 	start("service", svc.Run)
 	start("automation", eng.Run)
+	start("link", links.Run)
 
 	// 4. HTTP: the UI works from here; devices are unavailable until Z2M reports.
 	api := httpapi.New(httpapi.Options{Clock: clk, Started: clk.Now(), UI: web.Handler(), Service: svc,

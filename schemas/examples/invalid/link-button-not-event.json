@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "Wrong button",
+  "entities": ["light.0x00158d0001a2b3c4_light"],
+  "buttons": [{ "entity": "switch.0xa4c138d9cd97950f_switch", "event_type": "single" }]
+}

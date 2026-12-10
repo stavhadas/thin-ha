@@ -31,6 +31,7 @@ tags:
   - { name: automations, description: "Automations (FR-30–36)" }
   - { name: scenes, description: "Scenes (FR-40)" }
   - { name: helpers, description: "Toggle and timer helpers (FR-41, FR-42)" }
+  - { name: links, description: "Linked devices: shared on/off and brightness, button control" }
   - { name: history, description: "History and logbook (FR-50–52)" }
   - { name: notifications, description: "In-app notifications (FR-26)" }
   - { name: settings, description: "System settings (FR-72)" }
@@ -1039,6 +1040,96 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  # ───────────────────────────── links ─────────────────────────────
+  /links:
+    get:
+      tags: [links]
+      operationId: listLinks
+      x-role: user
+      summary: List linked-device groups
+      responses:
+        "200":
+          description: Links.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [links]
+                properties:
+                  links: { type: array, items: { $ref: "#/components/schemas/LinkRecord" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [links]
+      operationId: createLink
+      x-role: admin
+      summary: Create a link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schemas/link.v1.json" }
+      responses:
+        "201":
+          description: Created.
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LinkRecord" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /links/{link_id}:
+    parameters:
+      - $ref: "#/components/parameters/LinkId"
+    get:
+      tags: [links]
+      operationId: getLink
+      x-role: user
+      summary: Get a link
+      responses:
+        "200":
+          description: The link.
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LinkRecord" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [links]
+      operationId: replaceLink
+      x-role: admin
+      summary: Replace a link document (also resumes a paused link)
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schemas/link.v1.json" }
+      responses:
+        "200":
+          description: Saved.
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LinkRecord" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+    delete:
+      tags: [links]
+      operationId: deleteLink
+      x-role: admin
+      summary: Delete a link
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   # ───────────────────────────── helpers ───────────────────────────
   /helpers:
     get:
@@ -1682,6 +1773,11 @@ components:
       in: path
       required: true
       schema: { $ref: "../schemas/common.json#/$defs/scene_id" }
+    LinkId:
+      name: link_id
+      in: path
+      required: true
+      schema: { $ref: "../schemas/common.json#/$defs/link_id" }
     BackupId:
       name: backup_id
       in: path
@@ -2078,6 +2174,22 @@ components:
         created_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
         updated_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
 
+    LinkRecord:
+      type: object
+      required: [id, document, paused, created_at, updated_at]
+      properties:
+        id: { $ref: "../schemas/common.json#/$defs/link_id" }
+        document: { $ref: "../schemas/link.v1.json" }
+        paused: { type: boolean, description: "True after loop protection stopped the link; saving it again resumes it." }
+        problems:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string }
+              path: { type: string }
+        created_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
+        updated_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
     HelperRecord:
       type: object
       required: [entity_id, document, created_at, updated_at]

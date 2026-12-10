@@ -1,11 +1,11 @@
-# thin-home-assistant — Rule Format (automations, scenes, helpers)
+# thin-home-assistant — Rule Format (automations, scenes, helpers, links)
 
 | | |
 |---|---|
 | Status | Draft v0.1 (contract) |
 | Date | 2026-11-29 |
 | Related | [contracts.md](contracts.md) · [entity-model.md](entity-model.md) · [arch.md §7](arch.md#7-automation-engine) |
-| Machine-readable | [`schemas/automation.v1.json`](../schemas/automation.v1.json), [`schemas/scene.v1.json`](../schemas/scene.v1.json), [`schemas/helper.v1.json`](../schemas/helper.v1.json) |
+| Machine-readable | [`schemas/automation.v1.json`](../schemas/automation.v1.json), [`schemas/scene.v1.json`](../schemas/scene.v1.json), [`schemas/helper.v1.json`](../schemas/helper.v1.json), [`schemas/link.v1.json`](../schemas/link.v1.json) |
 
 This document defines what automation, scene and helper documents **mean**. The JSON Schemas define their **shape**. A valid document is one that passes its schema **and** the extra server checks listed here. Together they are contract items **C-2** and **C-3** ([versioning.md §2](versioning.md#2-the-public-contract)).
 
@@ -266,3 +266,40 @@ The server stores documents in their latest version and migrates old ones at sta
 ## 10. Reserved
 
 - **Automation templates** (FR-37, v1.x): a wrapper document with `$inputs` placeholders for entities. The top-level field names `template`, `inputs` and `$inputs` are reserved and are rejected by v1.0 servers.
+
+---
+
+## 11. Links (linked devices)
+
+A **link** keeps two or more devices in the same state, both ways. Typical uses: two wall switches for one light, a wall switch and a smart bulb, or a wireless button that toggles a lamp. A link is not an automation. It has no triggers, conditions or actions to edit; it is created on an entity page ("Link with…", "Control with a button…").
+
+```json
+{
+  "version": 1,
+  "name": "Entrance button 1 + lamp",
+  "entities": ["light.0x00158d0001a2b3c4_light", "switch.0xa4c138d9cd97950f_switch"],
+  "buttons": [{ "entity": "event.0x70c59cfffe3e5311_action", "event_type": "1_single" }]
+}
+```
+| Field | Rules |
+|---|---|
+| `version` | 1 |
+| `name` | 1–100 characters |
+| `entities` | 1–10 unique `light`, `switch` or `toggle` entities. They keep the same state. |
+| `buttons` | 0–10 `{entity, event_type}`: an `event` entity and one of its `event_types` (e.g. `1_single`). That press toggles the link. |
+
+A link has at least two members: two entities, or one entity and a button. Server checks beyond the schema: every entity exists and has the right domain, each `event_type` is one of the button's `event_types`, and an entity is in at most one link.
+
+**What is kept in sync:**
+- **On/off.** When a member turns on or off, every other member is turned on or off.
+- **Brightness, between dimmable lights.** When a dimmable light that is on changes its brightness, every other dimmable light in the link gets the same `brightness_pct`. A switch has no brightness: a switch turning on turns a bulb on at the bulb's own brightness.
+- Colour and colour temperature are not synced.
+
+**How it behaves:**
+- **No echo.** A member that already has the target state is not sent a command. When a commanded member reports its new state, nothing differs, so nothing is sent back.
+- **Settling.** For 2 s after the link sends a command to a member, that member's own reports don't drive the link (a light reports intermediate brightness during a transition).
+- **Unavailable members** are skipped (the core log notes it); they catch up the next time the link changes. Changes to or from `unavailable` and `unknown` never drive the link (as in §3.1).
+- **A button press** (§3.2: the button's `event` state changes with that `event_type`) toggles the link: if any available member is on, all turn off; otherwise all turn on. Missed presses are never replayed.
+- **Source.** Commands carry the source `link` and the link's ID, so the logbook shows what the link did.
+- **Loop protection** as in §6.3: more than 20 propagations in 10 s pause the link (it stays saved, and the API shows `paused: true`) until it is saved again or the core restarts.
+- **Broken references** as in §6.5: a member that no longer exists is listed in the link's `problems`; the link keeps working for the other members.

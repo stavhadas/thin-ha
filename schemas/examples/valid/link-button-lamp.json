@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "Entrance button 1 + lamp",
+  "entities": ["light.0x00158d0001a2b3c4_light"],
+  "buttons": [{ "entity": "event.0x70c59cfffe3e5311_action", "event_type": "1_single" }]
+}

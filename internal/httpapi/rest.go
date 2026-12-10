@@ -123,6 +123,8 @@ func EventJSON(ev state.Event) map[string]any {
 		out["entity"] = entityJSON(d)
 	case service.Device:
 		out["device"] = deviceJSON(d)
+	case service.Link:
+		out["link"] = linkJSON(d)
 	case map[string]any:
 		for k, v := range d {
 			if t, ok := v.(time.Time); ok {

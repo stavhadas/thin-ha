@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "name": "Hall switches",
+  "entities": ["switch.0xa4c138d9cd97950f_switch", "switch.0xa4c138eb2e690e22_switch", "light.0x00158d0001a2b3c4_light"]
+}

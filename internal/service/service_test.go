@@ -122,7 +122,10 @@ func start(t *testing.T) *rig {
 	}
 	r := &rig{ad: &fakeAdapter{status: adapter.Status{State: adapter.StatusReady}, devices: rigDevices(), events: make(chan adapter.Event, 64)},
 		clk: clock.NewFake(epoch), bus: state.NewBus()}
-	r.svc = New(Options{Registry: reg, States: state.New(r.clk, r.bus), Adapter: r.ad, Clock: r.clk})
+	r.svc = New(Options{Registry: reg, States: state.New(r.clk, r.bus), Adapter: r.ad, Clock: r.clk, Links: db})
+	if err := r.svc.LoadLinks(ctx); err != nil {
+		t.Fatal(err)
+	}
 	r.all = r.svc.SubscribeAll(1000)
 	rctx, cancel := context.WithCancel(ctx)
 	done := make(chan error, 1)

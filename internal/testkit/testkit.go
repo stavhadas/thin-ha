@@ -27,6 +27,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/clock"
 	"github.com/stavhadas/thin-ha/internal/history"
 	"github.com/stavhadas/thin-ha/internal/httpapi"
+	"github.com/stavhadas/thin-ha/internal/link"
 	"github.com/stavhadas/thin-ha/internal/registry"
 	"github.com/stavhadas/thin-ha/internal/service"
 	"github.com/stavhadas/thin-ha/internal/state"
@@ -125,7 +126,10 @@ func StartScenario(t testing.TB, scenario string) *Kit {
 	})
 	states := state.New(k.Clock, state.NewBus())
 	k.Service = service.New(service.Options{Registry: reg, States: states, Adapter: k.Adapter, Clock: k.Clock,
-		Settings: settings, History: db, FlushHistory: func(ctx context.Context) { k.History.Flush(ctx) }})
+		Settings: settings, History: db, Links: db, FlushHistory: func(ctx context.Context) { k.History.Flush(ctx) }})
+	if err := k.Service.LoadLinks(ctx); err != nil {
+		t.Fatal(err)
+	}
 	k.History = history.New(history.Options{Store: db, States: states, Entity: reg.Entity, Clock: k.Clock,
 		RetentionDays: func(ctx context.Context) (int, error) {
 			st, err := settings.Get(ctx)
@@ -149,6 +153,7 @@ func StartScenario(t testing.TB, scenario string) *Kit {
 	run("sim", k.Sim.Run)
 	run("service", k.Service.Run)
 	run("history", k.History.Run)
+	run("link", link.New(link.Options{Service: k.Service, Clock: k.Clock}).Run)
 
 	k.API = httpapi.New(httpapi.Options{Clock: k.Clock, Started: k.Clock.Now(), Service: k.Service})
 	srv := httptest.NewServer(k.API)

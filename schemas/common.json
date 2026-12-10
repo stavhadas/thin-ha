@@ -34,6 +34,7 @@
     "area_id":         { "type": "string", "pattern": "^area_[0-9A-HJKMNP-TV-Z]{26}$" },
     "automation_id":   { "type": "string", "pattern": "^aut_[0-9A-HJKMNP-TV-Z]{26}$" },
     "scene_id":        { "type": "string", "pattern": "^scn_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "link_id":         { "type": "string", "pattern": "^lnk_[0-9A-HJKMNP-TV-Z]{26}$" },
     "backup_id":       { "type": "string", "pattern": "^bkp_[0-9A-HJKMNP-TV-Z]{26}$" },
     "notification_id": { "type": "string", "pattern": "^ntf_[0-9A-HJKMNP-TV-Z]{26}$" },
     "operation_id":    { "type": "string", "pattern": "^op_[0-9A-HJKMNP-TV-Z]{26}$" },

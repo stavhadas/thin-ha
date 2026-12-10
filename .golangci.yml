@@ -82,7 +82,7 @@ linters:
     presets: [std-error-handling]
     rules:
       # GO-8 applies only to the packages that schedule or compare times.
-      - path-except: 'internal/(automation|scheduler|history|auth|update)/'
+      - path-except: 'internal/(automation|link|scheduler|history|auth|update)/'
         linters: [forbidigo]
 
 formatters:

@@ -110,6 +110,7 @@ Unknown types get `ok: false` with code `unknown_message_type`. The connection s
 |---|---|---|
 | `zigbee` | `adapter_status`, `permit_join`, `device_joined`, `device_interviewed`, `device_left` | admin |
 | `device` | `device_added`, `device_updated`, `device_removed` | any |
+| `link` | `link_added`, `link_updated`, `link_removed` | any |
 | `notification` | `notification` | any |
 | `automation_run` | `automation_run` | any |
 | `operation` | `operation` | admin |
@@ -139,6 +140,8 @@ All events have a `type`. Clients **must ignore event types they don't know**, a
 | `entity_removed` | `entity_id` |
 | `device_added` / `device_updated` | `device` (full device object, as in REST) |
 | `device_removed` | `device_id` |
+| `link_added` / `link_updated` | `link` (full link record, as in REST `LinkRecord`). `link_updated` is also sent when loop protection pauses a link. |
+| `link_removed` | `link_id` |
 | `adapter_status` | `adapter` (`zigbee`), `status` (`starting` \| `ready` \| `degraded` \| `down`), `reason`? |
 | `permit_join` | `open` (bool), `remaining` (seconds), `until` (timestamp or null). Sent when permit-join changes and every 5 s while it is open. |
 | `device_joined` | `device_id`, `at` |

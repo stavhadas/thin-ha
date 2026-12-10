@@ -77,6 +77,8 @@ func loadContract() (*Contract, error) {
 	c.compiler.DefaultDraft(jsonschema.Draft2020)
 	// The specs use ECMAScript patterns (lookahead), which Go's regexp lacks.
 	c.compiler.UseRegexpEngine(ecmaRegexp)
+	// The schemas refer to each other by their $id; load those from schemas/.
+	c.compiler.UseLoader(jsonschema.SchemeURLLoader{"file": jsonschema.FileLoader{}, "https": schemaLoader{dir: filepath.Join(repoRoot(), "schemas")}})
 	if err := c.compiler.AddResource(c.url, doc); err != nil {
 		return nil, err
 	}
@@ -239,4 +241,18 @@ func ecmaRegexp(s string) (jsonschema.Regexp, error) {
 		return nil, err
 	}
 	return ecma{re}, nil
+}
+
+// schemaIDPrefix is the base of the $id of every schema in schemas/.
+const schemaIDPrefix = "https://thin-ha.invalid/schemas/"
+
+// schemaLoader loads https://thin-ha.invalid/schemas/X from schemas/X.
+type schemaLoader struct{ dir string }
+
+func (l schemaLoader) Load(url string) (any, error) {
+	name, ok := strings.CutPrefix(url, schemaIDPrefix)
+	if !ok || strings.ContainsAny(name, `/\`) {
+		return nil, fmt.Errorf("CT-4: no schema at %s", url)
+	}
+	return jsonschema.FileLoader{}.Load("file://" + filepath.ToSlash(filepath.Join(l.dir, name)))
 }

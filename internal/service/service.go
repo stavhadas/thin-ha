@@ -36,6 +36,7 @@ const (
 var Topics = map[string][]string{
 	"zigbee": {EventAdapterStatus, EventPermitJoin, EventDeviceJoined, EventDeviceInterviewed, EventDeviceLeft},
 	"device": {EventDeviceAdded, EventDeviceUpdated, EventDeviceRemoved},
+	"link":   {EventLinkAdded, EventLinkUpdated, EventLinkRemoved},
 }
 
 // permitTick is how often a permit_join event repeats while pairing is open.
@@ -58,6 +59,8 @@ type Options struct {
 	// queries call it first, so they see what happened up to now even
 	// though the recorder writes only every few minutes (decision 0010).
 	FlushHistory func(ctx context.Context)
+	// Links keeps link documents; nil makes link edits fail.
+	Links LinkStore
 }
 
 // Service is the core's use-case layer. It is safe for concurrent use.
@@ -71,6 +74,10 @@ type Service struct {
 	settings *system.Manager
 	history  HistoryReader
 	flushH   func(ctx context.Context)
+	linkDB   LinkStore
+
+	linkMu sync.Mutex
+	links  map[string]*linkEntry
 
 	mu          sync.Mutex
 	known       map[string]bool // entity IDs already announced
@@ -84,7 +91,7 @@ func New(opts Options) *Service {
 		opts.Logger = slog.New(slog.DiscardHandler)
 	}
 	s := &Service{reg: opts.Registry, states: opts.States, ad: opts.Adapter, clk: opts.Clock, log: opts.Logger,
-		settings: opts.Settings, history: opts.History, flushH: opts.FlushHistory,
+		settings: opts.Settings, history: opts.History, flushH: opts.FlushHistory, linkDB: opts.Links, links: map[string]*linkEntry{},
 		known: map[string]bool{}, deviceAvail: map[string]bool{}}
 	for _, e := range s.reg.Entities() {
 		s.known[e.ID] = true

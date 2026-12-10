@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thin-ha.invalid/schemas/link.v1.json",
+  "title": "thin-HA link document, link format 1",
+  "description": "Linked devices: members keep the same on/off state (and brightness between dimmable lights); a button press toggles them. Semantics in docs/rule-format.md §11. A link needs at least two members in total: two entities, or one entity and a button.",
+  "type": "object",
+  "properties": {
+    "version": { "const": 1 },
+    "name": { "$ref": "common.json#/$defs/name" },
+    "entities": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+        "allOf": [
+          { "$ref": "common.json#/$defs/entity_id" },
+          { "pattern": "^(light|switch|toggle)\\." }
+        ]
+      }
+    },
+    "buttons": {
+      "type": "array",
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "properties": {
+          "entity": {
+            "allOf": [
+              { "$ref": "common.json#/$defs/entity_id" },
+              { "pattern": "^event\\." }
+            ]
+          },
+          "event_type": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "required": ["entity", "event_type"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["version", "name", "entities"],
+  "additionalProperties": false,
+  "if": { "properties": { "entities": { "maxItems": 1 } } },
+  "then": { "required": ["buttons"], "properties": { "buttons": { "minItems": 1 } } }
+}

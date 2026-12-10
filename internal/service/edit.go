@@ -216,6 +216,7 @@ func (s *Service) RemoveDevice(ctx context.Context, id string, force bool) error
 		s.states.Publish(state.Event{Type: EventEntityRemoved, EntityID: e, Data: map[string]any{"entity_id": e}})
 	}
 	s.states.Publish(state.Event{Type: EventDeviceRemoved, Data: map[string]any{"device_id": id}})
+	s.linksChanged(gone...)
 	s.log.Info("device removed", "device", id, "force", force)
 	return nil
 }

@@ -642,6 +642,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List linked-device groups */
+        get: operations["listLinks"];
+        put?: never;
+        /** Create a link */
+        post: operations["createLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/links/{link_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_id: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        /** Get a link */
+        get: operations["getLink"];
+        /** Replace a link document (also resumes a paused link) */
+        put: operations["replaceLink"];
+        post?: never;
+        /** Delete a link */
+        delete: operations["deleteLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/helpers": {
         parameters: {
             query?: never;
@@ -1311,6 +1350,18 @@ export interface components {
             created_at: components["schemas"]["timestamp"];
             updated_at: components["schemas"]["timestamp"];
         };
+        LinkRecord: {
+            id: components["schemas"]["link_id"];
+            document: components["schemas"]["link.v1"];
+            /** @description True after loop protection stopped the link; saving it again resumes it. */
+            paused: boolean;
+            problems?: {
+                code?: string;
+                path?: string;
+            }[];
+            created_at: components["schemas"]["timestamp"];
+            updated_at: components["schemas"]["timestamp"];
+        };
         HelperRecord: {
             entity_id: components["schemas"]["entity_id"];
             document: components["schemas"]["helper.v1"];
@@ -1937,6 +1988,21 @@ export interface components {
                 target: components["schemas"]["targeted"];
             };
         };
+        link_id: string;
+        /**
+         * thin-HA link document, link format 1
+         * @description Linked devices: members keep the same on/off state (and brightness between dimmable lights); a button press toggles them. Semantics in docs/rule-format.md §11. A link needs at least two members in total: two entities, or one entity and a button.
+         */
+        "link.v1": {
+            /** @constant */
+            version: 1;
+            name: components["schemas"]["name"];
+            entities: (components["schemas"]["entity_id"] & unknown)[];
+            buttons?: {
+                entity: components["schemas"]["entity_id"] & unknown;
+                event_type: string;
+            }[];
+        };
         helper_slug: string;
         "$defs-toggle": {
             /** @constant */
@@ -2105,6 +2171,7 @@ export interface components {
         EntityId: components["schemas"]["entity_id"];
         AutomationId: components["schemas"]["automation_id"];
         SceneId: components["schemas"]["scene_id"];
+        LinkId: components["schemas"]["link_id"];
         BackupId: components["schemas"]["backup_id"];
     };
     requestBodies: never;
@@ -3461,6 +3528,140 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    listLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        links: components["schemas"]["LinkRecord"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["link.v1"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkRecord"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_id: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    replaceLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag from the last read. Strongly recommended; a mismatch returns 412 `conflict`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                link_id: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["link.v1"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkRecord"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    deleteLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_id: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listHelpers: {
