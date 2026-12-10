@@ -139,10 +139,11 @@
   }
   .content {
     padding: 0 1rem 5rem;
-    transition: opacity 0.2s;
+    transition: filter 0.2s;
   }
+  /* Stale while the WebSocket is not open: greyed, but text keeps AA contrast (FE-6). */
   .stale {
-    opacity: 0.6;
+    filter: saturate(0.2);
   }
   .grid {
     display: grid;
