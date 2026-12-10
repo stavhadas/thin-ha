@@ -3,7 +3,6 @@
 package testkit_test
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"slices"
@@ -85,19 +84,9 @@ func TestLatencyAutomation(t *testing.T) {
 	k := testkit.StartScenario(t, "scenarios/rig-like.json")
 	k.Ready(7)
 	k.WaitState(sa, "off")
-	rules, errs, err := automation.Parse([]byte(`[{"version":1,"name":"A to B",
+	k.CreateAutomation(`{"version":1,"name":"A to B",
 	 "triggers":[{"type":"state","entity":"` + sa + `"}],
-	 "actions":[{"type":"command","entity":"` + sb + `","command":"toggle"}]}]`))
-	if err != nil || len(errs) > 0 {
-		t.Fatal(err, errs)
-	}
-	traces := make(chan automation.Trace, 1)
-	eng := automation.New(automation.Options{Service: k.Service, Clock: k.Clock, Rules: rules,
-		OnTrace: func(tr automation.Trace) { traces <- tr }})
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() { _ = eng.Run(ctx); close(done) }()
-	t.Cleanup(func() { cancel(); <-done })
+	 "actions":[{"type":"command","entity":"` + sb + `","command":"toggle"}]}`)
 
 	n := benchN()
 	samples := make([]time.Duration, 0, n)
@@ -109,18 +98,11 @@ func TestLatencyAutomation(t *testing.T) {
 		if err := k.Sim.Report(a, map[string]any{"state": state}); err != nil {
 			t.Fatal(err)
 		}
-		select {
-		case tr := <-traces:
-			if tr.Result != automation.ResultCompleted {
-				t.Fatalf("trace = %+v", tr)
-			}
-			samples = append(samples, time.Since(start))
-		case <-time.After(time.Second):
-			if i > 10 && len(samples) == 0 {
-				t.Fatal("the automation never ran")
-			}
-			// The engine may not have subscribed yet; report again.
+		tr := k.Trace()
+		if tr.Result != automation.ResultCompleted {
+			t.Fatalf("trace = %+v", tr)
 		}
+		samples = append(samples, time.Since(start))
 	}
 	report(t, "G-06", samples, 100*time.Millisecond)
 }

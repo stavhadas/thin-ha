@@ -23,6 +23,7 @@ import (
 
 	"github.com/stavhadas/thin-ha/internal/adapter"
 	"github.com/stavhadas/thin-ha/internal/adapter/z2m"
+	"github.com/stavhadas/thin-ha/internal/automation"
 	"github.com/stavhadas/thin-ha/internal/broker"
 	"github.com/stavhadas/thin-ha/internal/clock"
 	"github.com/stavhadas/thin-ha/internal/history"
@@ -60,6 +61,10 @@ type Kit struct {
 	Service *service.Service
 	API     *httpapi.Server
 	History *history.Recorder
+	// Automations is the engine; Traces receives every run's trace (it
+	// drops traces when nobody reads them).
+	Automations *automation.Engine
+	Traces      chan automation.Trace
 
 	settingsMu      sync.Mutex
 	settingsChanged []string
@@ -154,6 +159,15 @@ func StartScenario(t testing.TB, scenario string) *Kit {
 	run("service", k.Service.Run)
 	run("history", k.History.Run)
 	run("link", link.New(link.Options{Service: k.Service, Clock: k.Clock}).Run)
+	k.Traces = make(chan automation.Trace, 1000)
+	k.Automations = automation.New(automation.Options{Service: k.Service, Timers: db, Clock: k.Clock,
+		OnTrace: func(tr automation.Trace) {
+			select {
+			case k.Traces <- tr:
+			default:
+			}
+		}})
+	run("automation", k.Automations.Run)
 
 	k.API = httpapi.New(httpapi.Options{Clock: k.Clock, Started: k.Clock.Now(), Service: k.Service})
 	srv := httptest.NewServer(k.API)
@@ -252,6 +266,30 @@ func (k *Kit) FlushHistory(what string, cond func() bool) {
 
 // Contract returns the CT-4 validator.
 func (k *Kit) Contract() *Contract { return k.contract }
+
+// CreateAutomation saves an automation through the API, waits until the
+// engine has loaded it and returns its ID.
+func (k *Kit) CreateAutomation(doc string) string {
+	k.t.Helper()
+	var rec struct{ ID string }
+	if code := k.JSON(http.MethodPost, "/api/v1/automations", doc, &rec); code != http.StatusCreated {
+		k.t.Fatalf("testkit: creating an automation: %d", code)
+	}
+	k.Eventually("automation loaded", func() bool { return k.Automations.Has(rec.ID) })
+	return rec.ID
+}
+
+// Trace returns the next automation trace.
+func (k *Kit) Trace() automation.Trace {
+	k.t.Helper()
+	select {
+	case tr := <-k.Traces:
+		return tr
+	case <-time.After(5 * time.Second):
+		k.t.Fatal("testkit: no automation trace")
+	}
+	return automation.Trace{}
+}
 
 // Eventually polls cond (real time) until it holds.
 func (k *Kit) Eventually(what string, cond func() bool) {

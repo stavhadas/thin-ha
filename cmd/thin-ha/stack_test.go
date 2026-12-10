@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stavhadas/thin-ha/internal/automation"
 	"github.com/stavhadas/thin-ha/internal/clock"
 )
 
@@ -96,8 +95,8 @@ func TestServeSimulatorStack(t *testing.T) {
 	data := t.TempDir()
 	rule := `[{"version":1,"name":"r","triggers":[{"type":"state","entity":"light.0x00124b0000000001_light","to":"on"}],
 	 "actions":[{"type":"command","entity":"light.0x00124b0000000001_light","command":"turn_off"}]},
-	 {"version":1,"name":"later","triggers":[{"type":"time","at":"07:00"}],"actions":[{"type":"command","entity":"a.b","command":"x"}]}]`
-	if err := os.WriteFile(filepath.Join(data, automation.FileName), []byte(rule), 0o600); err != nil {
+	 {"version":1,"name":"later","triggers":[{"type":"time","at":"7am"}],"actions":[{"type":"command","entity":"a.b","command":"x"}]}]`
+	if err := os.WriteFile(filepath.Join(data, legacyAutomations), []byte(rule), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	c := startCore(t, config{mqttAddr: "127.0.0.1:0", simFile: "../../sim/scenarios/one-light.json", dataDir: data})
@@ -106,9 +105,15 @@ func TestServeSimulatorStack(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(data, "db", "thin-ha.db")); err != nil {
 		t.Fatal(err)
 	}
+	// The M1 rule file is imported once: the valid rule is saved, the
+	// other skipped, and the file renamed.
+	c.eventually("/api/v1/automations", `"name":"r"`)
 	logs := c.logs.String()
-	if !strings.Contains(logs, `"automations":1`) || !strings.Contains(logs, "automation skipped") {
+	if !strings.Contains(logs, `"imported":1`) || !strings.Contains(logs, `"skipped":1`) || !strings.Contains(logs, "automation not imported") {
 		t.Fatalf("logs: %s", logs)
+	}
+	if _, err := os.Stat(filepath.Join(data, legacyAutomations+".imported")); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -125,12 +130,12 @@ func TestServeSupervisesZ2M(t *testing.T) {
 
 func TestServeBrokenAutomationsFile(t *testing.T) {
 	data := t.TempDir()
-	if err := os.WriteFile(filepath.Join(data, automation.FileName), []byte(`{`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(data, legacyAutomations), []byte(`{`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	c := startCore(t, config{mqttAddr: "127.0.0.1:0", simFile: "../../sim/scenarios/one-light.json", dataDir: data})
 	c.eventually("/health", "ok")
-	if !strings.Contains(c.logs.String(), "automations not loaded") {
+	if !strings.Contains(c.logs.String(), "automations file not imported") {
 		t.Fatalf("logs: %s", c.logs)
 	}
 }

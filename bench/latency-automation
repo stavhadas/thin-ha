@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # G-06 CI proxy: device report on the broker → automation action
 # dispatched, p95 ≤ 100 ms over 1000 reports (internal/testkit latency
-# test, simulator, the M1 state-trigger → command path).
+# test, simulator, the full engine: an automation saved through the API).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source bench/lib.sh

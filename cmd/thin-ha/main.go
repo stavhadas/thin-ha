@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -28,6 +29,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/httpapi"
 	"github.com/stavhadas/thin-ha/internal/link"
 	"github.com/stavhadas/thin-ha/internal/registry"
+	"github.com/stavhadas/thin-ha/internal/scheduler"
 	"github.com/stavhadas/thin-ha/internal/service"
 	"github.com/stavhadas/thin-ha/internal/state"
 	"github.com/stavhadas/thin-ha/internal/store"
@@ -167,7 +169,6 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	if err != nil {
 		return err
 	}
-	rules := loadRules(filepath.Join(cfg.dataDir, automation.FileName), logger)
 
 	// 3. Broker. With the real Z2M, only Z2M's credentials may connect.
 	bopts := broker.Options{Addr: cfg.mqttAddr, Logger: logger.With("component", "broker")}
@@ -203,12 +204,23 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	// The supervisor is built here so that a Zigbee settings change can
 	// restart Z2M; it starts in step 6.
 	var sup *supervisor.Supervisor
-	onSettings := func(string) {}
+	var eng *automation.Engine
+	places := &placeCache{}
+	onSettings := func(section string) {
+		if section == "location" || section == "timezone" {
+			places.clear()
+			if eng != nil {
+				eng.Reschedule()
+			}
+		}
+	}
 	if scenario == nil {
 		sup = supervisor.New(supervisor.Options{Settings: db, Clock: clk, Logger: logger.With("component", "supervisor"),
 			Node: cfg.node, Z2MDir: cfg.z2mDir, DataDir: filepath.Join(cfg.dataDir, "z2m"), Port: cfg.port, Adapter: cfg.adapter,
 			BaseTopic: z2m.DefaultBaseTopic, MQTTServer: "mqtt://" + mq.Addr(), Credentials: creds, Status: ad.SetProcessStatus})
+		automationSettings := onSettings
 		onSettings = func(section string) {
+			automationSettings(section)
 			if section == "zigbee" {
 				logger.Info("zigbee settings changed")
 				sup.Restart()
@@ -221,8 +233,10 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	svc := service.New(service.Options{Registry: reg, States: states, Adapter: ad,
 		Clock: clk, Logger: logger.With("component", "service"), Settings: settings, History: db, DB: db, FlushHistory: func(ctx context.Context) { rec.Flush(ctx) }})
 	if err := svc.Load(ctx); err != nil {
-		logger.Warn("links, scenes or helpers not loaded", "err", err)
+		logger.Warn("links, scenes, helpers or automations not loaded", "err", err)
 	}
+	importAutomations(ctx, svc, filepath.Join(cfg.dataDir, legacyAutomations), logger)
+	places.settings = settings
 	// History: the last recorded states come back before anything reports.
 	rec = history.New(history.Options{Store: db, States: states, Entity: reg.Entity, Clock: clk,
 		Logger: logger.With("component", "history"),
@@ -234,7 +248,8 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 		logger.Warn("history not restored", "err", err)
 	}
 	start("history", rec.Run)
-	eng := automation.New(automation.Options{Service: svc, Clock: clk, Rules: rules, Logger: logger.With("component", "automation")})
+	eng = automation.New(automation.Options{Service: svc, Timers: db, Clock: clk, Place: places.get,
+		Logger: logger.With("component", "automation")})
 	links := link.New(link.Options{Service: svc, Clock: clk, Logger: logger.With("component", "link")})
 	start("adapter", ad.Run)
 	start("service", svc.Run)
@@ -268,7 +283,7 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 		start("supervisor", sup.Run)
 	}
 	logger.Info("started", "addr", ln.Addr().String(), "mqtt_addr", mq.Addr(), "version", version.String(),
-		"automations", len(rules), "simulator", scenario != nil)
+		"automations", len(svc.Automations()), "simulator", scenario != nil)
 
 	var failure error
 	select {
@@ -293,16 +308,62 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	return failure
 }
 
-// loadRules reads the automations file. A broken file or rule is logged and
+// legacyAutomations is the M1 rule file, imported once (decision 0011).
+const legacyAutomations = "automations.json"
+
+// importAutomations moves the automations of the M1 rule file into the
+// database and renames the file. A broken file or document is logged and
 // skipped: the hub keeps running without it.
-func loadRules(path string, logger *slog.Logger) []automation.Rule {
-	rules, errs, err := automation.LoadFile(path)
+func importAutomations(ctx context.Context, svc *service.Service, path string, logger *slog.Logger) {
+	data, err := store.TakeLegacyFile(path)
+	if err != nil || data == nil {
+		if err != nil {
+			logger.Error("automations file not imported", "path", path, "err", err)
+		}
+		return
+	}
+	var docs []json.RawMessage
+	if err := json.Unmarshal(data, &docs); err != nil {
+		logger.Error("automations file not imported", "path", path, "err", err)
+		return
+	}
+	n := svc.ImportAutomations(ctx, docs)
+	logger.Info("automations file imported", "path", path, "imported", n, "skipped", len(docs)-n)
+}
+
+// placeCache keeps the timezone and location of the settings for the
+// automation engine; a settings change clears it.
+type placeCache struct {
+	settings *system.Manager
+	mu       sync.Mutex
+	place    *scheduler.Place
+}
+
+func (c *placeCache) clear() {
+	c.mu.Lock()
+	c.place = nil
+	c.mu.Unlock()
+}
+
+func (c *placeCache) get() scheduler.Place {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.place != nil {
+		return *c.place
+	}
+	p := scheduler.Place{Loc: time.UTC}
+	if c.settings == nil {
+		return p
+	}
+	st, err := c.settings.Get(context.Background())
 	if err != nil {
-		logger.Error("automations not loaded", "path", path, "err", err)
-		return nil
+		return p // not cached: the next call tries again
 	}
-	for _, e := range errs {
-		logger.Warn("automation skipped", "err", e)
+	if loc, err := time.LoadLocation(st.Timezone); err == nil {
+		p.Loc = loc
 	}
-	return rules
+	p.Lat, p.Lon = st.Location.Latitude, st.Location.Longitude
+	p.Has = p.Lat != 0 || p.Lon != 0
+	c.place = &p
+	return p
 }

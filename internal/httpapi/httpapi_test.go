@@ -59,8 +59,8 @@ func TestRoutesAndUI(t *testing.T) {
 	s := New(Options{Clock: clock.NewFake(time.Time{}), UI: ui})
 
 	routes := s.Routes()
-	if len(routes) != 44 {
-		t.Fatalf("Routes() has %d entries, want 44", len(routes))
+	if len(routes) != 53 {
+		t.Fatalf("Routes() has %d entries, want 53", len(routes))
 	}
 	if r := routes[0]; r.Method != http.MethodGet || r.Path != "/health" || r.Role != RolePublic || !r.API {
 		t.Fatalf("routes[0] = %+v", r)

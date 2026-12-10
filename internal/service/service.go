@@ -35,10 +35,11 @@ const (
 
 // Topics of subscribe_events (ws-protocol §3.2) and the events in each.
 var Topics = map[string][]string{
-	"zigbee":       {EventAdapterStatus, EventPermitJoin, EventDeviceJoined, EventDeviceInterviewed, EventDeviceLeft},
-	"device":       {EventDeviceAdded, EventDeviceUpdated, EventDeviceRemoved},
-	"link":         {EventLinkAdded, EventLinkUpdated, EventLinkRemoved},
-	"notification": {EventNotification},
+	"zigbee":         {EventAdapterStatus, EventPermitJoin, EventDeviceJoined, EventDeviceInterviewed, EventDeviceLeft},
+	"device":         {EventDeviceAdded, EventDeviceUpdated, EventDeviceRemoved},
+	"link":           {EventLinkAdded, EventLinkUpdated, EventLinkRemoved},
+	"notification":   {EventNotification},
+	"automation_run": {EventAutomationRun},
 }
 
 // permitTick is how often a permit_join event repeats while pairing is open.
@@ -84,6 +85,7 @@ type Service struct {
 
 	helpers helpers
 	scenes  scenes
+	autos   automations
 
 	mu          sync.Mutex
 	known       map[string]bool // entity IDs already announced
@@ -99,6 +101,7 @@ func New(opts Options) *Service {
 	s := &Service{reg: opts.Registry, states: opts.States, ad: opts.Adapter, clk: opts.Clock, log: opts.Logger,
 		settings: opts.Settings, history: opts.History, flushH: opts.FlushHistory, db: opts.DB, links: map[string]*linkEntry{},
 		helpers: helpers{all: map[string]*helperRun{}}, scenes: scenes{all: map[string]store.DocRow{}},
+		autos: automations{all: map[string]store.DocRow{}, traces: map[string]json.RawMessage{}},
 		known: map[string]bool{}, deviceAvail: map[string]bool{}}
 	for _, e := range s.reg.Entities() {
 		if e.DeviceID == "" {
@@ -110,10 +113,10 @@ func New(opts Options) *Service {
 	return s
 }
 
-// Load reads the saved links, scenes and helpers, restoring the helpers'
-// states. Call it once before serving.
+// Load reads the saved links, scenes, helpers and automations, restoring
+// the helpers' states. Call it once before serving.
 func (s *Service) Load(ctx context.Context) error {
-	for _, load := range []func(context.Context) error{s.LoadLinks, s.LoadScenes, s.LoadHelpers} {
+	for _, load := range []func(context.Context) error{s.LoadLinks, s.LoadScenes, s.LoadHelpers, s.LoadAutomations} {
 		if err := load(ctx); err != nil {
 			return err
 		}

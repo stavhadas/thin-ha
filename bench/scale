@@ -33,7 +33,7 @@ light=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])[0]["actions"]
 
 port=$(free_port)
 CORE_DATA=$(mktemp -d)
-echo "$rules" >"$CORE_DATA/automations.json"
+echo "$rules" >"$CORE_DATA/automations.json" # imported at start (decision 0011)
 "$BIN" serve --http "127.0.0.1:$port" --mqtt 127.0.0.1:0 --data "$CORE_DATA" --sim "$SCENARIO" 2>/dev/null &
 CORE_PID=$!
 trap 'kill -TERM "$CORE_PID" 2>/dev/null; wait "$CORE_PID" 2>/dev/null; rm -rf "$CORE_DATA"' EXIT

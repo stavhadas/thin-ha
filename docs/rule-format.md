@@ -11,7 +11,7 @@ This document defines what automation, scene and helper documents **mean**. The 
 
 The format is **declarative**. There are no templates, no expressions and no scripting (AC-06). The visual editor (FR-30) reads and writes exactly this format.
 
-> **Implemented so far (M1).** The core reads automations from `automations.json` in its data directory at startup: a JSON array of automation documents. It runs `state` triggers (`entity`, `from`, `to`) and `command` actions (`entity`, `command`, `params`, `continue_on_error`). A document that uses anything else, such as conditions, `for`, `attribute` or other trigger and action types, is skipped with a log line. The engine runs actions one at a time as events arrive, so `single` and `restart` behave alike for now. Loop protection (§6.3) applies. The automations API and editor arrive in M2.
+> **Implemented (M2).** Every trigger, condition and action type in this document runs, with run modes, restarts (§6.2), loop protection and traces. Automations are saved through the API ([contracts.md §3](contracts.md#3-rest-api)). The M1 rule file `automations.json` in the data directory, if present, is imported once at startup and renamed `automations.json.imported` ([decision 0011](decisions/0011-automations-next.md)); a document that names an entity or scene that doesn't exist is imported with that problem (§6.5), any other invalid document is skipped with a log line.
 
 ---
 
@@ -177,7 +177,7 @@ Actions run in order. Each one starts when the previous one has finished. Every 
 - Triggers that would have fired while thin-HA was not running are not fired later.
 
 ### 6.3 Loop protection
-If one automation starts more than **20 runs in 10 seconds**, it is automatically disabled (`enabled: false`). A notification and a log entry are created, and the user has to turn it on again.
+If one automation starts more than **20 runs in 10 seconds**, it is automatically disabled (`enabled: false`). A notification and a log entry are created, and the user has to turn it on again. Manual runs (§6.6) don't count, and saving the automation (turning it on again included) starts a new 10-second window.
 
 ### 6.4 Traces
 Each automation keeps the trace of its **last run** (FR-35). It is returned by `GET /api/v1/automations/{id}/trace`. It is read-only and part of the API contract:
@@ -194,7 +194,12 @@ Each automation keeps the trace of its **last run** (FR-35). It is returned by `
   "notes": []
 }
 ```
-`result` is one of `completed`, `conditions_failed`, `stopped_on_error`, `wait_timeout`, `cancelled_by_restart_mode`, `dropped_after_restart`, `skipped_already_running`, `disabled_by_loop_protection`. Clients must accept values not in this list. `path` is a JSON pointer–style path into the document (`actions/2/then/0`).
+`result` is one of `completed`, `conditions_failed`, `stopped_on_error`, `wait_timeout`, `cancelled_by_restart_mode`, `dropped_after_restart`, `skipped_already_running`, `disabled_by_loop_protection`, `cancelled_by_delete`. Clients must accept values not in this list.
+
+- A step's `result` is `ok`, the error code of a failed `command`, `scene` or `notify` (with `error`), `timeout` for a `wait` that timed out, and for an `if` the branch taken: `then`, `else`, or `none` when the conditions are false and there is no `else`.
+- `trigger.at` is when the trigger fired: the end of the `for` period, or the scheduled time of a `time` or `sun` trigger.
+- Conditions are listed up to the first one that is false.
+- A run that continued after a restart (§6.2) has the note `resumed_after_restart`, and its steps start at the delay or wait it resumed. `path` is a JSON pointer–style path into the document (`actions/2/then/0`).
 
 ### 6.5 Broken references
 If an entity or scene used by a saved automation is deleted, the automation stays enabled. Triggers on the missing entity never fire, conditions on it are `false`, and actions on it fail with `entity_not_found`. The UI marks the automation as needing attention, and the API reports it in the automation's `problems` list.
