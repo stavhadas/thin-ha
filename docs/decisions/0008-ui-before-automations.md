@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Accepted |
+| Status | Accepted; the order is partly superseded by [0011](0011-automations-next.md) |
 | Date | 2026-12-09 |
 | Changes | [roadmap.md](../roadmap.md) §1, §2, §4 |
 | Related | [0006](0006-m1-scope-adjustments.md) · roadmap §5 |
