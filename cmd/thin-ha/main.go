@@ -219,9 +219,9 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	settings := system.NewManager(db, onSettings)
 	var rec *history.Recorder
 	svc := service.New(service.Options{Registry: reg, States: states, Adapter: ad,
-		Clock: clk, Logger: logger.With("component", "service"), Settings: settings, History: db, Links: db, FlushHistory: func(ctx context.Context) { rec.Flush(ctx) }})
-	if err := svc.LoadLinks(ctx); err != nil {
-		logger.Warn("links not loaded", "err", err)
+		Clock: clk, Logger: logger.With("component", "service"), Settings: settings, History: db, DB: db, FlushHistory: func(ctx context.Context) { rec.Flush(ctx) }})
+	if err := svc.Load(ctx); err != nil {
+		logger.Warn("links, scenes or helpers not loaded", "err", err)
 	}
 	// History: the last recorded states come back before anything reports.
 	rec = history.New(history.Options{Store: db, States: states, Entity: reg.Entity, Clock: clk,

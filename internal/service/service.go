@@ -17,6 +17,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/clock"
 	"github.com/stavhadas/thin-ha/internal/registry"
 	"github.com/stavhadas/thin-ha/internal/state"
+	"github.com/stavhadas/thin-ha/internal/store"
 	"github.com/stavhadas/thin-ha/internal/system"
 )
 
@@ -34,9 +35,10 @@ const (
 
 // Topics of subscribe_events (ws-protocol §3.2) and the events in each.
 var Topics = map[string][]string{
-	"zigbee": {EventAdapterStatus, EventPermitJoin, EventDeviceJoined, EventDeviceInterviewed, EventDeviceLeft},
-	"device": {EventDeviceAdded, EventDeviceUpdated, EventDeviceRemoved},
-	"link":   {EventLinkAdded, EventLinkUpdated, EventLinkRemoved},
+	"zigbee":       {EventAdapterStatus, EventPermitJoin, EventDeviceJoined, EventDeviceInterviewed, EventDeviceLeft},
+	"device":       {EventDeviceAdded, EventDeviceUpdated, EventDeviceRemoved},
+	"link":         {EventLinkAdded, EventLinkUpdated, EventLinkRemoved},
+	"notification": {EventNotification},
 }
 
 // permitTick is how often a permit_join event repeats while pairing is open.
@@ -59,8 +61,9 @@ type Options struct {
 	// queries call it first, so they see what happened up to now even
 	// though the recorder writes only every few minutes (decision 0010).
 	FlushHistory func(ctx context.Context)
-	// Links keeps link documents; nil makes link edits fail.
-	Links LinkStore
+	// DB keeps links, scenes, helpers, automations, traces and
+	// notifications; nil makes their edits fail.
+	DB *store.DB
 }
 
 // Service is the core's use-case layer. It is safe for concurrent use.
@@ -74,10 +77,13 @@ type Service struct {
 	settings *system.Manager
 	history  HistoryReader
 	flushH   func(ctx context.Context)
-	linkDB   LinkStore
+	db       *store.DB
 
 	linkMu sync.Mutex
 	links  map[string]*linkEntry
+
+	helpers helpers
+	scenes  scenes
 
 	mu          sync.Mutex
 	known       map[string]bool // entity IDs already announced
@@ -91,13 +97,28 @@ func New(opts Options) *Service {
 		opts.Logger = slog.New(slog.DiscardHandler)
 	}
 	s := &Service{reg: opts.Registry, states: opts.States, ad: opts.Adapter, clk: opts.Clock, log: opts.Logger,
-		settings: opts.Settings, history: opts.History, flushH: opts.FlushHistory, linkDB: opts.Links, links: map[string]*linkEntry{},
+		settings: opts.Settings, history: opts.History, flushH: opts.FlushHistory, db: opts.DB, links: map[string]*linkEntry{},
+		helpers: helpers{all: map[string]*helperRun{}}, scenes: scenes{all: map[string]store.DocRow{}},
 		known: map[string]bool{}, deviceAvail: map[string]bool{}}
 	for _, e := range s.reg.Entities() {
+		if e.DeviceID == "" {
+			continue // a helper's: LoadHelpers adds it
+		}
 		s.known[e.ID] = true
 		s.states.EnsureWith(e.ID, false, capabilities(e.Capabilities)) // unavailable until the adapter is ready
 	}
 	return s
+}
+
+// Load reads the saved links, scenes and helpers, restoring the helpers'
+// states. Call it once before serving.
+func (s *Service) Load(ctx context.Context) error {
+	for _, load := range []func(context.Context) error{s.LoadLinks, s.LoadScenes, s.LoadHelpers} {
+		if err := load(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Run applies adapter events until the adapter's event channel closes or
@@ -176,6 +197,9 @@ func (s *Service) reconcile(ctx context.Context) error {
 		}
 	}
 	for _, e := range s.reg.Entities() {
+		if e.DeviceID == "" {
+			continue // helpers are not the adapter's
+		}
 		s.mu.Lock()
 		isNew := !s.known[e.ID]
 		s.known[e.ID] = true
@@ -229,7 +253,11 @@ func (s *Service) entityFor(deviceID, key string) (string, bool) {
 
 // available decides an entity's availability: the adapter is ready, the
 // device is on the network and online, and it still reports the entity.
+// Entities of no device (helpers) are always available.
 func (s *Service) available(e registry.Entity) bool {
+	if e.DeviceID == "" {
+		return true
+	}
 	if e.Missing || s.ad.Status().State != adapter.StatusReady {
 		return false
 	}

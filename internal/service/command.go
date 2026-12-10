@@ -34,6 +34,13 @@ func (s *Service) Command(ctx context.Context, entityID, name string, params map
 	if err != nil {
 		return Accepted{}, err
 	}
+	if e.DeviceID == "" {
+		if err := s.helperCommand(ctx, entityID, name, params); err != nil {
+			return Accepted{}, err
+		}
+		s.publishCommand(ctx, entityID, name, params)
+		return Accepted{At: s.clk.Now(), Notes: notes}, nil
+	}
 	if st, _ := s.states.Get(entityID); !st.Available {
 		if s.ad.Status().State != adapter.StatusReady {
 			return Accepted{}, errorf(CodeAdapterUnavailable, "the Zigbee adapter is not ready")
@@ -43,9 +50,7 @@ func (s *Service) Command(ctx context.Context, entityID, name string, params map
 	err = s.ad.Command(ctx, adapter.Command{DeviceID: e.DeviceID, Key: e.Property, Name: name, Params: params})
 	switch {
 	case err == nil:
-		src := SourceOf(ctx)
-		s.states.Publish(state.Event{Type: EventCommand, EntityID: entityID,
-			Data: map[string]any{"command": name, "params": params, "source": map[string]any{"kind": src.Kind, "id": src.ID}}})
+		s.publishCommand(ctx, entityID, name, params)
 		return Accepted{At: s.clk.Now(), Notes: notes}, nil
 	case errors.Is(err, adapter.ErrNotSupported):
 		return Accepted{}, &Error{Code: CodeNotSupported, Detail: fmt.Sprintf("%s can't do %s with these params", entityID, name), Err: err}
@@ -55,6 +60,13 @@ func (s *Service) Command(ctx context.Context, entityID, name string, params map
 		return Accepted{}, &Error{Code: CodeAdapterUnavailable, Detail: "the Zigbee adapter is not ready", Err: err}
 	}
 	return Accepted{}, &Error{Code: CodeInternal, Detail: "command failed", Err: err}
+}
+
+// publishCommand records a sent command for the logbook.
+func (s *Service) publishCommand(ctx context.Context, entityID, name string, params map[string]any) {
+	src := SourceOf(ctx)
+	s.states.Publish(state.Event{Type: EventCommand, EntityID: entityID,
+		Data: map[string]any{"command": name, "params": params, "source": map[string]any{"kind": src.Kind, "id": src.ID}}})
 }
 
 // validate checks a command against its domain (schemas/command.v1.json)

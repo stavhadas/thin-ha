@@ -134,8 +134,8 @@ func (r *Recorder) Restore(ctx context.Context) error {
 	defer r.mu.Unlock()
 	n := 0
 	for _, row := range rows {
-		if _, ok := r.opts.Entity(row.EntityID); !ok {
-			continue
+		if e, ok := r.opts.Entity(row.EntityID); !ok || e.DeviceID == "" {
+			continue // gone, or a helper, which restores its own state
 		}
 		var v any
 		if err := json.Unmarshal(row.State, &v); err != nil || v == unavailable || v == state.Unknown {

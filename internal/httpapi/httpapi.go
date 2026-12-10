@@ -71,6 +71,7 @@ func New(opts Options) *Server {
 	s.addREST()
 	s.addEdits()
 	s.addLinks()
+	s.addScenes()
 	s.addSettings()
 	s.addHistory()
 	s.addWS()

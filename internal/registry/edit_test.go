@@ -135,3 +135,55 @@ func TestEdits(t *testing.T) {
 		t.Fatalf("re-pair = %v, %v", ch, err)
 	}
 }
+
+func TestLocalEntities(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "r.db")
+	r, err := Open(ctx, openDB(t, path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Sync(ctx, "zigbee", []DeviceSpec{switchSpec()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.AddLocalEntity(ctx, Entity{ID: "switch." + ieee + "_switch_left", Domain: "toggle"}); !errors.Is(err, ErrIDTaken) {
+		t.Fatalf("taken = %v", err)
+	}
+	if err := r.AddLocalEntity(ctx, Entity{ID: "toggle.guests", Domain: "toggle", Property: "guests", Name: "Guests"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.UpdateEntity(ctx, "toggle.guests", EntityPatch{Favorite: ptr(true)}); err != nil {
+		t.Fatal(err)
+	}
+	// Renaming keeps the user's settings.
+	if err := r.AddLocalEntity(ctx, Entity{ID: "toggle.guests", Domain: "toggle", Property: "guests", Name: "Visitors"}); err != nil {
+		t.Fatal(err)
+	}
+	r2, err := Open(ctx, openDB(t, path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, ok := r2.Entity("toggle.guests")
+	if !ok || e.Name != "Visitors" || !e.Favorite || e.DeviceID != "" || string(e.Capabilities) != "{}" {
+		t.Fatalf("reloaded = %+v", e)
+	}
+	if ids := r2.EntityIDs(""); !slices.Equal(ids, []string{"toggle.guests"}) {
+		t.Fatalf("local ids = %v", ids)
+	}
+	if err := r2.RemoveLocalEntity(ctx, "switch."+ieee+"_switch_left"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("remove device entity = %v", err)
+	}
+	if err := r2.RemoveLocalEntity(ctx, "toggle.guests"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r2.RemoveLocalEntity(ctx, "toggle.guests"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("remove twice = %v", err)
+	}
+	r3, err := Open(ctx, openDB(t, path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := r3.Entity("toggle.guests"); ok {
+		t.Fatal("entity survived its removal")
+	}
+}

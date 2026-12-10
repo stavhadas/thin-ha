@@ -186,7 +186,7 @@ Button presses and other momentary actions. An event is something that happens, 
 |---|---|
 | **States** | `idle`, `active`, `paused` |
 | **Attributes** | `duration` (duration string of the current or last run) · `remaining` (duration string, when active or paused) · `finishes_at` (timestamp, when active) |
-| **Commands** | `start` {`duration`?, defaults to the configured `default_duration`; starting an active timer restarts it} · `pause` · `cancel` |
+| **Commands** | `start` {`duration`?, defaults to the configured `default_duration`; starting an active timer restarts it; `start` without `duration` resumes a paused timer} · `pause` · `cancel` |
 | **Events** | Fires `finished` (it ran out) or `cancelled`. Use the `event` trigger with `event_type` ([rule-format.md §3.2](rule-format.md#32-event)). |
 
 ### 4.11 Command results

@@ -2,6 +2,7 @@ package registry
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -14,6 +15,7 @@ var (
 	ErrNotFound     = errors.New("registry: not found")
 	ErrUnknownArea  = errors.New("registry: unknown area")
 	ErrInvalidOrder = errors.New("registry: the order must list every area exactly once")
+	ErrIDTaken      = errors.New("registry: a device entity has that ID")
 )
 
 // DevicePatch changes a device's user fields; nil fields are kept.
@@ -226,4 +228,41 @@ func set[T any](dst *T, v *T) {
 	if v != nil {
 		*dst = *v
 	}
+}
+
+// AddLocalEntity adds or renames an entity that belongs to no device, such
+// as a helper's (rule-format §8). Its ID is the caller's.
+func (r *Registry) AddLocalEntity(ctx context.Context, e Entity) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if cur, ok := r.entities[e.ID]; ok && cur.DeviceID != "" {
+		return ErrIDTaken
+	}
+	e.DeviceID, e.Missing, e.Name = "", false, truncate(e.Name)
+	if len(e.Capabilities) == 0 {
+		e.Capabilities = json.RawMessage(`{}`)
+	}
+	if cur, ok := r.entities[e.ID]; ok { // keep the user's settings
+		e.AreaID, e.Icon, e.Hidden, e.Favorite = cur.AreaID, cur.Icon, cur.Hidden, cur.Favorite
+	}
+	if err := r.db.SaveLocalEntity(ctx, toEntityRow(e)); err != nil {
+		return err
+	}
+	r.entities[e.ID] = e
+	return nil
+}
+
+// RemoveLocalEntity deletes an entity that belongs to no device.
+func (r *Registry) RemoveLocalEntity(ctx context.Context, id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	e, ok := r.entities[id]
+	if !ok || e.DeviceID != "" {
+		return ErrNotFound
+	}
+	if err := r.db.DeleteLocalEntity(ctx, id); err != nil {
+		return err
+	}
+	delete(r.entities, id)
+	return nil
 }

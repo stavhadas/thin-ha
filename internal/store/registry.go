@@ -148,3 +148,22 @@ func null(s string) any {
 	}
 	return s
 }
+
+// SaveLocalEntity inserts or updates an entity that belongs to no device,
+// such as a helper's. On update only its name and capabilities change.
+func (db *DB) SaveLocalEntity(ctx context.Context, e EntityRow) error {
+	caps := e.Capabilities
+	if len(caps) == 0 {
+		caps = json.RawMessage(`{}`)
+	}
+	return db.exec(ctx, "saving entity "+e.ID, `INSERT INTO entities
+		(id, device_id, domain, property, name, area_id, icon, hidden, favorite, device_class, capabilities)
+		VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET name = excluded.name, capabilities = excluded.capabilities`,
+		e.ID, e.Domain, e.Property, e.Name, null(e.AreaID), null(e.Icon), e.Hidden, e.Favorite, null(e.DeviceClass), string(caps))
+}
+
+// DeleteLocalEntity deletes an entity that belongs to no device.
+func (db *DB) DeleteLocalEntity(ctx context.Context, id string) error {
+	return db.exec(ctx, "deleting entity "+id, `DELETE FROM entities WHERE id = ? AND device_id IS NULL`, id)
+}

@@ -29,13 +29,6 @@ const (
 // LinkDomains are the domains a link keeps in sync (rule-format §11).
 var LinkDomains = []string{"light", "switch", "toggle"}
 
-// LinkStore keeps link documents (internal/store).
-type LinkStore interface {
-	Docs(ctx context.Context, k store.DocKind) ([]store.DocRow, error)
-	PutDoc(ctx context.Context, k store.DocKind, r store.DocRow) error
-	DeleteDoc(ctx context.Context, k store.DocKind, id string) error
-}
-
 // LinkDoc is a link document (schemas/link.v1.json).
 type LinkDoc struct {
 	Version  int          `json:"version"`
@@ -74,10 +67,10 @@ type linkEntry struct {
 
 // LoadLinks reads the saved links. Call it once before serving.
 func (s *Service) LoadLinks(ctx context.Context) error {
-	if s.linkDB == nil {
+	if s.db == nil {
 		return nil
 	}
-	rows, err := s.linkDB.Docs(ctx, store.Links)
+	rows, err := s.db.Docs(ctx, store.Links)
 	if err != nil {
 		return err
 	}
@@ -147,7 +140,7 @@ func (s *Service) saveLink(ctx context.Context, id string, d LinkDoc) (Link, err
 	if err := requireAdmin(ctx); err != nil {
 		return Link{}, err
 	}
-	if s.linkDB == nil {
+	if s.db == nil {
 		return Link{}, errorf(CodeInternal, "links are not available")
 	}
 	s.linkMu.Lock()
@@ -169,7 +162,7 @@ func (s *Service) saveLink(ctx context.Context, id string, d LinkDoc) (Link, err
 		return Link{}, err
 	}
 	row.Doc, _ = json.Marshal(d) // a LinkDoc always marshals
-	if err := s.linkDB.PutDoc(ctx, store.Links, row); err != nil {
+	if err := s.db.PutDoc(ctx, store.Links, row); err != nil {
 		return Link{}, &Error{Code: CodeInternal, Detail: "saving the link failed", Err: err}
 	}
 	s.links[row.ID] = &linkEntry{row: row, doc: d}
@@ -183,7 +176,7 @@ func (s *Service) DeleteLink(ctx context.Context, id string) error {
 	if err := requireAdmin(ctx); err != nil {
 		return err
 	}
-	if s.linkDB == nil {
+	if s.db == nil {
 		return errorf(CodeInternal, "links are not available")
 	}
 	s.linkMu.Lock()
@@ -191,7 +184,7 @@ func (s *Service) DeleteLink(ctx context.Context, id string) error {
 	if _, ok := s.links[id]; !ok {
 		return errorf(CodeNotFound, "no such link")
 	}
-	if err := s.linkDB.DeleteDoc(ctx, store.Links, id); err != nil {
+	if err := s.db.DeleteDoc(ctx, store.Links, id); err != nil {
 		return &Error{Code: CodeInternal, Detail: "deleting the link failed", Err: err}
 	}
 	delete(s.links, id)

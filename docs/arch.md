@@ -132,11 +132,11 @@ Only `/var/lib/thin-ha` is writable by the service (G-07, NFR-06). At most 2 rel
                        │ └────┬────┘   events     └────┬────┘               └─────┬─────┘  │
                        │      │                        │ events                   │inline  │
                        │      ▼                        ▼                          │client  │
-                       │ registry   scene   helper  automation ◄── scheduler      ▼        │
+                       │ registry   rules   link    automation ◄── scheduler      ▼        │
                        │      │        │       │        │                     ┌────────┐   │
                        │      └────────┴───────┴────────┴──► store (SQLite) ◄─│ broker │   │
                        │                       history ────► (batched)        └───┬────┘   │
-                       │ backup · update · system · notify · supervisor · web     │        │
+                       │ backup · update · system · supervisor · web              │        │
                        └──────────────────────────────────────────────────────────┼────────┘
                                                                          MQTT     │
                                                                      zigbee2mqtt ◄┘
@@ -148,7 +148,7 @@ Only `/var/lib/thin-ha` is writable by the service (G-07, NFR-06). At most 2 rel
 | `cmd/thin-ha` | Entry point, subcommands, wiring, startup order | G-04 |
 | `internal/httpapi` | REST routes `/api/v1/*`, WebSocket `/api/v1/ws`, static UI, `/health` | FR-100–102, FR-23 |
 | `internal/auth` | Users, roles, sessions, API tokens, login rate limiting, CSRF checks | FR-60–65 |
-| `internal/service` | Use cases called by the API (pair, rename, run automation, apply scene, …). Checks permissions. | — |
+| `internal/service` | Use cases called by the API (pair, rename, run automation, …). Checks permissions. Also scenes (capture, apply), toggle and timer helpers (they appear as normal entities) and the notification inbox ([decision 0012](decisions/0012-scenes-helpers-inbox-in-service.md)) | FR-26, FR-40–42 |
 | `internal/registry` | Areas, devices, entities (create/update/delete, naming, area assignment, visibility) | FR-04, FR-10–12 |
 | `internal/state` | In-memory current state of all entities; **event bus** (in-process pub/sub) | FR-23, G-05, G-06 |
 | `internal/adapter` | The `Adapter` interface and shared types (AC-04) | AC-04 |
@@ -159,10 +159,7 @@ Only `/var/lib/thin-ha` is writable by the service (G-07, NFR-06). At most 2 rel
 | `internal/automation` | Rule model, validation, trigger index, condition evaluator, action runner, run modes, traces | FR-30–36 |
 | `internal/link` | Linked devices: keeps link members in the same on/off state and brightness, toggles them on a button press (rule-format §11) | FR-30 |
 | `internal/scheduler` | Time, sun and delay timers; persistent pending timers; restored after restart | FR-31, FR-36, FR-42 |
-| `internal/scene` | Capture and apply scenes | FR-40 |
-| `internal/helper` | Toggle and timer helpers (they appear as normal entities) | FR-41, FR-42 |
 | `internal/history` | Recorder: coalescing, throttling, batched writes, retention purge, queries | FR-50–52, G-07 |
-| `internal/notify` | In-app notification inbox (Web Push sender in v1.x) | FR-26, FR-27 |
 | `internal/store` | SQLite connection, pragmas, migrations, transactions, `VACUUM INTO` snapshots | AC-03, AC-05, G-10 |
 | `internal/backup` | Create, verify and restore backup archives; scheduled backups; retention | FR-80–83, G-20 |
 | `internal/update` | Check for, download, verify, install and roll back releases | FR-90–93, G-21 |
@@ -522,9 +519,9 @@ On SIGTERM (normal stop or update), the recorder flushes before exiting. On a po
 |---|---|
 | FR-01–06 (Zigbee) | `adapter/z2m`, `supervisor`, `broker`, `registry`, `backup` |
 | FR-10–12 (data model) | `registry`, `state`, `store` |
-| FR-20–26 (UI) | `web`, `httpapi` (WS), `state`, `notify`, `history` |
+| FR-20–26 (UI) | `web`, `httpapi` (WS), `state`, `service` (inbox), `history` |
 | FR-30–36 (automations) | `automation`, `scheduler`, `service` |
-| FR-40–42 (scenes, helpers) | `scene`, `helper`, `scheduler` |
+| FR-40–42 (scenes, helpers) | `service`, `rules`, `scheduler` |
 | FR-50–53 (history, logs) | `history`, `system` |
 | FR-60–65 (users, security) | `auth`, `httpapi`, `service` |
 | FR-70–72 (setup) | `system`, `supervisor` (coordinator detection), OS avahi |
@@ -564,8 +561,8 @@ thin-ha/
   cmd/thin-ha/              # main, subcommands
   internal/
     adapter/  adapter/z2m/
-    auth/ automation/ backup/ broker/ helper/ history/ httpapi/
-    notify/ registry/ scene/ scheduler/ service/ state/ store/
+    auth/ automation/ backup/ broker/ history/ httpapi/ link/
+    registry/ rules/ scheduler/ service/ state/ store/
     supervisor/ system/ update/ web/
   api/openapi.yaml          # public API contract
   migrations/               # numbered SQL files (embedded)

@@ -8,7 +8,6 @@ import (
 
 	"github.com/stavhadas/thin-ha/internal/adapter"
 	"github.com/stavhadas/thin-ha/internal/state"
-	"github.com/stavhadas/thin-ha/internal/store"
 )
 
 const (
@@ -119,8 +118,8 @@ func TestLinkCRUD(t *testing.T) {
 	}
 
 	// A link survives a restart (LoadLinks), and a removed member becomes a problem.
-	db := r.svc.linkDB.(*store.DB)
-	again := New(Options{Registry: r.svc.reg, States: r.svc.states, Adapter: r.ad, Clock: r.clk, Links: db})
+	db := r.svc.db
+	again := New(Options{Registry: r.svc.reg, States: r.svc.states, Adapter: r.ad, Clock: r.clk, DB: db})
 	if err := again.LoadLinks(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +153,7 @@ func TestLinkCRUD(t *testing.T) {
 
 func TestLinksWithoutStore(t *testing.T) {
 	r := start(t)
-	r.svc.linkDB = nil
+	r.svc.db = nil
 	ctx := context.Background()
 	if _, err := r.svc.CreateLink(ctx, LinkDoc{Version: 1, Name: "x", Entities: []string{swL, swR}}); CodeOf(err) != CodeInternal {
 		t.Fatalf("create = %v", err)

@@ -125,6 +125,8 @@ func EventJSON(ev state.Event) map[string]any {
 		out["device"] = deviceJSON(d)
 	case service.Link:
 		out["link"] = linkJSON(d)
+	case service.Notification:
+		out["notification"] = notificationJSON(d)
 	case map[string]any:
 		for k, v := range d {
 			if t, ok := v.(time.Time); ok {
@@ -380,6 +382,8 @@ var problems = map[string]struct {
 	service.CodeAdapterUnavailable:  {http.StatusServiceUnavailable, "Zigbee adapter unavailable"},
 	service.CodeConflict:            {http.StatusPreconditionFailed, "Changed since it was read"},
 	service.CodeDeviceNotResponding: {http.StatusConflict, "Device not responding"},
+	service.CodeSlugTaken:           {http.StatusConflict, "Slug taken"},
+	service.CodeAlreadyRunning:      {http.StatusConflict, "Already running"},
 	service.CodeInternal:            {http.StatusInternalServerError, "Internal error"},
 }
 
