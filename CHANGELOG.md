@@ -32,7 +32,9 @@ None.
 - e2e: a third simulated core runs `home-50`; Playwright and axe cover every domain's controls, the naming flow, rooms, devices, history and Zigbee settings, the activity page and dark mode.
 - Linked devices ([rule-format.md §11](docs/rule-format.md#11-links-linked-devices), new `schemas/link.v1.json`). A link keeps 2–10 lights, switches or toggles in the same on/off state, both ways, and dimmable lights also at the same brightness. A switch turning a bulb on leaves the bulb's brightness alone. A link can also hold button presses (an `event` entity and one of its `event_types`, e.g. `1_single`); a press turns everything off if anything is on, otherwise on. Members that already match get no command, a commanded member's own reports are ignored for 2 s, and more than 20 propagations in 10 s pause the link until it is saved again. Commands carry the source `link`. An entity can be in one link at most.
 - `GET`/`POST /api/v1/links`, `GET`/`PUT`/`DELETE /api/v1/links/{id}` with `ETag`/`If-Match`; records carry `paused` and `problems` (a member that no longer exists). WebSocket topic `link`: `link_added`, `link_updated`, `link_removed`.
+- Linked devices in the UI: a light or switch page shows what it is linked with, "Link with…" (devices that aren't linked yet, by room), "Control with a button…" (a button, then the press in words, e.g. "Button 1 · Single press", or "Press it now"), and Unlink with a confirmation; a paused link can be resumed. A button's page lists what each press controls and can pair it with a device. Home tiles of linked entities show 🔗.
 ### Fixed
+- A button that has never been pressed already lists its `event_types`; an entity's fixed attributes are there from the start, not only after its first report.
 - `GET /api/v1/zigbee` shows the coordinator's detected serial port instead of an empty string.
 
 ## [0.1.0] — 2026-12-09

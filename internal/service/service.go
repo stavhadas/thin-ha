@@ -95,7 +95,7 @@ func New(opts Options) *Service {
 		known: map[string]bool{}, deviceAvail: map[string]bool{}}
 	for _, e := range s.reg.Entities() {
 		s.known[e.ID] = true
-		s.states.Ensure(e.ID, false) // unavailable until the adapter is ready
+		s.states.EnsureWith(e.ID, false, capabilities(e.Capabilities)) // unavailable until the adapter is ready
 	}
 	return s
 }
@@ -181,7 +181,7 @@ func (s *Service) reconcile(ctx context.Context) error {
 		s.known[e.ID] = true
 		s.mu.Unlock()
 		if isNew {
-			s.states.Ensure(e.ID, false)
+			s.states.EnsureWith(e.ID, false, capabilities(e.Capabilities))
 		}
 		s.states.SetAvailable(e.ID, s.available(e))
 		if isNew {

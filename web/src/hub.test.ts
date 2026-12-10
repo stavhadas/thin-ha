@@ -46,6 +46,7 @@ function setup(opts: { reject?: Error; areas?: Area[] | Error } = {}) {
             ],
           ),
     listDevices: () => Promise.resolve([device('0x2', 'Zed', 'a'), device('0x1', 'Amp')]),
+    listLinks: () => Promise.resolve([]),
     getZigbee: () =>
       Promise.resolve({ adapter_status: 'ready', permit_join: { open: false } } as never),
     setTimeout: (fn) => {
@@ -68,9 +69,10 @@ describe('Hub', () => {
     expect(subs.map((s) => s.message)).toEqual([
       { type: 'subscribe_states' },
       { type: 'subscribe_events', topics: ['device'] },
+      { type: 'subscribe_events', topics: ['link'] },
       { type: 'subscribe_events', topics: ['zigbee'] },
     ]);
-    const [states, devices, zigbee] = subs;
+    const [states, devices, , zigbee] = subs;
     states?.onResult({
       entities: [
         { id: 'switch.b', device_id: '0x1', name: 'B', domain: 'switch', attributes: {} },
@@ -127,10 +129,39 @@ describe('Hub', () => {
     expect(hub.toast).toBe('device_not_responding');
   });
 
+  it('follows links', async () => {
+    const { hub, subs } = setup();
+    hub.start();
+    const links = subs[2];
+    const l = {
+      id: 'lnk_1',
+      document: {
+        version: 1,
+        name: 'Hall',
+        entities: ['switch.a'],
+        buttons: [{ entity: 'event.b', event_type: '1_single' }],
+      },
+      paused: false,
+      created_at: '',
+      updated_at: '',
+    };
+    links?.onEvent({ type: 'link_added', link: l });
+    expect(hub.linked('switch.a')).toBe(true);
+    expect(hub.linked('event.b')).toBe(true);
+    expect(hub.linked('switch.z')).toBe(false);
+    links?.onEvent({ type: 'link_updated', link: { ...l, paused: true } });
+    expect(hub.links.get('lnk_1')?.paused).toBe(true);
+    links?.onEvent({ type: 'link_removed', link_id: 'lnk_1' });
+    expect(hub.linked('switch.a')).toBe(false);
+    links?.onResult({});
+    await flush();
+    expect(hub.links.size).toBe(0);
+  });
+
   it('unsubscribes on stop', () => {
     const { hub, stopped } = setup();
     hub.start();
     hub.stop();
-    expect(stopped()).toBe(3);
+    expect(stopped()).toBe(4);
   });
 });

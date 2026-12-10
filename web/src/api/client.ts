@@ -11,6 +11,8 @@ export type Settings = Schema['Settings'];
 export type HistoryPage = Schema['HistoryPage'];
 export type LogbookPage = Schema['LogbookPage'];
 export type LogbookItem = LogbookPage['items'][number];
+export type Link = Schema['LinkRecord'];
+export type LinkDoc = Link['document'];
 
 /** A non-2xx answer. code is the problem's code (contracts.md §2.5), or ''. */
 export class ApiError extends Error {
@@ -232,6 +234,31 @@ export function getLogbook(
   if (f.cursor) q.set('cursor', f.cursor);
   const qs = q.toString();
   return getJSON(`/api/v1/logbook${qs ? `?${qs}` : ''}`, fetchFn);
+}
+
+/** listLinks. */
+export async function listLinks(fetchFn: typeof fetch = fetch): Promise<Link[]> {
+  return (await getJSON<{ links: Link[] }>('/api/v1/links', fetchFn)).links;
+}
+
+/** createLink. */
+export async function createLink(doc: LinkDoc, fetchFn: typeof fetch = fetch): Promise<Link> {
+  return (await call<Link>('/api/v1/links', fetchFn, { method: 'POST', body: doc })).value;
+}
+
+/** replaceLink: saves doc over link id (this also resumes a paused link). */
+export async function replaceLink(
+  id: string,
+  doc: LinkDoc,
+  fetchFn: typeof fetch = fetch,
+): Promise<Link> {
+  return (await call<Link>(`/api/v1/links/${enc(id)}`, fetchFn, { method: 'PUT', body: doc }))
+    .value;
+}
+
+/** deleteLink. */
+export async function deleteLink(id: string, fetchFn: typeof fetch = fetch): Promise<void> {
+  await call(`/api/v1/links/${enc(id)}`, fetchFn, { method: 'DELETE' });
 }
 
 /** The error code of a failed call, for errorText. */

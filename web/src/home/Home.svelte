@@ -54,7 +54,15 @@
                   }}
                 >
                   <span class="ico" aria-hidden="true">{icon(tile.entity)}</span>
-                  <span class="name">{tile.entity.name}</span>
+                  <span class="name">
+                    {tile.entity.name}{#if hub.linked(tile.entity.id)}<span
+                        class="linked"
+                        role="img"
+                        aria-label={t('links.linked')}
+                      >
+                        🔗
+                      </span>{/if}
+                  </span>
                   <span class="state">{stateText(tile)}</span>
                 </button>
                 <a
@@ -74,7 +82,15 @@
                 href={detail}
               >
                 <span class="ico" aria-hidden="true">{icon(tile.entity)}</span>
-                <span class="name">{tile.entity.name}</span>
+                <span class="name">
+                  {tile.entity.name}{#if hub.linked(tile.entity.id)}<span
+                      class="linked"
+                      role="img"
+                      aria-label={t('links.linked')}
+                    >
+                      🔗
+                    </span>{/if}
+                </span>
                 <span class="state">{stateText(tile)}</span>
               </a>
             {/if}
@@ -86,6 +102,10 @@
 </div>
 
 <style>
+  .linked {
+    margin-left: 0.3rem;
+    font-size: 0.8em;
+  }
   .cell {
     position: relative;
     display: flex;

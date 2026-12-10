@@ -3,7 +3,7 @@
 // Zigbee status. Every screen reads from one Hub, so a change made on one
 // screen shows on the others without reloading.
 import { SvelteMap } from 'svelte/reactivity';
-import { codeOf, type Area, type Device, type ZigbeeStatus } from './api/client';
+import { codeOf, type Area, type Device, type Link, type ZigbeeStatus } from './api/client';
 import type { WsEvent } from './api/ws';
 import { HomeModel, type Entity } from './home/model.svelte';
 
@@ -18,6 +18,7 @@ export interface HubDeps {
   ): () => void;
   listAreas(): Promise<Area[]>;
   listDevices(): Promise<Device[]>;
+  listLinks(): Promise<Link[]>;
   getZigbee(): Promise<ZigbeeStatus>;
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
@@ -26,6 +27,7 @@ export interface HubDeps {
 export class Hub {
   readonly home: HomeModel;
   readonly devices = new SvelteMap<string, Device>();
+  readonly links = new SvelteMap<string, Link>();
   areas = $state<Area[]>([]);
   zigbee = $state<{ status: string; reason?: string | null } | null>(null);
   /** The error code of the last failed action, shown as a toast for 5 s. */
@@ -63,6 +65,13 @@ export class Hub {
         () => void this.reloadDevices(),
         (ev) => {
           this.deviceEvent(ev);
+        },
+      ),
+      this.deps.subscribe(
+        { type: 'subscribe_events', topics: ['link'] },
+        () => void this.reloadLinks(),
+        (ev) => {
+          this.linkEvent(ev);
         },
       ),
       this.deps.subscribe(
@@ -154,6 +163,39 @@ export class Hub {
         this.devices.delete(ev.device_id as string);
         return;
     }
+  }
+
+  async reloadLinks(): Promise<void> {
+    try {
+      const list = await this.deps.listLinks();
+      this.links.clear();
+      for (const l of list) this.links.set(l.id, l);
+    } catch {
+      // the link list stays as it was
+    }
+  }
+
+  linkEvent(ev: WsEvent): void {
+    switch (ev.type) {
+      case 'link_added':
+      case 'link_updated': {
+        const l = ev.link as Link;
+        this.links.set(l.id, l);
+        return;
+      }
+      case 'link_removed':
+        this.links.delete(ev.link_id as string);
+        return;
+    }
+  }
+
+  /** Whether an entity is in a link, as a device or as a button. */
+  linked(id: string): boolean {
+    for (const l of this.links.values()) {
+      if (l.document.entities.includes(id)) return true;
+      if ((l.document.buttons ?? []).some((b) => b.entity === id)) return true;
+    }
+    return false;
   }
 
   entity(id: string): Entity | undefined {

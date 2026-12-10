@@ -208,3 +208,18 @@ func BenchmarkPublish10Subs(b *testing.B) {
 		s.Close()
 	}
 }
+
+func TestEnsureWithFixedAttributes(t *testing.T) {
+	st, _, _ := newStore()
+	types := map[string]any{"event_types": []any{"1_single"}}
+	st.EnsureWith("event.b", true, types)
+	types["event_types"] = nil // the store keeps its own copy
+	s, _ := st.Get("event.b")
+	if s.State != Unknown || len(s.Attributes["event_types"].([]any)) != 1 {
+		t.Fatalf("state = %+v", s)
+	}
+	st.Apply("event.b", "2027-01-01T00:00:00.000Z", map[string]any{"event_type": "1_single"})
+	if s, _ := st.Get("event.b"); s.Attributes["event_types"] != nil {
+		t.Fatalf("a report replaces the attributes: %+v", s)
+	}
+}

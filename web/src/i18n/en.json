@@ -248,5 +248,32 @@
     "save_done": "Save & done",
     "remove": "Remove this device",
     "keep": "Keep it"
+  },
+  "links": {
+    "title": "Linked devices",
+    "controls": "What this button controls",
+    "none": "Not linked. Link it with another light or switch so they turn on and off together, or control it with a button.",
+    "button_none": "This button doesn’t control anything yet.",
+    "link_with": "Link with…",
+    "control_with_button": "Control with a button…",
+    "control_device": "Control a device…",
+    "unlink": "Unlink",
+    "unlink_confirm": "Unlink {name}? It will stop following the others.",
+    "remove": "Remove",
+    "remove_press": "Remove {press}",
+    "paused": "Paused: the devices kept switching each other. Resume to try again.",
+    "resume": "Resume",
+    "missing": "A device in this link no longer exists.",
+    "pick_device": "Choose a light or switch",
+    "pick_button": "Choose a button",
+    "pick_press": "Which press?",
+    "press_now": "Press it now",
+    "waiting": "Waiting for a press…",
+    "button_press": "Button {n} · {press}",
+    "button_item": "{name} · {press}",
+    "press_controls": "{press} → {names}",
+    "none_available": "Nothing to link with: every other light and switch is already linked.",
+    "no_buttons": "No buttons yet. Add one with Add device.",
+    "linked": "Linked"
   }
 }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { getZigbee, listAreas, listDevices } from './api/client';
+  import { getZigbee, listAreas, listDevices, listLinks } from './api/client';
   import { Connection, defaultUrl, type WsStatus } from './api/ws';
   import AddDevice from './add/AddDevice.svelte';
   import EntityPage from './entity/EntityPage.svelte';
@@ -27,6 +27,7 @@
     subscribe: (m, r, e) => conn.subscribe(m, r, e),
     listAreas: () => listAreas(),
     listDevices: () => listDevices(),
+    listLinks: () => listLinks(),
     getZigbee: () => getZigbee(),
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (h) => {

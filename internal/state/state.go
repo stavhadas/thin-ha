@@ -78,14 +78,19 @@ func New(clk clock.Clock, bus *Bus) *Store {
 }
 
 // Ensure adds an entity with an unknown state if it isn't there yet.
-func (s *Store) Ensure(id string, available bool) {
+func (s *Store) Ensure(id string, available bool) { s.EnsureWith(id, available, nil) }
+
+// EnsureWith adds an entity with an unknown state and the given attributes
+// (its fixed ones, such as a button's event_types) if it isn't there yet.
+// The first report replaces them.
+func (s *Store) EnsureWith(id string, available bool, attrs map[string]any) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.states[id]; ok {
 		return
 	}
 	now := s.clk.Now()
-	s.states[id] = &entry{available: available, changed: now, updated: now}
+	s.states[id] = &entry{available: available, attrs: maps.Clone(attrs), changed: now, updated: now}
 }
 
 // Remove forgets an entity.

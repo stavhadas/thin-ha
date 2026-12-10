@@ -8,6 +8,8 @@
   import { href } from '../router';
   import { climateInfo, coverPosition, css, lightCaps, nextTarget, SWATCHES } from './controls';
   import HistoryChart from './HistoryChart.svelte';
+  import LinkSection from './LinkSection.svelte';
+  import { LINKABLE } from './links';
 
   let { hub, id }: { hub: Hub; id: string } = $props();
 
@@ -359,6 +361,10 @@
         </a>
       {/if}
     </section>
+
+    {#if LINKABLE.includes(e.domain) || e.domain === 'event'}
+      <LinkSection {hub} entity={e} />
+    {/if}
 
     {#if graphed}
       <h2>{t('history.title')}</h2>

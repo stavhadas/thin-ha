@@ -54,6 +54,7 @@ Each screen is listed with the requirements it covers and the API it uses ([cont
 | Add device | [add-device](ux/add-device.html) | FR-02, FR-03, FR-04 | `startPermitJoin`, `stopPermitJoin`, WS topic `zigbee`, `updateDevice`, `updateEntity`, `removeDevice` |
 | Light details | [entity-light](ux/entity-light.html) | FR-11, FR-22, FR-24, FR-51 | `getEntity`, WS `command`, `getHistory`, `getLogbook`, `updateEntity` |
 | Sensor details | [entity-sensor](ux/entity-sensor.html) | FR-24, FR-51, FR-52 | `getEntity`, `getHistory`, `getLogbook` |
+| Linked devices (a section of the light, switch and button pages) | — | FR-30 ([rule-format §11](rule-format.md#11-links-linked-devices)) | `listLinks`, `createLink`, `replaceLink`, `deleteLink`, WS topic `link` |
 | Automations | [automations](ux/automations.html) | FR-30, FR-35 | `listAutomations`, `setAutomationEnabled`, WS topic `automation_run` |
 | Automation editor | [automation-editor](ux/automation-editor.html) | FR-30–35 | `validateAutomation`, `createAutomation`, `replaceAutomation`, `runAutomation`, `deleteAutomation` |
 | Last run | [automation-trace](ux/automation-trace.html) | FR-35 | `getAutomationTrace` |
