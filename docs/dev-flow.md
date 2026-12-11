@@ -43,7 +43,7 @@ The order in which thin-HA goes from idea to implementation. Each step has an ou
 | # | Step | Output | Depends on | Exit criterion | Status |
 |---|---|---|---|---|---|
 | 14 | **Repo bootstrap** | Repo layout ([arch.md §15](arch.md#15-repository-layout)), `go.mod`, `web/` scaffold, CI pipeline running on an empty project, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/dependencies.md` | 11, 12 | A PR that does nothing passes every CI gate. A dev `-dev` package builds. | ✅ 2026-12-09 |
-| 15 | **Implementation**, milestone by milestone ([roadmap.md](roadmap.md) M1–M7) | Code | 13, 14 | Each milestone: its FRs pass their acceptance criteria and its G-xx benchmarks are green | 🟡 M1 done (0.1.0); M3 done in code, 24 h rig G-07 running before the 0.2.0 tag; next M2, then M4, M5 ([decision 0011](decisions/0011-automations-next.md)) ([decision 0008](decisions/0008-ui-before-automations.md)) |
+| 15 | **Implementation**, milestone by milestone ([roadmap.md](roadmap.md) M1–M7) | Code | 13, 14 | Each milestone: its FRs pass their acceptance criteria and its G-xx benchmarks are green | 🟡 M1 done (0.1.0); M3 done in code, 24 h rig G-07 running before the 0.2.0 tag; M2 done in code and UI (0.3.0 tag waits for its Pi checks), then M4, M5 ([decision 0011](decisions/0011-automations-next.md)) ([decision 0008](decisions/0008-ui-before-automations.md)) |
 
 Implementation of parts that don't touch Zigbee (API, automation engine, store, UI against the simulator) may start once steps 8 and 14 are done, while the spikes' results are still being turned into decisions. The `adapter/z2m` work waited for S-1; the S-3 gate was dropped, and S-3 runs by M5 at the latest ([decision 0006](decisions/0006-m1-scope-adjustments.md)).
 

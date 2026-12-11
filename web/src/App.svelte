@@ -1,8 +1,22 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { getZigbee, listAreas, listDevices, listLinks } from './api/client';
+  import {
+    getZigbee,
+    listAreas,
+    listAutomations,
+    listDevices,
+    listHelpers,
+    listLinks,
+    listNotifications,
+    listScenes,
+  } from './api/client';
   import { Connection, defaultUrl, type WsStatus } from './api/ws';
   import AddDevice from './add/AddDevice.svelte';
+  import AutomationEditor from './automation/AutomationEditor.svelte';
+  import Automations from './automation/Automations.svelte';
+  import SceneEditor from './automation/SceneEditor.svelte';
+  import TracePage from './automation/TracePage.svelte';
+  import Inbox from './inbox/Inbox.svelte';
   import EntityPage from './entity/EntityPage.svelte';
   import Home from './home/Home.svelte';
   import { zigbeeBanner } from './home/text';
@@ -28,6 +42,10 @@
     listAreas: () => listAreas(),
     listDevices: () => listDevices(),
     listLinks: () => listLinks(),
+    listAutomations: () => listAutomations(),
+    listScenes: () => listScenes(),
+    listHelpers: () => listHelpers(),
+    countUnread: async () => (await listNotifications({ unread: true, limit: 1 })).unread_count,
     getZigbee: () => getZigbee(),
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (h) => {
@@ -60,6 +78,18 @@
       <span class="ti" aria-hidden="true">🏠</span><span>{t('nav.home')}</span>
     </a>
     <a
+      href={href({ name: 'automations', view: 'automations' })}
+      aria-current={current === 'automations' ? 'page' : undefined}
+    >
+      <span class="ti" aria-hidden="true">⚡</span><span>{t('nav.automations')}</span>
+    </a>
+    <a href={href({ name: 'inbox' })} aria-current={current === 'inbox' ? 'page' : undefined}>
+      <span class="ti" aria-hidden="true">
+        ✉{#if hub.unread > 0}<span class="count">{hub.unread > 99 ? '99+' : hub.unread}</span>{/if}
+      </span><span>{t('nav.inbox')}</span>
+      {#if hub.unread > 0}<span class="st-sr">{t('nav.unread', { n: hub.unread })}</span>{/if}
+    </a>
+    <a
       href={href({ name: 'settings', page: 'index' })}
       aria-current={current === 'settings' ? 'page' : undefined}
     >
@@ -83,6 +113,22 @@
       {#key route.id}
         <DevicePage {hub} id={route.id} />
       {/key}
+    {:else if route.name === 'automations'}
+      <Automations {hub} view={route.view} />
+    {:else if route.name === 'automation'}
+      {#key route.id}
+        <AutomationEditor {hub} id={route.id} />
+      {/key}
+    {:else if route.name === 'trace'}
+      {#key route.id}
+        <TracePage {hub} id={route.id} />
+      {/key}
+    {:else if route.name === 'scene'}
+      {#key route.id}
+        <SceneEditor {hub} id={route.id} />
+      {/key}
+    {:else if route.name === 'inbox'}
+      <Inbox {hub} />
     {:else if route.name === 'settings'}
       {#if route.page === 'devices'}
         <Devices {hub} />
@@ -180,7 +226,22 @@
     outline-offset: -3px;
   }
   .ti {
+    position: relative;
     font-size: 1.3rem;
+  }
+  .count {
+    position: absolute;
+    top: -0.3rem;
+    left: 1rem;
+    min-width: 1.1rem;
+    padding: 0 0.25rem;
+    border-radius: 999px;
+    background: #b91c1c;
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.1rem;
+    text-align: center;
   }
   @media (min-width: 900px) {
     .tabs {

@@ -14,6 +14,10 @@ describe('router', () => {
     expect(parse('#/entity')).toEqual({ name: 'home' });
     expect(parse('#/nope')).toEqual({ name: 'home' });
     expect(parse('#/entity/%E0%A4%A')).toEqual({ name: 'entity', id: '%E0%A4%A' });
+    expect(parse('#/automations')).toEqual({ name: 'automations', view: 'automations' });
+    expect(parse('#/automations/nope')).toEqual({ name: 'automations', view: 'automations' });
+    expect(parse('#/automation')).toEqual({ name: 'home' });
+    expect(parse('#/scene')).toEqual({ name: 'home' });
   });
 
   it('round-trips hrefs', () => {
@@ -24,6 +28,14 @@ describe('router', () => {
       { name: 'device', id: '0x1' },
       { name: 'settings', page: 'index' },
       { name: 'settings', page: 'activity' },
+      { name: 'automations', view: 'automations' },
+      { name: 'automations', view: 'scenes' },
+      { name: 'automations', view: 'helpers' },
+      { name: 'automation', id: 'new' },
+      { name: 'automation', id: 'aut_1' },
+      { name: 'trace', id: 'aut_1' },
+      { name: 'scene', id: 'scn_1' },
+      { name: 'inbox' },
     ];
     for (const r of routes) expect(parse(href(r))).toEqual(r);
   });
@@ -32,5 +44,8 @@ describe('router', () => {
     expect(tab({ name: 'entity', id: 'x' })).toBe('home');
     expect(tab({ name: 'device', id: 'x' })).toBe('settings');
     expect(tab({ name: 'settings', page: 'rooms' })).toBe('settings');
+    expect(tab({ name: 'trace', id: 'x' })).toBe('automations');
+    expect(tab({ name: 'scene', id: 'x' })).toBe('automations');
+    expect(tab({ name: 'inbox' })).toBe('inbox');
   });
 });

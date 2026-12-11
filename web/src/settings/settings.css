@@ -138,3 +138,239 @@ a.st-row:focus-visible,
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Automations, scenes, helpers and the inbox (ux automation mockups). */
+.au-name {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.au-name input {
+  flex: 1;
+  min-width: 0;
+}
+.au-wrap {
+  flex-wrap: wrap;
+}
+.au-chips {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+}
+.au-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: 999px;
+  border: 1px solid var(--muted);
+  color: var(--fg);
+  text-decoration: none;
+}
+.au-chip[aria-current='page'] {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: var(--bg);
+}
+.au-chip:focus-visible,
+.au-main:focus-visible,
+.au-kind:focus-visible,
+.au-link:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.au-link {
+  color: var(--fg);
+  text-decoration: none;
+}
+.au-badge {
+  display: inline-block;
+  margin-top: 0.25rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--banner);
+  font-size: 0.8rem;
+}
+.au-badge.au-bad {
+  background: var(--banner-err);
+}
+.au-empty {
+  text-align: center;
+  padding: 2rem 0;
+}
+.au-big {
+  font-size: 3rem;
+}
+.au-block {
+  margin: 1rem 0;
+  padding: 0.75rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--tile);
+}
+.au-block h2,
+.st-content .au-block h2 {
+  margin-top: 0;
+  color: var(--fg);
+}
+.au-rows {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+.au-row {
+  border-radius: 10px;
+  border: 1px solid var(--banner);
+  margin-bottom: 0.5rem;
+  background: var(--tile);
+}
+.au-row.au-bad {
+  border-color: #b91c1c;
+}
+.au-head {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding-right: 0.25rem;
+}
+.au-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 48px;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.au-ico {
+  width: 1.6rem;
+  text-align: center;
+}
+.st-btn.au-small {
+  min-width: 40px;
+  padding: 0 0.4rem;
+  border-color: transparent;
+}
+.au-form {
+  padding: 0.25rem 0.75rem 0.75rem;
+  border-top: 1px solid var(--banner);
+}
+.au-nested {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--banner);
+}
+.au-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0.5rem 0;
+}
+.au-field > span:first-child {
+  flex: 0 0 8rem;
+  color: var(--muted);
+}
+.au-check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+}
+.au-check input {
+  width: 1.3rem;
+  height: 1.3rem;
+  accent-color: var(--focus);
+}
+.au-num {
+  width: 6rem;
+}
+.au-text {
+  min-height: 5rem;
+  padding: 0.5rem 0.6rem;
+}
+.au-dur,
+.au-days {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.st-btn.au-day {
+  min-width: 44px;
+  padding: 0 0.5rem;
+}
+.st-btn.au-day[aria-pressed='true'] {
+  background: var(--focus);
+  border-color: var(--focus);
+  color: var(--bg);
+}
+.st-btn.au-add {
+  border-style: dashed;
+}
+.au-picker {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.5rem 0;
+  padding: 0.25rem;
+  border-radius: 10px;
+  background: var(--bg);
+}
+.au-kind {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 48px;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--tile);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.au-sub {
+  margin: 0.75rem 0 0.4rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.au-err {
+  margin: 0.25rem 0.75rem 0.5rem;
+  color: var(--fg);
+  font-size: 0.9rem;
+}
+.au-err::before {
+  content: '⚠ ';
+}
+.au-problems {
+  padding: 0.25rem 0;
+  border-radius: 10px;
+  background: var(--banner-err);
+}
+.au-result {
+  padding: 0.75rem;
+  border-radius: 12px;
+  background: var(--tile);
+}
+.au-result.au-bad {
+  background: var(--banner-err);
+}
+.au-pad {
+  padding: 0 0.9rem 0.6rem;
+  margin: 0;
+}
+.au-unread {
+  border-left: 4px solid var(--focus);
+}
+.st-row input[type='checkbox'][role='switch'] {
+  width: 1.4rem;
+  height: 1.4rem;
+  accent-color: var(--focus);
+}
+.au-wrap > .st-grow {
+  flex-basis: 12rem;
+}

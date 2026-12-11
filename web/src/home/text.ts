@@ -37,6 +37,23 @@ export function word(state: unknown): string {
   return key ? t(key) : t('state.unknown');
 }
 
+/**
+ * The word for a state value an automation names, e.g. "Detected" for a
+ * motion sensor's on. Values without a word are shown as they are.
+ */
+export function valueWord(e: Entity | undefined, value: string): string {
+  if (e?.domain === 'binary_sensor' && (value === 'on' || value === 'off')) {
+    const pair = BINARY[String(e.attributes.device_class)];
+    if (pair) return t(pair[value === 'on' ? 0 : 1]);
+  }
+  if (value === 'on') return t('state.on');
+  if (value === 'active') return t('state.active');
+  if (value === 'paused') return t('state.paused');
+  if (value === 'unavailable') return t('state.unavailable');
+  const key = WORDS[value];
+  return key ? t(key) : value;
+}
+
 /** A number with its unit, e.g. "21.4 °C". */
 export function measurement(value: number, unit: unknown): string {
   const v = Math.round(value * 10) / 10;

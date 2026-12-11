@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, type Area, type Device } from './api/client';
+import { ApiError, type Area, type Automation, type Device } from './api/client';
 import type { WsEvent } from './api/ws';
 import { Hub, TOAST_MS } from './hub.svelte';
 
@@ -15,7 +15,14 @@ const device = (id: string, name: string, area_id: string | null = null): Device
   available: true,
 });
 
-function setup(opts: { reject?: Error; areas?: Area[] | Error } = {}) {
+function setup(
+  opts: {
+    reject?: Error;
+    areas?: Area[] | Error;
+    automations?: Automation[];
+    unread?: number;
+  } = {},
+) {
   const subs: {
     message: Record<string, unknown>;
     onResult: (d: unknown) => void;
@@ -47,6 +54,10 @@ function setup(opts: { reject?: Error; areas?: Area[] | Error } = {}) {
           ),
     listDevices: () => Promise.resolve([device('0x2', 'Zed', 'a'), device('0x1', 'Amp')]),
     listLinks: () => Promise.resolve([]),
+    listAutomations: () => Promise.resolve(opts.automations ?? []),
+    listScenes: () => Promise.resolve([]),
+    listHelpers: () => Promise.resolve([]),
+    countUnread: () => Promise.resolve(opts.unread ?? 0),
     getZigbee: () =>
       Promise.resolve({ adapter_status: 'ready', permit_join: { open: false } } as never),
     setTimeout: (fn) => {
@@ -71,6 +82,8 @@ describe('Hub', () => {
       { type: 'subscribe_events', topics: ['device'] },
       { type: 'subscribe_events', topics: ['link'] },
       { type: 'subscribe_events', topics: ['zigbee'] },
+      { type: 'subscribe_events', topics: ['automation_run'] },
+      { type: 'subscribe_events', topics: ['notification'] },
     ]);
     const [states, devices, , zigbee] = subs;
     states?.onResult({
@@ -158,10 +171,44 @@ describe('Hub', () => {
     expect(hub.links.size).toBe(0);
   });
 
+  it('follows automation runs and the unread count', async () => {
+    const a: Automation = {
+      id: 'aut_1',
+      document: {
+        version: 1,
+        name: 'Hall',
+        enabled: true,
+        mode: 'single',
+        triggers: [],
+        actions: [],
+      },
+      problems: [],
+      created_at: '',
+      updated_at: '',
+    };
+    const { hub, subs } = setup({ automations: [a], unread: 3 });
+    hub.start();
+    const runs = subs[4];
+    const inbox = subs[5];
+    expect(runs?.message.topics).toEqual(['automation_run']);
+    runs?.onResult({});
+    inbox?.onResult({});
+    await flush();
+    expect(hub.automationList().map((x) => x.id)).toEqual(['aut_1']);
+    expect(hub.unread).toBe(3);
+    runs?.onEvent({ type: 'automation_run', automation_id: 'aut_1', phase: 'started' });
+    expect(hub.automations.get('aut_1')?.running).toBe(true);
+    runs?.onEvent({ type: 'automation_run', automation_id: 'aut_1', phase: 'finished' });
+    await flush();
+    expect(hub.automations.get('aut_1')?.running).toBeUndefined();
+    inbox?.onEvent({ type: 'notification' });
+    expect(hub.notified).toBe(1);
+  });
+
   it('unsubscribes on stop', () => {
     const { hub, stopped } = setup();
     hub.start();
     hub.stop();
-    expect(stopped()).toBe(4);
+    expect(stopped()).toBe(6);
   });
 });

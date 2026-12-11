@@ -1,9 +1,19 @@
 // The app's shared, WebSocket-backed model (arch §8.3): entities from
-// subscribe_states, devices from the device topic, areas over REST, and the
-// Zigbee status. Every screen reads from one Hub, so a change made on one
+// subscribe_states, devices from the device topic, areas over REST, the
+// Zigbee status, automations (refreshed by automation_run), scenes, helpers
+// and the inbox's unread count (refreshed by notification). Every screen reads from one Hub, so a change made on one
 // screen shows on the others without reloading.
 import { SvelteMap } from 'svelte/reactivity';
-import { codeOf, type Area, type Device, type Link, type ZigbeeStatus } from './api/client';
+import {
+  codeOf,
+  type Area,
+  type Automation,
+  type Device,
+  type Helper,
+  type Link,
+  type Scene,
+  type ZigbeeStatus,
+} from './api/client';
 import type { WsEvent } from './api/ws';
 import { HomeModel, type Entity } from './home/model.svelte';
 
@@ -19,6 +29,11 @@ export interface HubDeps {
   listAreas(): Promise<Area[]>;
   listDevices(): Promise<Device[]>;
   listLinks(): Promise<Link[]>;
+  listAutomations(): Promise<Automation[]>;
+  listScenes(): Promise<Scene[]>;
+  listHelpers(): Promise<Helper[]>;
+  /** How many notifications are unread. */
+  countUnread(): Promise<number>;
   getZigbee(): Promise<ZigbeeStatus>;
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
@@ -28,6 +43,12 @@ export class Hub {
   readonly home: HomeModel;
   readonly devices = new SvelteMap<string, Device>();
   readonly links = new SvelteMap<string, Link>();
+  readonly automations = new SvelteMap<string, Automation>();
+  readonly scenes = new SvelteMap<string, Scene>();
+  readonly helpers = new SvelteMap<string, Helper>();
+  unread = $state(0);
+  /** Goes up on every notification event, for the inbox to reload. */
+  notified = $state(0);
   areas = $state<Area[]>([]);
   zigbee = $state<{ status: string; reason?: string | null } | null>(null);
   /** The error code of the last failed action, shown as a toast for 5 s. */
@@ -86,6 +107,25 @@ export class Hub {
           if (ev.type === 'adapter_status') {
             this.zigbee = { status: ev.status as string, reason: ev.reason as string | undefined };
           }
+        },
+      ),
+      this.deps.subscribe(
+        { type: 'subscribe_events', topics: ['automation_run'] },
+        () => {
+          void this.reloadAutomations();
+          void this.reloadScenes();
+          void this.reloadHelpers();
+        },
+        (ev) => {
+          this.runEvent(ev);
+        },
+      ),
+      this.deps.subscribe(
+        { type: 'subscribe_events', topics: ['notification'] },
+        () => void this.reloadUnread(),
+        () => {
+          this.notified++;
+          void this.reloadUnread();
         },
       ),
     );
@@ -187,6 +227,71 @@ export class Hub {
         this.links.delete(ev.link_id as string);
         return;
     }
+  }
+
+  async reloadAutomations(): Promise<void> {
+    try {
+      const list = await this.deps.listAutomations();
+      this.automations.clear();
+      for (const a of list) this.automations.set(a.id, a);
+    } catch {
+      // the list stays as it was
+    }
+  }
+
+  /** Keeps an automation's running flag and last result current. */
+  runEvent(ev: WsEvent): void {
+    const a = this.automations.get(ev.automation_id as string);
+    if (!a) {
+      void this.reloadAutomations(); // made elsewhere
+      return;
+    }
+    if (ev.phase === 'started') {
+      this.automations.set(a.id, { ...a, running: true });
+    } else if (ev.phase === 'finished') {
+      // a fresh copy also has a run that turned it off (loop protection)
+      void this.reloadAutomations();
+    }
+  }
+
+  async reloadScenes(): Promise<void> {
+    try {
+      const list = await this.deps.listScenes();
+      this.scenes.clear();
+      for (const s of list) this.scenes.set(s.id, s);
+    } catch {
+      // the list stays as it was
+    }
+  }
+
+  async reloadHelpers(): Promise<void> {
+    try {
+      const list = await this.deps.listHelpers();
+      this.helpers.clear();
+      for (const h of list) this.helpers.set(h.entity_id, h);
+    } catch {
+      // the list stays as it was
+    }
+  }
+
+  async reloadUnread(): Promise<void> {
+    try {
+      this.unread = await this.deps.countUnread();
+    } catch {
+      // the count stays as it was
+    }
+  }
+
+  /** Automations by name. */
+  automationList(): Automation[] {
+    return [...this.automations.values()].sort((a, b) =>
+      a.document.name.localeCompare(b.document.name),
+    );
+  }
+
+  /** Scenes by name. */
+  sceneList(): Scene[] {
+    return [...this.scenes.values()].sort((a, b) => a.document.name.localeCompare(b.document.name));
   }
 
   /** Whether an entity is in a link, as a device or as a button. */

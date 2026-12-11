@@ -3,14 +3,23 @@
 
 export type SettingsPage = 'index' | 'devices' | 'rooms' | 'history' | 'zigbee' | 'activity';
 
+/** The three lists of the Automations tab (ux automations mockup). */
+export type AutoView = 'automations' | 'scenes' | 'helpers';
+
 export type Route =
   | { name: 'home' }
+  | { name: 'automations'; view: AutoView }
+  | { name: 'automation'; id: string } // 'new' for a new one
+  | { name: 'trace'; id: string }
+  | { name: 'scene'; id: string } // 'new' for a new one
+  | { name: 'inbox' }
   | { name: 'add' }
   | { name: 'entity'; id: string }
   | { name: 'device'; id: string }
   | { name: 'settings'; page: SettingsPage };
 
 const SETTINGS: readonly SettingsPage[] = ['devices', 'rooms', 'history', 'zigbee', 'activity'];
+const VIEWS: readonly AutoView[] = ['scenes', 'helpers'];
 
 /** The route for a location hash. Unknown hashes go Home. */
 export function parse(hash: string): Route {
@@ -34,6 +43,19 @@ export function parse(hash: string): Route {
     case 'device':
       if (second) return { name: 'device', id: second };
       break;
+    case 'automations':
+      return { name: 'automations', view: VIEWS.find((v) => v === second) ?? 'automations' };
+    case 'automation':
+      if (second)
+        return parts[2] === 'trace'
+          ? { name: 'trace', id: second }
+          : { name: 'automation', id: second };
+      break;
+    case 'scene':
+      if (second) return { name: 'scene', id: second };
+      break;
+    case 'inbox':
+      return { name: 'inbox' };
     case 'settings': {
       const page = SETTINGS.find((p) => p === second);
       return { name: 'settings', page: page ?? 'index' };
@@ -53,12 +75,35 @@ export function href(r: Route): string {
       return `#/entity/${encodeURIComponent(r.id)}`;
     case 'device':
       return `#/device/${encodeURIComponent(r.id)}`;
+    case 'automations':
+      return r.view === 'automations' ? '#/automations' : `#/automations/${r.view}`;
+    case 'automation':
+      return `#/automation/${encodeURIComponent(r.id)}`;
+    case 'trace':
+      return `#/automation/${encodeURIComponent(r.id)}/trace`;
+    case 'scene':
+      return `#/scene/${encodeURIComponent(r.id)}`;
+    case 'inbox':
+      return '#/inbox';
     case 'settings':
       return r.page === 'index' ? '#/settings' : `#/settings/${r.page}`;
   }
 }
 
 /** The bottom tab or rail entry a route belongs to. */
-export function tab(r: Route): 'home' | 'settings' {
-  return r.name === 'settings' || r.name === 'device' ? 'settings' : 'home';
+export function tab(r: Route): 'home' | 'automations' | 'inbox' | 'settings' {
+  switch (r.name) {
+    case 'settings':
+    case 'device':
+      return 'settings';
+    case 'automations':
+    case 'automation':
+    case 'trace':
+    case 'scene':
+      return 'automations';
+    case 'inbox':
+      return 'inbox';
+    default:
+      return 'home';
+  }
 }

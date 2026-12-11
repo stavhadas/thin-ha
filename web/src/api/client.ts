@@ -14,6 +14,60 @@ export type LogbookItem = LogbookPage['items'][number];
 export type Link = Schema['LinkRecord'];
 export type LinkDoc = Link['document'];
 
+/**
+ * One trigger, condition or action (rule-format §3–§5) in a shape forms can
+ * bind to: the generated unions widen to unknown, so the fields are listed
+ * here from their schema parts and `type` tells which apply.
+ */
+export interface RuleNode {
+  type: string;
+  entity?: string;
+  attribute?: string;
+  from?: Schema['state_match'];
+  to?: Schema['state_match'];
+  is?: Schema['state_match'];
+  for?: string;
+  event_type?: Schema['state_match'];
+  at?: string;
+  weekdays?: Schema['weekday'][];
+  event?: 'sunrise' | 'sunset';
+  offset?: string;
+  above?: number;
+  below?: number;
+  after?: string;
+  before?: string;
+  after_offset?: string;
+  before_offset?: string;
+  conditions?: RuleNode[];
+  command?: string;
+  params?: Record<string, unknown>;
+  continue_on_error?: boolean;
+  scene?: string;
+  duration?: string;
+  until?: RuleNode;
+  timeout?: string;
+  on_timeout?: 'continue' | 'stop';
+  title?: string;
+  message?: string;
+  then?: RuleNode[];
+  else?: RuleNode[];
+}
+export type AutomationDoc = Omit<
+  Schema['automation.v1'],
+  '$defs' | 'triggers' | 'conditions' | 'actions'
+> & { triggers: RuleNode[]; conditions?: RuleNode[]; actions: RuleNode[] };
+export type Automation = Omit<Schema['AutomationRecord'], 'document'> & { document: AutomationDoc };
+export type ValidationResult = Omit<Schema['ValidationResult'], 'normalized'>;
+export type Trace = Omit<Schema['Trace'], 'trigger'> & { trigger: Record<string, unknown> };
+export type SceneTarget = Omit<Schema['target'], 'params'> & { params?: Record<string, unknown> };
+export type SceneDoc = Omit<Schema['scene.v1'], '$defs' | 'targets'> & { targets: SceneTarget[] };
+export type Scene = Omit<Schema['SceneRecord'], 'document'> & { document: SceneDoc };
+export type HelperDoc = Schema['$defs-toggle'] | Schema['$defs-timer'];
+export type Helper = Omit<Schema['HelperRecord'], 'document'> & { document: HelperDoc };
+export type HelperPatch = Schema['HelperPatch'];
+export type Notification = Schema['Notification'];
+export type NotificationPage = Schema['NotificationPage'];
+
 /** A non-2xx answer. code is the problem's code (contracts.md §2.5), or ''. */
 export class ApiError extends Error {
   constructor(
@@ -259,6 +313,214 @@ export async function replaceLink(
 /** deleteLink. */
 export async function deleteLink(id: string, fetchFn: typeof fetch = fetch): Promise<void> {
   await call(`/api/v1/links/${enc(id)}`, fetchFn, { method: 'DELETE' });
+}
+
+/** listAutomations. */
+export async function listAutomations(fetchFn: typeof fetch = fetch): Promise<Automation[]> {
+  return (await getJSON<{ automations: Automation[] }>('/api/v1/automations', fetchFn)).automations;
+}
+
+/** getAutomation, with its ETag. */
+export function getAutomation(
+  id: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<Tagged<Automation>> {
+  return call<Automation>(`/api/v1/automations/${enc(id)}`, fetchFn);
+}
+
+/** validateAutomation: always resolves; check valid. */
+export async function validateAutomation(
+  doc: unknown,
+  fetchFn: typeof fetch = fetch,
+): Promise<ValidationResult> {
+  return (
+    await call<ValidationResult>('/api/v1/automations/validate', fetchFn, {
+      method: 'POST',
+      body: doc,
+    })
+  ).value;
+}
+
+/** createAutomation. */
+export function createAutomation(
+  doc: AutomationDoc,
+  fetchFn: typeof fetch = fetch,
+): Promise<Tagged<Automation>> {
+  return call<Automation>('/api/v1/automations', fetchFn, { method: 'POST', body: doc });
+}
+
+/** replaceAutomation; a stale ifMatch rejects with code conflict. */
+export function replaceAutomation(
+  id: string,
+  doc: AutomationDoc,
+  ifMatch: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<Tagged<Automation>> {
+  return call<Automation>(`/api/v1/automations/${enc(id)}`, fetchFn, {
+    method: 'PUT',
+    body: doc,
+    ifMatch,
+  });
+}
+
+/** setAutomationEnabled. */
+export function setAutomationEnabled(
+  id: string,
+  enabled: boolean,
+  ifMatch = '',
+  fetchFn: typeof fetch = fetch,
+): Promise<Tagged<Automation>> {
+  return call<Automation>(`/api/v1/automations/${enc(id)}`, fetchFn, {
+    method: 'PATCH',
+    body: { enabled },
+    ifMatch,
+  });
+}
+
+/** deleteAutomation. */
+export async function deleteAutomation(id: string, fetchFn: typeof fetch = fetch): Promise<void> {
+  await call(`/api/v1/automations/${enc(id)}`, fetchFn, { method: 'DELETE' });
+}
+
+/** runAutomation: resolves the run ID. */
+export async function runAutomation(
+  id: string,
+  checkConditions = false,
+  fetchFn: typeof fetch = fetch,
+): Promise<string> {
+  const res = await call<{ run_id: string }>(`/api/v1/automations/${enc(id)}/run`, fetchFn, {
+    method: 'POST',
+    body: { check_conditions: checkConditions },
+  });
+  return res.value.run_id;
+}
+
+/** getAutomationTrace. */
+export function getAutomationTrace(id: string, fetchFn: typeof fetch = fetch): Promise<Trace> {
+  return getJSON(`/api/v1/automations/${enc(id)}/trace`, fetchFn);
+}
+
+/** listScenes. */
+export async function listScenes(fetchFn: typeof fetch = fetch): Promise<Scene[]> {
+  return (await getJSON<{ scenes: Scene[] }>('/api/v1/scenes', fetchFn)).scenes;
+}
+
+/** getScene, with its ETag. */
+export function getScene(id: string, fetchFn: typeof fetch = fetch): Promise<Tagged<Scene>> {
+  return call<Scene>(`/api/v1/scenes/${enc(id)}`, fetchFn);
+}
+
+/** captureScene: a draft from the current states, and what was left out. */
+export async function captureScene(
+  name: string,
+  entityIds: string[],
+  fetchFn: typeof fetch = fetch,
+): Promise<{ document: SceneDoc; skipped: { entity_id: string; reason: string }[] }> {
+  return (
+    await call<{ document: SceneDoc; skipped: { entity_id: string; reason: string }[] }>(
+      '/api/v1/scenes/capture',
+      fetchFn,
+      { method: 'POST', body: { name, entity_ids: entityIds } },
+    )
+  ).value;
+}
+
+/** createScene. */
+export async function createScene(doc: SceneDoc, fetchFn: typeof fetch = fetch): Promise<Scene> {
+  return (await call<Scene>('/api/v1/scenes', fetchFn, { method: 'POST', body: doc })).value;
+}
+
+/** replaceScene; a stale ifMatch rejects with code conflict. */
+export async function replaceScene(
+  id: string,
+  doc: SceneDoc,
+  ifMatch = '',
+  fetchFn: typeof fetch = fetch,
+): Promise<Scene> {
+  return (
+    await call<Scene>(`/api/v1/scenes/${enc(id)}`, fetchFn, { method: 'PUT', body: doc, ifMatch })
+  ).value;
+}
+
+/** deleteScene. */
+export async function deleteScene(id: string, fetchFn: typeof fetch = fetch): Promise<void> {
+  await call(`/api/v1/scenes/${enc(id)}`, fetchFn, { method: 'DELETE' });
+}
+
+/** applyScene: resolves the entities whose commands failed. */
+export async function applyScene(id: string, fetchFn: typeof fetch = fetch): Promise<string[]> {
+  const res = await call<{ failed: { entity_id: string }[] }>(
+    `/api/v1/scenes/${enc(id)}/apply`,
+    fetchFn,
+    { method: 'POST' },
+  );
+  return res.value.failed.map((f) => f.entity_id);
+}
+
+/** listHelpers. */
+export async function listHelpers(fetchFn: typeof fetch = fetch): Promise<Helper[]> {
+  return (await getJSON<{ helpers: Helper[] }>('/api/v1/helpers', fetchFn)).helpers;
+}
+
+/** createHelper. */
+export async function createHelper(doc: HelperDoc, fetchFn: typeof fetch = fetch): Promise<Helper> {
+  return (await call<Helper>('/api/v1/helpers', fetchFn, { method: 'POST', body: doc })).value;
+}
+
+/** updateHelper. */
+export async function updateHelper(
+  entityId: string,
+  patch: HelperPatch,
+  fetchFn: typeof fetch = fetch,
+): Promise<Helper> {
+  return (
+    await call<Helper>(`/api/v1/helpers/${enc(entityId)}`, fetchFn, {
+      method: 'PATCH',
+      body: patch,
+    })
+  ).value;
+}
+
+/** deleteHelper. */
+export async function deleteHelper(entityId: string, fetchFn: typeof fetch = fetch): Promise<void> {
+  await call(`/api/v1/helpers/${enc(entityId)}`, fetchFn, { method: 'DELETE' });
+}
+
+/** listNotifications, newest first. */
+export function listNotifications(
+  opts: { unread?: boolean; limit?: number; cursor?: string } = {},
+  fetchFn: typeof fetch = fetch,
+): Promise<NotificationPage> {
+  const q = new URLSearchParams();
+  if (opts.unread) q.set('unread', 'true');
+  if (opts.limit) q.set('limit', String(opts.limit));
+  if (opts.cursor) q.set('cursor', opts.cursor);
+  const qs = q.toString();
+  return getJSON(`/api/v1/notifications${qs ? `?${qs}` : ''}`, fetchFn);
+}
+
+/** updateNotification: marks it read or unread. */
+export async function setNotificationRead(
+  id: string,
+  read: boolean,
+  fetchFn: typeof fetch = fetch,
+): Promise<Notification> {
+  return (
+    await call<Notification>(`/api/v1/notifications/${enc(id)}`, fetchFn, {
+      method: 'PATCH',
+      body: { read },
+    })
+  ).value;
+}
+
+/** markAllNotificationsRead. */
+export async function markAllNotificationsRead(fetchFn: typeof fetch = fetch): Promise<void> {
+  await call('/api/v1/notifications/read_all', fetchFn, { method: 'POST' });
+}
+
+/** deleteNotification. */
+export async function deleteNotification(id: string, fetchFn: typeof fetch = fetch): Promise<void> {
+  await call(`/api/v1/notifications/${enc(id)}`, fetchFn, { method: 'DELETE' });
 }
 
 /** The error code of a failed call, for errorText. */

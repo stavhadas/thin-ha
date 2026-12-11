@@ -10,6 +10,7 @@
   import HistoryChart from './HistoryChart.svelte';
   import LinkSection from './LinkSection.svelte';
   import { LINKABLE } from './links';
+  import { usesEntity } from '../automation/model';
 
   let { hub, id }: { hub: Hub; id: string } = $props();
 
@@ -22,6 +23,9 @@
   const graphed = $derived(
     e !== undefined && ['sensor', 'binary_sensor', 'light', 'switch'].includes(e.domain),
   );
+
+  // FR-24: the automations that use this entity
+  const usedIn = $derived(hub.automationList().filter((a) => usesEntity(a.document, id)));
 
   let renaming = $state(false);
   let draft = $state('');
@@ -366,6 +370,21 @@
       <LinkSection {hub} entity={e} />
     {/if}
 
+    <h2>{t('auto.used_in')}</h2>
+    {#if usedIn.length === 0}
+      <p class="muted">{t('auto.used_in_none')}</p>
+    {:else}
+      <ul class="opts used">
+        {#each usedIn as a (a.id)}
+          <li>
+            <a class="row link" href={href({ name: 'automation', id: a.id })}>
+              <span>{a.document.name}</span><span aria-hidden="true">›</span>
+            </a>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
     {#if graphed}
       <h2>{t('history.title')}</h2>
       <HistoryChart
@@ -446,8 +465,13 @@
     background: var(--tile);
     padding: 0 0.9rem;
   }
-  .opts .row + .row {
+  .opts .row + .row,
+  .used li + li {
     border-top: 1px solid var(--bg);
+  }
+  .used {
+    list-style: none;
+    margin-top: 0;
   }
   .link {
     color: var(--fg);
