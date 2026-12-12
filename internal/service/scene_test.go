@@ -112,7 +112,11 @@ func TestCaptureScene(t *testing.T) {
 	r.send(adapter.Event{Kind: adapter.EventState, DeviceID: bulb, Values: []adapter.Value{{Key: "light", State: "on",
 		Attributes: map[string]any{"brightness_pct": 60.0, "color_mode": "color_temp", "color_temp_kelvin": 3000.0}}}})
 	r.send(adapter.Event{Kind: adapter.EventState, DeviceID: sw, Values: []adapter.Value{{Key: "switch_left", State: "off"}}})
-	r.until(t, state.EventStateChanged, func(ev state.Event) bool { return ev.EntityID == swL })
+	// both reports applied: the switch's is sent second
+	r.until(t, state.EventStateChanged, func(ev state.Event) bool {
+		e, ok := r.svc.Entity(swL)
+		return ok && ev.EntityID == swL && e.State == "off"
+	})
 	r.svc.states.SetAvailable(swR, false)
 
 	doc, skipped, err := r.svc.CaptureScene(ctx, " Movie ", []string{light, swL, swR, cont, "light.nope"})
