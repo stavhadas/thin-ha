@@ -129,7 +129,7 @@ Fill in as milestones finish. Keep the original estimates; don't overwrite them.
 | Spikes & decisions | 2 | 2026-12-03 | 2026-12-09 | 1 | — | S-1, S-2, S-4 done; S-3 deferred to M5 at the latest (decisions 0003–0007) |
 | M0 Bootstrap | 2 | 2026-12-02 | 2026-12-09 | 1 | — | Rig runner moved to M6 (decision 0002). Exit: `-dev` package `0.0.0-dev+aaeb1b6` answered `/health` on the Pi over the LAN; core RSS 9 MB |
 | M1 Thin slice | 6 | 2026-12-09 | 2026-12-09 | <1 | 0.1.0 | Exit on the Pi: 3 Tuya switches (TS0011 ×2, TS0012) re-paired from the UI and toggled from a phone; A→B automation 4/4. Rig: G-04 median 5.4 s (10 runs), G-01 142.8 MB core + Z2M (3 devices, minutes idle), G-05 upper bound p95 283 ms (100 WS commands → device-confirmed state; includes the device round trip). Estimates kept (decision 0008) |
-| M3 Devices & data | 5 | | | | 0.2.0 | |
+| M3 Devices & data | 5 | 2026-12-09 | 2026-12-12 | <1 | 0.2.0 | Exit on the Pi (`0.0.0-dev+0cb7b6d`): the owner's switches and the TS0044 button paired and fixtures captured; G-07 over 47.3 h with no restart: core 0.86 MB/day + Z2M 2.31 MB/day ≈ 3.2 MB/day written (target ≤ 50), measured from `/proc/<pid>/io`. Other classes get checked when the owner adds such devices (decision 0009). Estimates kept |
 | M2 Automations | 7 | | | | 0.3.0 | Moved after M3 (decision 0011) |
 | M4 Users & security | 4 | | | | 0.4.0 | |
 | M5 Operations | 4 | | | | 0.5.0 | |
