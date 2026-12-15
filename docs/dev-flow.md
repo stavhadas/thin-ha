@@ -24,7 +24,7 @@ The order in which thin-HA goes from idea to implementation. Each step has an ou
 
 | # | Step | Output | Depends on | Exit criterion | Status |
 |---|---|---|---|---|---|
-| 6 | **Spikes S-1–S-4** (throwaway POCs on the reference Pi 4B, limited to 1 GB) | `docs/spikes/S-n.md`: method, raw numbers, conclusion | Hardware: Pi 4B, coordinator, 2–3 devices | Each spike has a measured result and a pass/fail against its guideline ([stack.md §8](stack.md#8-spikes-before-implementation)) | 🔄 S-1, S-2, S-4 done; S-3 deferred ([S-3](spikes/S-3.md)) |
+| 6 | **Spikes S-1–S-4** (throwaway POCs on the reference Pi 4B, limited to 1 GB) | `docs/spikes/S-n.md`: method, raw numbers, conclusion | Hardware: Pi 4B, coordinator, 2–3 devices | Each spike has a measured result and a pass/fail against its guideline ([stack.md §8](stack.md#8-spikes-before-implementation)) | 🔄 S-1, S-2, S-4 done; S-3 deferred ([S-3](spikes/S-3.md)); S-5 Yeelight pairing done ([S-5](spikes/S-5.md)) |
 | 7 | **Decision log** | `docs/decisions/NNNN-<title>.md` (context, decision, alternatives, consequences) | 6 | Every spike result that changes a guideline or the design is recorded, and the open questions (license Q-4, hosting, signing keys) are decided or have an owner | 🔄 Q-4 decided ([0001](decisions/0001-license-apache-2.0.md)); spike results recorded ([0003](decisions/0003-z2m-write-budget.md), [0004](decisions/0004-spike-platform-findings.md), [0005](decisions/0005-stability-over-thinness.md), [0006](decisions/0006-m1-scope-adjustments.md), [0007](decisions/0007-future-device-support.md)); hosting and signing keys open |
 
 ## Phase C: Specify contracts & ways of working

@@ -23,3 +23,8 @@ node_modules/
 # pinned CI tools (scripts/install-tools.sh)
 /.tools/
 /build/
+
+# spike binaries
+/spikes/s5-yeelight/s5
+/spikes/s5-*.json
+/spikes/s5-yeelight/*.json
