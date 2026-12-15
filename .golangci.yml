@@ -46,6 +46,17 @@ linters:
           deny:
             - pkg: github.com/stavhadas/thin-ha/internal/adapter/z2m
               desc: "only internal/adapter/z2m knows Zigbee2MQTT; use internal/adapter types (arch §4.2, GO-10)"
+        only-wiring-knows-yeelight:
+          files:
+            - "$all"
+            - "!**/internal/adapter/yeelight/**"
+            - "!**/cmd/thin-ha/**"
+            - "!**/internal/testkit/**"
+          deny:
+            - pkg: github.com/stavhadas/thin-ha/internal/adapter/yeelight
+              desc: "only internal/adapter/yeelight knows the Yeelight protocol; use internal/adapter types (decision 0013, GO-10)"
+            - pkg: github.com/stavhadas/thin-ha/sim/yeelight
+              desc: "the fake Yeelight is for the adapter's tests, the test kit and -sim wiring only"
         mochi-only-in-broker:
           files: ["$all", "!**/internal/broker/**"]
           deny:

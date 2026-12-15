@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/stavhadas/thin-ha/internal/adapter"
+	"github.com/stavhadas/thin-ha/internal/adapter/yeelight"
 	"github.com/stavhadas/thin-ha/internal/adapter/z2m"
 	"github.com/stavhadas/thin-ha/internal/automation"
 	"github.com/stavhadas/thin-ha/internal/broker"
@@ -36,6 +37,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/system"
 	"github.com/stavhadas/thin-ha/migrations"
 	"github.com/stavhadas/thin-ha/sim"
+	yeesim "github.com/stavhadas/thin-ha/sim/yeelight"
 )
 
 // Epoch is where the kit's fake clock starts.
@@ -58,9 +60,13 @@ type Kit struct {
 	Broker  *broker.Broker
 	Sim     *sim.Sim
 	Adapter *z2m.Adapter
-	Service *service.Service
-	API     *httpapi.Server
-	History *history.Recorder
+	// Yeelight is the Yeelight adapter, and Yeelights the scenario's fake
+	// Yeelights by id; both are nil when the scenario has none.
+	Yeelight  *yeelight.Adapter
+	Yeelights map[string]*yeesim.Device
+	Service   *service.Service
+	API       *httpapi.Server
+	History   *history.Recorder
 	// Automations is the engine; Traces receives every run's trace (it
 	// drops traces when nobody reads them).
 	Automations *automation.Engine
@@ -129,8 +135,29 @@ func StartScenario(t testing.TB, scenario string) *Kit {
 		k.settingsChanged = append(k.settingsChanged, section)
 		k.settingsMu.Unlock()
 	})
+	var more []adapter.Adapter
+	if len(sc.Yeelights) > 0 {
+		k.Yeelights = map[string]*yeesim.Device{}
+		var devs []*yeesim.Device
+		for _, y := range sc.Yeelights {
+			d := yeesim.NewDevice(y.ID, y.Model)
+			if err := d.Start(ctx); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(d.Stop)
+			k.Yeelights[y.ID] = d
+			devs = append(devs, d)
+		}
+		resp, err := yeesim.NewResponder(devs...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(resp.Close)
+		k.Yeelight = yeelight.New(yeelight.Options{Clock: k.Clock, SearchAddrs: []string{resp.Addr()}, ListenAddr: "-"})
+		more = append(more, k.Yeelight)
+	}
 	states := state.New(k.Clock, state.NewBus())
-	k.Service = service.New(service.Options{Registry: reg, States: states, Adapter: k.Adapter, Clock: k.Clock,
+	k.Service = service.New(service.Options{Registry: reg, States: states, Adapter: k.Adapter, Adapters: more, Clock: k.Clock,
 		Settings: settings, History: db, DB: db, FlushHistory: func(ctx context.Context) { k.History.Flush(ctx) }})
 	if err := k.Service.Load(ctx); err != nil {
 		t.Fatal(err)
@@ -156,6 +183,9 @@ func StartScenario(t testing.TB, scenario string) *Kit {
 	run("adapter", k.Adapter.Run)
 	<-adapterBus.done
 	run("sim", k.Sim.Run)
+	if k.Yeelight != nil {
+		run("yeelight", k.Yeelight.Run)
+	}
 	run("service", k.Service.Run)
 	run("history", k.History.Run)
 	run("link", link.New(link.Options{Service: k.Service, Clock: k.Clock}).Run)

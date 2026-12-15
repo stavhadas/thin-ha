@@ -1,0 +1,15 @@
+{
+  "name": "yeelight-demo",
+  "description": "One Zigbee light and the owner's Yeelights: a ceiling light with an ambient light (ceilb) and a colour bulb (color4). The Yeelights are added when pairing opens (decision 0013).",
+  "bridge": {
+    "version": "sim",
+    "coordinator": { "type": "zStack3x0", "ieee_address": "0x00124b00000000ff" }
+  },
+  "devices": [
+    { "fixture": "generic-light", "ieee": "0x00124b0000000001" }
+  ],
+  "yeelights": [
+    { "id": "0x00000000267f5344", "model": "ceilb" },
+    { "id": "0x00000000158ae1e4", "model": "color4" }
+  ]
+}

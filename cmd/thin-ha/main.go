@@ -21,6 +21,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/stavhadas/thin-ha/internal/adapter"
+	"github.com/stavhadas/thin-ha/internal/adapter/yeelight"
 	"github.com/stavhadas/thin-ha/internal/adapter/z2m"
 	"github.com/stavhadas/thin-ha/internal/automation"
 	"github.com/stavhadas/thin-ha/internal/broker"
@@ -39,6 +41,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/web"
 	"github.com/stavhadas/thin-ha/migrations"
 	"github.com/stavhadas/thin-ha/sim"
+	yeesim "github.com/stavhadas/thin-ha/sim/yeelight"
 )
 
 const usage = `Usage: thin-ha <command> [flags]
@@ -93,6 +96,7 @@ type config struct {
 	node     string // the node binary
 	port     string // coordinator serial port; empty detects it
 	adapter  string // coordinator adapter type; empty detects it
+	yeelight bool   // run the Yeelight adapter (decision 0013)
 }
 
 func runServe(ctx context.Context, args []string, stderr io.Writer) int {
@@ -108,6 +112,7 @@ func runServe(ctx context.Context, args []string, stderr io.Writer) int {
 	fs.StringVar(&cfg.node, "node", filepath.Join(release, "node", "bin", "node"), "Node.js binary that runs Zigbee2MQTT")
 	fs.StringVar(&cfg.port, "serial-port", "", "coordinator serial port (default: detect under /dev/serial/by-id)")
 	fs.StringVar(&cfg.adapter, "adapter", "", "coordinator adapter type: zstack, ember or deconz (default: detect)")
+	fs.BoolVar(&cfg.yeelight, "yeelight", true, "control Yeelight lights on the LAN (with -sim: only the scenario's simulated ones)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -227,10 +232,26 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 			}
 		}
 	}
+	// The Yeelight adapter: the LAN, or with -sim the scenario's fake lights only.
+	var yad *yeelight.Adapter
+	var more []adapter.Adapter
+	if cfg.yeelight {
+		yopts := yeelight.Options{Clock: clk, Logger: logger.With("component", "yeelight"), Known: knownDevices(reg, yeelight.Name)}
+		if scenario != nil {
+			addr, stopFakes, err := startFakeYeelights(ctx, scenario.Yeelights)
+			if err != nil {
+				return err
+			}
+			defer stopFakes()
+			yopts.SearchAddrs, yopts.ListenAddr = []string{addr}, "-"
+		}
+		yad = yeelight.New(yopts)
+		more = append(more, yad)
+	}
 	states := state.New(clk, state.NewBus())
 	settings := system.NewManager(db, onSettings)
 	var rec *history.Recorder
-	svc := service.New(service.Options{Registry: reg, States: states, Adapter: ad,
+	svc := service.New(service.Options{Registry: reg, States: states, Adapter: ad, Adapters: more,
 		Clock: clk, Logger: logger.With("component", "service"), Settings: settings, History: db, DB: db, FlushHistory: func(ctx context.Context) { rec.Flush(ctx) }})
 	if err := svc.Load(ctx); err != nil {
 		logger.Warn("links, scenes, helpers or automations not loaded", "err", err)
@@ -252,6 +273,9 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 		Logger: logger.With("component", "automation")})
 	links := link.New(link.Options{Service: svc, Clock: clk, Logger: logger.With("component", "link")})
 	start("adapter", ad.Run)
+	if yad != nil {
+		start("yeelight", yad.Run)
+	}
 	start("service", svc.Run)
 	start("automation", eng.Run)
 	start("link", links.Run)
@@ -366,4 +390,54 @@ func (c *placeCache) get() scheduler.Place {
 	p.Has = p.Lat != 0 || p.Lon != 0
 	c.place = &p
 	return p
+}
+
+// knownDevices returns the registry's devices of one adapter, as the
+// adapter describes them, so it lists them before it finds them again.
+func knownDevices(reg *registry.Registry, name string) []adapter.Device {
+	var out []adapter.Device
+	for _, d := range reg.Devices() {
+		if d.Adapter != name || d.Status == registry.StatusRemoved {
+			continue
+		}
+		dev := adapter.Device{ID: d.ID, Manufacturer: d.Manufacturer, Model: d.Model, Firmware: d.Firmware,
+			PowerSource: d.PowerSource, Interview: adapter.InterviewSuccessful, Supported: d.Status != registry.StatusUnsupported}
+		for _, id := range reg.EntityIDs(d.ID) {
+			e, ok := reg.Entity(id)
+			if !ok || e.Missing {
+				continue
+			}
+			attrs := map[string]any{}
+			_ = json.Unmarshal(e.Capabilities, &attrs) // stored capabilities are always a JSON object
+			dev.Capabilities = append(dev.Capabilities, adapter.Capability{Key: e.Property, Domain: e.Domain,
+				DeviceClass: e.DeviceClass, Attributes: attrs})
+		}
+		out = append(out, dev)
+	}
+	return out
+}
+
+// startFakeYeelights starts a scenario's simulated Yeelights and the
+// responder that answers searches for them. It returns where to search.
+func startFakeYeelights(ctx context.Context, list []sim.YeelightDevice) (string, func(), error) {
+	var devs []*yeesim.Device
+	stop := func() {
+		for _, d := range devs {
+			d.Stop()
+		}
+	}
+	for _, y := range list {
+		d := yeesim.NewDevice(y.ID, y.Model)
+		if err := d.Start(ctx); err != nil {
+			stop()
+			return "", nil, err
+		}
+		devs = append(devs, d)
+	}
+	resp, err := yeesim.NewResponder(devs...)
+	if err != nil {
+		stop()
+		return "", nil, err
+	}
+	return resp.Addr(), func() { resp.Close(); stop() }, nil
 }

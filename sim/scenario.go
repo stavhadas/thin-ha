@@ -27,8 +27,18 @@ type Scenario struct {
 	// Joins are devices that join, one after another, once permit-join is
 	// opened. Each waits its After from the moment permit-join opens.
 	Joins []Join `json:"joins"`
+	// Yeelights are simulated Yeelight lights on the LAN (sim/yeelight).
+	// The core adds them when pairing opens (decision 0013).
+	Yeelights []YeelightDevice `json:"yeelights"`
 
 	fixtures map[string]Fixture
+}
+
+// YeelightDevice is one simulated Yeelight: its LAN id ("0x" + 16 hex) and
+// model ("ceilb", "color4", or another for a plain dimmable light).
+type YeelightDevice struct {
+	ID    string `json:"id"`
+	Model string `json:"model"`
 }
 
 // Bridge is what the simulated Z2M reports about itself on bridge/info.

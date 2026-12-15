@@ -231,6 +231,7 @@
     "howto_bulb": "Bulb: switch it off and on 5 times.",
     "howto_sensor": "Sensor or button: hold its button about 5 s until the LED blinks.",
     "howto_switch": "Wall switch: hold its button about 5 s until the LED blinks.",
+    "howto_yeelight": "Yeelight on your Wi-Fi: nothing to do. It shows up here by itself.",
     "howto_near": "Keep it within a few metres of the hub for the first pairing.",
     "found": "Found",
     "new_device": "New device",

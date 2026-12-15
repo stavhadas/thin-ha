@@ -153,6 +153,7 @@ Only `/var/lib/thin-ha` is writable by the service (G-07, NFR-06). At most 2 rel
 | `internal/state` | In-memory current state of all entities; **event bus** (in-process pub/sub) | FR-23, G-05, G-06 |
 | `internal/adapter` | The `Adapter` interface and shared types (AC-04) | AC-04 |
 | `internal/adapter/z2m` | Z2M implementation: MQTT topic mapping, exposes → entities, commands, availability, Z2M backup | FR-01–09 |
+| `internal/adapter/yeelight` | Yeelight LAN protocol: discovery on 239.255.255.250:1982, one TCP connection per device with a heartbeat, `props` pushes → entity states, light commands → method calls under the device's rate limit ([decision 0013](decisions/0013-yeelight-local-adapter.md)) | — (named exception) |
 | `internal/broker` | Embedded mochi-mqtt broker: localhost listener, auth hook, inline client | AC-01 |
 | `internal/supervisor` | Writes the Z2M config, starts, stops and restarts Z2M, captures its logs, monitors it | G-09, NFR-05 |
 | `internal/rules` | Automation, scene and helper documents: strict decoding into typed structs, schema and server checks (no runtime JSON-Schema library) | FR-30, FR-40–42 |
@@ -167,7 +168,7 @@ Only `/var/lib/thin-ha` is writable by the service (G-07, NFR-06). At most 2 rel
 | `internal/web` | The built PWA embedded with `go:embed` | FR-20, AC-07 |
 
 ### 4.2 Dependency rules
-1. **Only `internal/adapter/z2m` knows about Z2M** (its topic names and payload formats). Everything else uses `internal/adapter` types. A CI import-lint check enforces this (AC-04).
+1. **Only `internal/adapter/z2m` knows about Z2M** (its topic names and payload formats), and **only `internal/adapter/yeelight` knows the Yeelight protocol**. Everything else uses `internal/adapter` types. A CI import-lint check enforces this (AC-04). The fake Yeelight (`sim/yeelight`) is imported only by that adapter's tests, the test kit and the `-sim` wiring.
 2. `httpapi` calls `service` only. It never calls `store` directly.
 3. `store` imports no other internal package.
 4. Packages talk through the `state` event bus or direct calls. No package imports itself in a cycle (enforced by the Go compiler).
@@ -557,7 +558,7 @@ On SIGTERM (normal stop or update), the recorder flushes before exiting. On a po
 thin-ha/
   cmd/thin-ha/              # main, subcommands
   internal/
-    adapter/  adapter/z2m/
+    adapter/  adapter/z2m/  adapter/yeelight/
     auth/ automation/ backup/ broker/ history/ httpapi/ link/
     registry/ rules/ scheduler/ service/ state/ store/
     supervisor/ system/ update/ web/
