@@ -12,7 +12,9 @@ None.
 - Automations API: `GET`/`POST /api/v1/automations`, `POST …/validate`, `GET`/`PUT`/`PATCH`/`DELETE /api/v1/automations/{id}` with `ETag`/`If-Match`, `POST …/run` (`202 {run_id}`, `409 already_running`) and `GET …/trace`. Records carry `problems` (deleted entities or scenes), `running`, `last_run_at` and `last_result`. WebSocket topic `automation_run` (`started` and `finished` with the result).
 - Notifications inbox (FR-26): `GET /api/v1/notifications` (newest first, `unread`, paginated, with `unread_count`), `PATCH`/`DELETE /api/v1/notifications/{id}`, `POST …/read_all`; the newest 500 are kept. WebSocket topic `notification`.
 - Automations in the UI (FR-30–FR-35, FR-40, FR-41, FR-26, G-17): an Automations tab with chips for automations, scenes and helpers; a list with an on/off switch, the last result and a "Needs attention" group; a visual editor (When / Only if / Then) for every trigger, condition and action type, with each row as a sentence, validation while editing, run mode, Run now, Delete and a warning instead of overwriting a change made elsewhere; a Last run page; a scene editor that captures current states, with "Try it"; a helpers page; an Inbox tab with an unread badge; and the automations that use an entity on its page (FR-24).
+- `GET /api/v1/adapters`: the status and pairing state of every device adapter.
 ### Changed
+- The core runs several device adapters side by side: commands, removal and availability follow each device's own adapter, and `POST /api/v1/zigbee/permit_join` opens pairing on every adapter, failing only if none could open it. A `503` names the adapter that isn't ready, and its title is now "Adapter unavailable".
 - Automations are saved in the database and edited through the API. The M1 rule file `automations.json` is imported once at startup and renamed `automations.json.imported` ([decision 0011](docs/decisions/0011-automations-next.md)).
 ### Fixed
 None.

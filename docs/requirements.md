@@ -129,7 +129,7 @@ Every major HA capability, grouped by category. Each has a verdict:
 | ESPHome native API | Later | MQTT covers it in the meantime. |
 | Bluetooth / BLE and BT proxies | Later | Scanning is CPU-heavy and support varies by device. |
 | HomeKit Controller / HomeKit Bridge | Never | Apple ecosystem bridge. Out of scope. |
-| Yeelight (local LAN protocol) | Later | Exception to the Wi-Fi row below: the owner's bulbs. A second adapter behind AC-04 ([decision 0007](decisions/0007-future-device-support.md)). |
+| Yeelight (local LAN protocol) | **v1** (milestone MY) | Exception to the Wi-Fi row below: the owner's ceiling lights and bulb. A second adapter behind AC-04, local only, with pairing from the hub and no cloud ([decision 0007](decisions/0007-future-device-support.md), [decision 0013](decisions/0013-yeelight-local-adapter.md)). |
 | Sensibo (cloud API; controls the owner's AC) | Later | Exception to the cloud row below: there is no local API. Works only with internet, so it is exempt from G-18 ([decision 0007](decisions/0007-future-device-support.md)). |
 | Local Wi-Fi integrations (Hue bridge, Shelly HTTP, …) | Never | Each one is its own maintenance burden. Use Zigbee or MQTT instead. |
 | Cloud integrations (Tuya, Google, weather, …) | Never | Against the local-first principle. Breaks when vendors change their APIs. |
@@ -140,7 +140,7 @@ Every major HA capability, grouped by category. Each has a verdict:
 | Onboarding wizard (first admin, location, timezone) | **v1** | Needed for G-16. |
 | USB discovery of the coordinator | **v1** | The coordinator is detected automatically, so no port has to be typed in. |
 | Integration config flows | Never (as a framework) | thin-HA has one fixed adapter set, so it needs no generic flow engine. |
-| zeroconf / SSDP / DHCP discovery of network devices | Never | No network integrations. mDNS is used only to advertise the hub (`thin-ha.local`). |
+| zeroconf / SSDP / DHCP discovery of network devices | Never | No network integrations. mDNS is used only to advertise the hub (`thin-ha.local`). The one exception is Yeelight's own discovery on 239.255.255.250:1982, part of the Yeelight adapter ([decision 0013](decisions/0013-yeelight-local-adapter.md)). |
 
 ### 3.3 Data model
 | HA capability | Verdict | Reason |

@@ -14,7 +14,9 @@ This document is the shared vocabulary of thin-HA: what an entity is, how it is 
 ## 1. Identifiers
 
 ### 1.1 Device ID
-The Zigbee IEEE address, written as lowercase hex with a `0x` prefix: `0x00158d0001a2b3c4`. It is fixed by the hardware and never changes.
+A 64-bit hardware ID, written as lowercase hex with a `0x` prefix. It is fixed by the hardware and never changes.
+- **Zigbee:** the IEEE address, e.g. `0x00158d0001a2b3c4`.
+- **Yeelight:** the device's LAN-protocol `id`, e.g. `0x00000000267f5344` ([decision 0013](decisions/0013-yeelight-local-adapter.md)).
 
 ### 1.2 Entity ID
 ```

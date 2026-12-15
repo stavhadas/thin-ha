@@ -34,6 +34,7 @@ const (
 var epoch = time.Date(2027, 4, 2, 19, 0, 0, 0, time.UTC)
 
 type fakeAdapter struct {
+	name    string // "" = zigbee
 	mu      sync.Mutex
 	status  adapter.Status
 	devices []adapter.Device
@@ -44,7 +45,12 @@ type fakeAdapter struct {
 	removed []string
 }
 
-func (f *fakeAdapter) Name() string                 { return "zigbee" }
+func (f *fakeAdapter) Name() string {
+	if f.name == "" {
+		return "zigbee"
+	}
+	return f.name
+}
 func (f *fakeAdapter) Run(context.Context) error    { return nil }
 func (f *fakeAdapter) Events() <-chan adapter.Event { return f.events }
 
@@ -108,7 +114,8 @@ type rig struct {
 	stop func()
 }
 
-func start(t *testing.T) *rig {
+// start runs a service over the rig's Zigbee fake and any extra adapters.
+func start(t *testing.T, extra ...*fakeAdapter) *rig {
 	t.Helper()
 	ctx := context.Background()
 	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "s.db"), migrations.FS)
@@ -122,7 +129,11 @@ func start(t *testing.T) *rig {
 	}
 	r := &rig{ad: &fakeAdapter{status: adapter.Status{State: adapter.StatusReady}, devices: rigDevices(), events: make(chan adapter.Event, 64)},
 		clk: clock.NewFake(epoch), bus: state.NewBus()}
-	r.svc = New(Options{Registry: reg, States: state.New(r.clk, r.bus), Adapter: r.ad, Clock: r.clk, DB: db})
+	more := make([]adapter.Adapter, 0, len(extra))
+	for _, a := range extra {
+		more = append(more, a)
+	}
+	r.svc = New(Options{Registry: reg, States: state.New(r.clk, r.bus), Adapter: r.ad, Adapters: more, Clock: r.clk, DB: db})
 	if err := r.svc.LoadLinks(ctx); err != nil {
 		t.Fatal(err)
 	}

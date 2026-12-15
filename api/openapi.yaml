@@ -28,6 +28,7 @@ tags:
   - { name: devices, description: "Physical devices (FR-04)" }
   - { name: entities, description: "Entities, states and commands (FR-10–12, FR-22)" }
   - { name: zigbee, description: "Zigbee network and pairing (FR-01–03)" }
+  - { name: adapters, description: "Status of every device adapter (Zigbee, Yeelight)" }
   - { name: automations, description: "Automations (FR-30–36)" }
   - { name: scenes, description: "Scenes (FR-40)" }
   - { name: helpers, description: "Toggle and timer helpers (FR-41, FR-42)" }
@@ -646,6 +647,21 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
+  # ──────────────────────────── adapters ───────────────────────────
+  /adapters:
+    get:
+      tags: [adapters]
+      operationId: listAdapters
+      x-role: user
+      summary: Status and pairing state of every device adapter
+      responses:
+        "200":
+          description: The wired adapters, the primary (zigbee) first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdapterList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
   # ───────────────────────────── zigbee ────────────────────────────
   /zigbee:
     get:
@@ -665,7 +681,11 @@ paths:
       tags: [zigbee]
       operationId: startPermitJoin
       x-role: admin
-      summary: Open the network for pairing (FR-02)
+      summary: Open pairing on every adapter (FR-02)
+      description: >-
+        Opens the Zigbee network and, with the Yeelight adapter, offers the
+        Yeelights found on the LAN that are not added yet. It fails only if
+        no adapter could open pairing.
       requestBody:
         required: false
         content:
@@ -1983,7 +2003,7 @@ components:
       required: [id, adapter, name, area_id, status, available, power_source]
       properties:
         id: { $ref: "../schemas/common.json#/$defs/device_id" }
-        adapter: { type: string, description: "zigbee" }
+        adapter: { type: string, description: "The adapter the device belongs to: zigbee or yeelight." }
         name: { $ref: "../schemas/common.json#/$defs/name" }
         area_id: { oneOf: [{ $ref: "../schemas/common.json#/$defs/area_id" }, { type: "null" }] }
         manufacturer: { type: [string, "null"] }
@@ -2074,6 +2094,20 @@ components:
             total: { type: integer }
             online: { type: integer }
             offline: { type: integer }
+    AdapterList:
+      type: object
+      required: [adapters]
+      properties:
+        adapters:
+          type: array
+          items:
+            type: object
+            required: [name, adapter_status, permit_join]
+            properties:
+              name: { type: string, enum: [zigbee, yeelight] }
+              adapter_status: { type: string, enum: [starting, ready, degraded, down] }
+              reason: { type: [string, "null"] }
+              permit_join: { $ref: "#/components/schemas/PermitJoinState" }
     PermitJoinRequest:
       type: object
       properties:

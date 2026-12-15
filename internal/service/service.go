@@ -49,7 +49,11 @@ const permitTick = 5 * time.Second
 type Options struct {
 	Registry *registry.Registry
 	States   *state.Store
-	Adapter  adapter.Adapter
+	// Adapter is the primary (Zigbee) adapter; GET /zigbee reports it.
+	Adapter adapter.Adapter
+	// Adapters are further device adapters (Yeelight). Each device belongs
+	// to the adapter named in its registry row.
+	Adapters []adapter.Adapter
 	Clock    clock.Clock
 	Logger   *slog.Logger
 	// Settings reads and changes the settings; nil serves the defaults
@@ -71,7 +75,8 @@ type Options struct {
 type Service struct {
 	reg    *registry.Registry
 	states *state.Store
-	ad     adapter.Adapter
+	ad     adapter.Adapter   // the primary adapter
+	ads    []adapter.Adapter // all adapters, the primary first
 	clk    clock.Clock
 	log    *slog.Logger
 
@@ -103,6 +108,11 @@ func New(opts Options) *Service {
 		helpers: helpers{all: map[string]*helperRun{}}, scenes: scenes{all: map[string]store.DocRow{}},
 		autos: automations{all: map[string]store.DocRow{}, traces: map[string]json.RawMessage{}},
 		known: map[string]bool{}, deviceAvail: map[string]bool{}}
+	for _, a := range append([]adapter.Adapter{opts.Adapter}, opts.Adapters...) {
+		if a != nil {
+			s.ads = append(s.ads, a)
+		}
+	}
 	for _, e := range s.reg.Entities() {
 		if e.DeviceID == "" {
 			continue // a helper's: LoadHelpers adds it
@@ -124,28 +134,56 @@ func (s *Service) Load(ctx context.Context) error {
 	return nil
 }
 
-// Run applies adapter events until the adapter's event channel closes or
-// ctx is cancelled.
+// Run applies adapter events, one at a time, until every adapter's event
+// channel closes or ctx is cancelled.
 func (s *Service) Run(ctx context.Context) error {
 	defer s.stopPermitTicker()
-	s.logErr(ctx, s.reconcile(ctx))
-	for {
+	for _, a := range s.ads {
+		s.logErr(ctx, s.reconcile(ctx, a))
+	}
+	type tagged struct {
+		ad adapter.Adapter
+		ev adapter.Event
+	}
+	events := make(chan tagged)
+	done := make(chan struct{}, len(s.ads))
+	for _, a := range s.ads {
+		go func() {
+			defer func() { done <- struct{}{} }()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case ev, ok := <-a.Events():
+					if !ok {
+						return
+					}
+					select {
+					case events <- tagged{a, ev}:
+					case <-ctx.Done():
+						return
+					}
+				}
+			}
+		}()
+	}
+	for open := len(s.ads); open > 0; {
 		select {
 		case <-ctx.Done():
 			return nil
-		case ev, ok := <-s.ad.Events():
-			if !ok {
-				return nil
-			}
-			s.logErr(ctx, s.handle(ctx, ev))
+		case <-done:
+			open--
+		case t := <-events:
+			s.logErr(ctx, s.handle(ctx, t.ad, t.ev))
 		}
 	}
+	return nil
 }
 
-func (s *Service) handle(ctx context.Context, ev adapter.Event) error {
+func (s *Service) handle(ctx context.Context, ad adapter.Adapter, ev adapter.Event) error {
 	switch ev.Kind {
 	case adapter.EventDevices:
-		return s.reconcile(ctx)
+		return s.reconcile(ctx, ad)
 	case adapter.EventState:
 		for _, v := range ev.Values {
 			if id, ok := s.entityFor(ev.DeviceID, v.Key); ok {
@@ -161,7 +199,7 @@ func (s *Service) handle(ctx context.Context, ev adapter.Event) error {
 			s.states.Publish(state.Event{Type: EventDeviceUpdated, Data: d})
 		}
 	case adapter.EventStatus:
-		s.onStatus()
+		s.onStatus(ad)
 	case adapter.EventJoined:
 		s.states.Publish(state.Event{Type: EventDeviceJoined, Data: map[string]any{"device_id": ev.DeviceID, "at": ev.At}})
 	case adapter.EventLeft:
@@ -178,14 +216,14 @@ func (s *Service) handle(ctx context.Context, ev adapter.Event) error {
 	return nil
 }
 
-// reconcile syncs the registry with the adapter's device list (arch §5.5).
-func (s *Service) reconcile(ctx context.Context) error {
-	devices := s.ad.Devices()
+// reconcile syncs the registry with one adapter's device list (arch §5.5).
+func (s *Service) reconcile(ctx context.Context, ad adapter.Adapter) error {
+	devices := ad.Devices()
 	specs := make([]registry.DeviceSpec, 0, len(devices))
 	for _, d := range devices {
 		specs = append(specs, toSpec(d))
 	}
-	ch, err := s.reg.Sync(ctx, s.ad.Name(), specs)
+	ch, err := s.reg.Sync(ctx, ad.Name(), specs)
 	if err != nil {
 		return err
 	}
@@ -261,11 +299,11 @@ func (s *Service) available(e registry.Entity) bool {
 	if e.DeviceID == "" {
 		return true
 	}
-	if e.Missing || s.ad.Status().State != adapter.StatusReady {
+	if e.Missing {
 		return false
 	}
 	d, ok := s.reg.Device(e.DeviceID)
-	if !ok || d.Status == registry.StatusRemoved {
+	if !ok || d.Status == registry.StatusRemoved || !s.adapterReady(d.Adapter) {
 		return false
 	}
 	s.mu.Lock()
@@ -280,15 +318,71 @@ func (s *Service) refreshAvailability() {
 	}
 }
 
-func (s *Service) onStatus() {
-	st := s.ad.Status()
+func (s *Service) onStatus(ad adapter.Adapter) {
+	st := ad.Status()
 	s.refreshAvailability()
-	data := map[string]any{"adapter": s.ad.Name(), "status": st.State}
+	data := map[string]any{"adapter": ad.Name(), "status": st.State}
 	if st.Reason != "" {
 		data["reason"] = st.Reason
 	}
 	s.states.Publish(state.Event{Type: EventAdapterStatus, Data: data})
-	s.publishPermit(st)
+	s.publishPermit(s.permitStatus())
+}
+
+// adapterNamed returns the adapter with that name, or nil if none is wired.
+func (s *Service) adapterNamed(name string) adapter.Adapter {
+	for _, a := range s.ads {
+		if a.Name() == name {
+			return a
+		}
+	}
+	return nil
+}
+
+// adapterReady reports whether the named adapter is wired and ready.
+func (s *Service) adapterReady(name string) bool {
+	a := s.adapterNamed(name)
+	return a != nil && a.Status().State == adapter.StatusReady
+}
+
+// notReady is the error for a command that needs an adapter that isn't ready.
+func notReady(name string, err error) *Error {
+	label := map[string]string{"zigbee": "Zigbee", "yeelight": "Yeelight"}[name]
+	if label == "" {
+		label = name
+	}
+	return &Error{Code: CodeAdapterUnavailable, Detail: "the " + label + " adapter is not ready", Err: err}
+}
+
+// permitStatus merges pairing across the adapters: open while any adapter
+// is open, until the latest of them closes.
+func (s *Service) permitStatus() adapter.Status {
+	var out adapter.Status
+	for _, a := range s.ads {
+		st := a.Status()
+		if st.PermitJoin {
+			out.PermitJoin = true
+			if st.PermitJoinUntil.After(out.PermitJoinUntil) {
+				out.PermitJoinUntil = st.PermitJoinUntil
+			}
+		}
+	}
+	return out
+}
+
+// AdapterStatus is one adapter's name and status (GET /adapters).
+type AdapterStatus struct {
+	Name string
+	adapter.Status
+}
+
+// Adapters returns the status of every wired adapter, the primary first.
+func (s *Service) Adapters() []AdapterStatus {
+	out := make([]AdapterStatus, 0, len(s.ads))
+	for _, a := range s.ads {
+		out = append(out, AdapterStatus{Name: a.Name(), Status: a.Status()})
+	}
+	return out
 }
 
 // publishPermit sends a permit_join event now and every 5 s while open.
@@ -305,7 +399,7 @@ func (s *Service) publishPermit(st adapter.Status) {
 	s.states.Publish(state.Event{Type: EventPermitJoin, Data: map[string]any{"open": st.PermitJoin, "remaining": remaining, "until": until}})
 	if remaining > 0 {
 		s.mu.Lock()
-		s.permit = s.clk.AfterFunc(permitTick, func() { s.publishPermit(s.ad.Status()) })
+		s.permit = s.clk.AfterFunc(permitTick, func() { s.publishPermit(s.permitStatus()) })
 		s.mu.Unlock()
 	}
 }
@@ -406,11 +500,11 @@ func (s *Service) deviceView(d registry.Device) Device {
 	s.mu.Lock()
 	online, reported := s.deviceAvail[d.ID]
 	s.mu.Unlock()
-	avail := d.Status != registry.StatusRemoved && s.ad.Status().State == adapter.StatusReady && (online || !reported)
+	avail := d.Status != registry.StatusRemoved && s.adapterReady(d.Adapter) && (online || !reported)
 	return Device{Device: d, Available: avail, EntityIDs: s.reg.EntityIDs(d.ID)}
 }
 
-// Zigbee returns the adapter status.
+// Zigbee returns the primary adapter's status.
 func (s *Service) Zigbee() adapter.Status { return s.ad.Status() }
 
 // SubscribeStates returns a snapshot of the entities matching f and a

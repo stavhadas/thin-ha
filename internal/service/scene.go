@@ -9,7 +9,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/stavhadas/thin-ha/internal/adapter"
 	"github.com/stavhadas/thin-ha/internal/ids"
 	"github.com/stavhadas/thin-ha/internal/rules"
 	"github.com/stavhadas/thin-ha/internal/store"
@@ -289,8 +288,8 @@ func (s *Service) ApplyScene(ctx context.Context, id string) ([]SceneFailure, er
 	if !ok {
 		return nil, errorf(CodeNotFound, "no such scene")
 	}
-	if s.ad.Status().State != adapter.StatusReady && s.needsAdapter(sc.Doc) {
-		return nil, errorf(CodeAdapterUnavailable, "the Zigbee adapter is not ready")
+	if name, down := s.adapterDown(sc.Doc); down {
+		return nil, notReady(name, nil)
 	}
 	byEntity := map[string][]rules.Target{}
 	var order []string
@@ -320,12 +319,21 @@ func (s *Service) ApplyScene(ctx context.Context, id string) ([]SceneFailure, er
 	return failed, nil
 }
 
-// needsAdapter reports whether a scene has a device target.
-func (s *Service) needsAdapter(sc rules.Scene) bool {
+// adapterDown returns the adapter of a device target that isn't ready. A
+// scene with targets on several adapters is still applied while one of
+// them is ready; the others' targets fail one by one.
+func (s *Service) adapterDown(sc rules.Scene) (string, bool) {
+	down := ""
 	for _, t := range sc.Targets {
-		if e, ok := s.reg.Entity(t.Entity); ok && e.DeviceID != "" {
-			return true
+		e, ok := s.reg.Entity(t.Entity)
+		if !ok || e.DeviceID == "" {
+			continue
 		}
+		d, _ := s.reg.Device(e.DeviceID)
+		if s.adapterReady(d.Adapter) {
+			return "", false
+		}
+		down = d.Adapter
 	}
-	return false
+	return down, down != ""
 }

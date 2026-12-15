@@ -41,13 +41,15 @@ func (s *Service) Command(ctx context.Context, entityID, name string, params map
 		s.publishCommand(ctx, entityID, name, params)
 		return Accepted{At: s.clk.Now(), Notes: notes}, nil
 	}
-	if st, _ := s.states.Get(entityID); !st.Available {
-		if s.ad.Status().State != adapter.StatusReady {
-			return Accepted{}, errorf(CodeAdapterUnavailable, "the Zigbee adapter is not ready")
+	d, _ := s.reg.Device(e.DeviceID)
+	ad := s.adapterNamed(d.Adapter)
+	if st, _ := s.states.Get(entityID); !st.Available || ad == nil {
+		if !s.adapterReady(d.Adapter) {
+			return Accepted{}, notReady(d.Adapter, nil)
 		}
 		return Accepted{}, errorf(CodeEntityUnavailable, "%s is unavailable", entityID)
 	}
-	err = s.ad.Command(ctx, adapter.Command{DeviceID: e.DeviceID, Key: e.Property, Name: name, Params: params})
+	err = ad.Command(ctx, adapter.Command{DeviceID: e.DeviceID, Key: e.Property, Name: name, Params: params})
 	switch {
 	case err == nil:
 		s.publishCommand(ctx, entityID, name, params)
@@ -57,7 +59,7 @@ func (s *Service) Command(ctx context.Context, entityID, name string, params map
 	case errors.Is(err, adapter.ErrUnknownDevice):
 		return Accepted{}, &Error{Code: CodeEntityUnavailable, Detail: entityID + " is not on the network", Err: err}
 	case errors.Is(err, adapter.ErrUnavailable), errors.Is(err, adapter.ErrTimeout):
-		return Accepted{}, &Error{Code: CodeAdapterUnavailable, Detail: "the Zigbee adapter is not ready", Err: err}
+		return Accepted{}, notReady(d.Adapter, err)
 	}
 	return Accepted{}, &Error{Code: CodeInternal, Detail: "command failed", Err: err}
 }
@@ -280,7 +282,7 @@ func (s *Service) PermitJoin(ctx context.Context, seconds int) (time.Time, error
 	if seconds < 1 || seconds > 254 {
 		return time.Time{}, invalid("/seconds", "maximum", "seconds must be from 1 to 254")
 	}
-	if err := s.adapterCall(s.ad.PermitJoin(ctx, seconds)); err != nil {
+	if err := s.permitAll(ctx, seconds); err != nil {
 		return time.Time{}, err
 	}
 	return s.clk.Now().Add(time.Duration(seconds) * time.Second).UTC().Truncate(time.Millisecond), nil
@@ -291,7 +293,29 @@ func (s *Service) StopPermitJoin(ctx context.Context) error {
 	if err := requireAdmin(ctx); err != nil {
 		return err
 	}
-	return s.adapterCall(s.ad.PermitJoin(ctx, 0))
+	return s.permitAll(ctx, 0)
+}
+
+// permitAll opens or closes pairing on every adapter. It fails only if no
+// adapter could do it, so a stopped Zigbee adapter doesn't block pairing a
+// Yeelight.
+func (s *Service) permitAll(ctx context.Context, seconds int) error {
+	var first error
+	ok := false
+	for _, a := range s.ads {
+		if err := a.PermitJoin(ctx, seconds); err != nil {
+			if first == nil {
+				first = err
+			}
+			s.log.Warn("permit join failed", "adapter", a.Name(), "err", err)
+			continue
+		}
+		ok = true
+	}
+	if ok || first == nil {
+		return nil
+	}
+	return s.adapterCall(first)
 }
 
 func (s *Service) adapterCall(err error) error {

@@ -176,40 +176,37 @@ Only `/var/lib/thin-ha` is writable by the service (G-07, NFR-06). At most 2 rel
 
 ## 5. Device adapter layer
 
-### 5.1 Adapter interface (sketch)
+### 5.1 Adapter interface
 ```go
-package adapter
+package adapter // internal/adapter/adapter.go
 
 type Adapter interface {
-    Name() string                                   // "zigbee"
-    Start(ctx context.Context) error                // connect; returns when ready or ctx done
-    Status() Status                                 // Starting | Ready | Degraded | Down (+ reason)
-
-    PermitJoin(ctx context.Context, d time.Duration) error
+    Name() string                                   // stored on each device: "zigbee", "yeelight"
+    Run(ctx context.Context) error                  // connect and work until ctx is cancelled
+    Status() Status                                 // Starting | Ready | Degraded | Down (+ reason, permit-join)
     Devices() []Device                              // current device list with capabilities
-    Remove(ctx context.Context, deviceID string, force bool) error
-
-    Command(ctx context.Context, cmd Command) error  // set state on one device
-    Events() <-chan Event                           // StateReported, DeviceJoined, DeviceInterviewed,
-                                                    // DeviceLeft, AvailabilityChanged, ActionFired, StatusChanged
-    Backup(ctx context.Context, w io.Writer) error  // adapter-owned data (network state)
-    Restore(ctx context.Context, r io.Reader) error
+    PermitJoin(ctx context.Context, seconds int) error // open pairing (1–254 s), or close it with 0
+    Command(ctx context.Context, cmd Command) error  // returns once sent, not once the device changed
+    RemoveDevice(ctx context.Context, id string, force bool) error
+    Events() <-chan Event                           // status, devices, state, availability, joined,
+                                                    // interview, left; closed when Run returns
 }
 
 type Device struct {
     ID           string          // stable, protocol-level (Zigbee: IEEE "0x00158d0001a2b3c4")
     Manufacturer, Model, Firmware string
-    PowerSource  PowerSource     // Mains | Battery
-    Capabilities []Capability    // → become entities (§5.4)
+    PowerSource  string          // mains | battery | unknown
+    Interview    string          // pending | successful | failed
     Supported    bool            // false = generic/unknown device
+    Capabilities []Capability    // → become entities (§5.4)
 }
 
-type Command struct {
-    DeviceID string
-    Values   map[string]any      // e.g. {"state":"ON","brightness":128,"transition":0.5}
+type Command struct {             // one domain command for one capability (entity-model §4)
+    DeviceID, Key, Name string    // e.g. Name "turn_on"
+    Params   map[string]any       // already validated: {"brightness_pct":40,"transition":0.5}
 }
 ```
-The core works only with this interface. A v1.x MQTT adapter or a future Matter or Z-Wave adapter would implement the same interface (§14).
+The core works only with this interface. **Several adapters run side by side** ([decision 0013](decisions/0013-yeelight-local-adapter.md)): `cmd/thin-ha` wires the Zigbee adapter as the primary one and the Yeelight adapter next to it. The service reads every adapter's events in one loop, routes each command and removal to the adapter named in the device's registry row, and judges a device's availability by its own adapter's status. Pairing (`PermitJoin`) opens on every adapter and is open while any of them is; it fails only if no adapter could open it. A device whose adapter isn't wired is shown unavailable and can only be deleted. A future MQTT, Matter or Z-Wave adapter would implement the same interface (§14).
 
 ### 5.2 Z2M adapter: MQTT mapping
 Base topic: `thinha/z2m`. Each device's friendly name is its IEEE address (§5.3), so device topics are `thinha/z2m/<ieee>`.

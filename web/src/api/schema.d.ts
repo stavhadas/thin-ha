@@ -437,6 +437,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/adapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status and pairing state of every device adapter */
+        get: operations["listAdapters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/zigbee": {
         parameters: {
             query?: never;
@@ -463,7 +480,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Open the network for pairing (FR-02) */
+        /**
+         * Open pairing on every adapter (FR-02)
+         * @description Opens the Zigbee network and, with the Yeelight adapter, offers the Yeelights found on the LAN that are not added yet. It fails only if no adapter could open pairing.
+         */
         post: operations["startPermitJoin"];
         /** Close pairing early */
         delete: operations["stopPermitJoin"];
@@ -1204,7 +1224,7 @@ export interface components {
         DeviceStatus: "interviewing" | "ready" | "unsupported" | "removed";
         Device: {
             id: components["schemas"]["device_id"];
-            /** @description zigbee */
+            /** @description The adapter the device belongs to: zigbee or yeelight. */
             adapter: string;
             name: components["schemas"]["name"];
             area_id: components["schemas"]["area_id"] | null;
@@ -1281,6 +1301,16 @@ export interface components {
                 online?: number;
                 offline?: number;
             };
+        };
+        AdapterList: {
+            adapters: {
+                /** @enum {string} */
+                name: "zigbee" | "yeelight";
+                /** @enum {string} */
+                adapter_status: "starting" | "ready" | "degraded" | "down";
+                reason?: string | null;
+                permit_join: components["schemas"]["PermitJoinState"];
+            }[];
         };
         PermitJoinRequest: {
             /** @default 120 */
@@ -2999,6 +3029,27 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listAdapters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The wired adapters, the primary (zigbee) first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdapterList"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
         };
     };

@@ -187,11 +187,12 @@ func (s *Service) RemoveDevice(ctx context.Context, id string, force bool) error
 	if !ok {
 		return errorf(CodeNotFound, "no such device")
 	}
-	if d.Status != registry.StatusRemoved {
-		err := s.ad.RemoveDevice(ctx, id, force)
+	// A device whose adapter is no longer wired is only deleted.
+	if ad := s.adapterNamed(d.Adapter); ad != nil && d.Status != registry.StatusRemoved {
+		err := ad.RemoveDevice(ctx, id, force)
 		switch {
 		case errors.Is(err, adapter.ErrUnavailable):
-			return &Error{Code: CodeAdapterUnavailable, Detail: "the Zigbee adapter is not ready", Err: err}
+			return notReady(d.Adapter, err)
 		case errors.Is(err, adapter.ErrRejected), errors.Is(err, adapter.ErrTimeout):
 			return &Error{Code: CodeDeviceNotResponding, Detail: "the device didn't answer; wake it up, or remove it with force", Err: err}
 		case err != nil:

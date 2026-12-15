@@ -33,6 +33,7 @@ func (s *Server) addREST() {
 		{http.MethodGet, "/entities/{entity_id}", RoleUser, s.getEntity},
 		{http.MethodPost, "/entities/{entity_id}/command", RoleUser, s.commandEntity},
 		{http.MethodGet, "/states", RoleUser, s.listStates},
+		{http.MethodGet, "/adapters", RoleUser, s.listAdapters},
 		{http.MethodGet, "/zigbee", RoleUser, s.getZigbee},
 		{http.MethodPost, "/zigbee/permit_join", RoleAdmin, s.startPermitJoin},
 		{http.MethodDelete, "/zigbee/permit_join", RoleAdmin, s.stopPermitJoin},
@@ -336,6 +337,15 @@ func (s *Server) getZigbee(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, zigbeeJSON(s.opts.Service.Zigbee()))
 }
 
+func (s *Server) listAdapters(w http.ResponseWriter, _ *http.Request) {
+	list := []map[string]any{}
+	for _, a := range s.opts.Service.Adapters() {
+		list = append(list, map[string]any{"name": a.Name, "adapter_status": a.State, "reason": nullable(a.Reason),
+			"permit_join": permitJSON(a.Status)})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"adapters": list})
+}
+
 func (s *Server) startPermitJoin(w http.ResponseWriter, r *http.Request) {
 	body := struct {
 		Seconds *int `json:"seconds"`
@@ -379,7 +389,7 @@ var problems = map[string]struct {
 	service.CodeEntityUnavailable:   {http.StatusConflict, "Entity unavailable"},
 	service.CodeNotSupported:        {http.StatusConflict, "Not supported"},
 	service.CodeRateLimited:         {http.StatusTooManyRequests, "Too many requests"},
-	service.CodeAdapterUnavailable:  {http.StatusServiceUnavailable, "Zigbee adapter unavailable"},
+	service.CodeAdapterUnavailable:  {http.StatusServiceUnavailable, "Adapter unavailable"},
 	service.CodeConflict:            {http.StatusPreconditionFailed, "Changed since it was read"},
 	service.CodeDeviceNotResponding: {http.StatusConflict, "Device not responding"},
 	service.CodeSlugTaken:           {http.StatusConflict, "Slug taken"},
