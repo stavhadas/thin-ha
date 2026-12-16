@@ -148,14 +148,55 @@
             "command": { "const": "set_mode" },
             "params": {
               "type": "object",
-              "properties": { "mode": { "enum": ["off", "heat", "cool", "auto"] } },
+              "properties": { "mode": { "enum": ["off", "heat", "cool", "auto", "dry", "fan_only"] } },
               "required": ["mode"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["params"]
+        },
+        {
+          "properties": {
+            "command": { "const": "set_fan_mode" },
+            "params": {
+              "type": "object",
+              "properties": { "fan_mode": { "$ref": "#/$defs/option" } },
+              "required": ["fan_mode"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["params"]
+        },
+        {
+          "properties": {
+            "command": { "const": "set_swing_mode" },
+            "params": {
+              "type": "object",
+              "properties": { "swing_mode": { "$ref": "#/$defs/option" } },
+              "required": ["swing_mode"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["params"]
+        },
+        {
+          "properties": {
+            "command": { "const": "set_swing_horizontal_mode" },
+            "params": {
+              "type": "object",
+              "properties": { "swing_horizontal_mode": { "$ref": "#/$defs/option" } },
+              "required": ["swing_horizontal_mode"],
               "additionalProperties": false
             }
           },
           "required": ["params"]
         }
       ]
+    },
+    "option": {
+      "description": "A fan or swing mode; must be one of the entity's fan_modes, swing_modes or swing_horizontal_modes.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,31}$"
     },
 
     "lock": {

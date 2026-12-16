@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Entity } from '../home/model.svelte';
 import { climateInfo, coverPosition, css, lightCaps, nextTarget } from './controls';
 import { columns, isBinary, value } from './history';
+import { optionWord } from '../home/text';
 
 function entity(domain: string, attributes: Record<string, unknown>): Entity {
   return {
@@ -64,6 +65,28 @@ describe('controls', () => {
     expect(nextTarget({ ...c, target: null, current: null }, 0)).toBe(13);
     const d = climateInfo(entity('climate', {}));
     expect(d).toMatchObject({ min: 5, max: 35, step: 0.5, modes: [], action: null, target: null });
+    expect(d.options).toEqual([]);
+  });
+
+  it("lists an AC's fan and swing options", () => {
+    const c = climateInfo(
+      entity('climate', {
+        fan_modes: ['low', 'high', 7],
+        fan_mode: 'high',
+        swing_modes: ['stopped', 'range_full'],
+      }),
+    );
+    expect(c.options).toEqual([
+      { attr: 'fan_mode', command: 'set_fan_mode', choices: ['low', 'high'], current: 'high' },
+      {
+        attr: 'swing_mode',
+        command: 'set_swing_mode',
+        choices: ['stopped', 'range_full'],
+        current: null,
+      },
+    ]);
+    expect(optionWord('range_full')).toBe('Full range');
+    expect(optionWord('fixed_center_left')).toBe('Fixed center left');
   });
 
   it('reads a cover position only when supported', () => {

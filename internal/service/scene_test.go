@@ -160,6 +160,8 @@ func TestCaptureDomains(t *testing.T) {
 		"cover open":   {e("cover", "open", nil), `[{"command":"open","entity":"cover.x"}]`},
 		"climate": {e("climate", "heat", map[string]any{"target_temperature": 21.5}),
 			`[{"command":"set_mode","entity":"climate.x","params":{"mode":"heat"}},{"command":"set_temperature","entity":"climate.x","params":{"temperature":21.5}}]`},
+		"climate ac": {e("climate", "cool", map[string]any{"target_temperature": nil, "fan_mode": "high", "swing_mode": "stopped"}),
+			`[{"command":"set_mode","entity":"climate.x","params":{"mode":"cool"}},{"command":"set_fan_mode","entity":"climate.x","params":{"fan_mode":"high"}},{"command":"set_swing_mode","entity":"climate.x","params":{"swing_mode":"stopped"}}]`},
 		"climate off": {e("climate", "off", map[string]any{"target_temperature": 21.5}), `[{"command":"set_mode","entity":"climate.x","params":{"mode":"off"}}]`},
 		"sensor":      {e("sensor", 20.0, nil), `null`},
 	} {

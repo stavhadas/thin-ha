@@ -28,7 +28,7 @@ tags:
   - { name: devices, description: "Physical devices (FR-04)" }
   - { name: entities, description: "Entities, states and commands (FR-10–12, FR-22)" }
   - { name: zigbee, description: "Zigbee network and pairing (FR-01–03)" }
-  - { name: adapters, description: "Status of every device adapter (Zigbee, Yeelight)" }
+  - { name: adapters, description: "Status of every device adapter (Zigbee, Yeelight, Sensibo) and their credentials" }
   - { name: automations, description: "Automations (FR-30–36)" }
   - { name: scenes, description: "Scenes (FR-40)" }
   - { name: helpers, description: "Toggle and timer helpers (FR-41, FR-42)" }
@@ -661,6 +661,63 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AdapterList" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /adapters/{adapter}/credential:
+    parameters:
+      - name: adapter
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[a-z][a-z0-9_]{0,31}$" }
+    put:
+      tags: [adapters]
+      operationId: setAdapterCredential
+      x-role: admin
+      summary: Set an adapter's credential, such as the Sensibo API key
+      description: >-
+        Checks the credential with the adapter's service, then stores it
+        (decision 0014). It is never returned or logged; like the Zigbee
+        network key it is kept in the database and in backups. Only
+        adapters whose entry in GET /adapters has `credential` take one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CredentialRequest" }
+      responses:
+        "204": { description: Checked and stored. }
+        "400":
+          description: "`validation_failed`: not a credential, or the service refused it (field `/secret`, code `refused`)."
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`not_supported`: the adapter takes no credential."
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "503":
+          description: "`adapter_unavailable`: the adapter's service can't be reached to check the credential."
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+    delete:
+      tags: [adapters]
+      operationId: removeAdapterCredential
+      x-role: admin
+      summary: Remove an adapter's credential
+      description: Its devices stay in the registry and are unavailable until a credential is set again.
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`not_supported`: the adapter takes no credential."
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
 
   # ───────────────────────────── zigbee ────────────────────────────
   /zigbee:
@@ -683,9 +740,9 @@ paths:
       x-role: admin
       summary: Open pairing on every adapter (FR-02)
       description: >-
-        Opens the Zigbee network and, with the Yeelight adapter, offers the
-        Yeelights found on the LAN that are not added yet. It fails only if
-        no adapter could open pairing.
+        Opens the Zigbee network and, on the other adapters, adds the
+        Yeelights found on the LAN and the Sensibo pods on the account that
+        are not added yet. It fails only if no adapter could open pairing.
       requestBody:
         required: false
         content:
@@ -2003,7 +2060,7 @@ components:
       required: [id, adapter, name, area_id, status, available, power_source]
       properties:
         id: { $ref: "../schemas/common.json#/$defs/device_id" }
-        adapter: { type: string, description: "The adapter the device belongs to: zigbee or yeelight." }
+        adapter: { type: string, description: "The adapter the device belongs to: zigbee, yeelight or sensibo." }
         name: { $ref: "../schemas/common.json#/$defs/name" }
         area_id: { oneOf: [{ $ref: "../schemas/common.json#/$defs/area_id" }, { type: "null" }] }
         manufacturer: { type: [string, "null"] }
@@ -2104,10 +2161,24 @@ components:
             type: object
             required: [name, adapter_status, permit_join]
             properties:
-              name: { type: string, enum: [zigbee, yeelight] }
+              name: { type: string, enum: [zigbee, yeelight, sensibo] }
               adapter_status: { type: string, enum: [starting, ready, degraded, down] }
-              reason: { type: [string, "null"] }
+              reason:
+                type: [string, "null"]
+                description: "Why it is not ready, e.g. `no_credential`, `credential_refused`, `cloud_unreachable` (Sensibo)."
               permit_join: { $ref: "#/components/schemas/PermitJoinState" }
+              credential:
+                description: Present only for an adapter that needs a credential.
+                type: object
+                required: [set]
+                properties:
+                  set: { type: boolean }
+    CredentialRequest:
+      type: object
+      required: [secret]
+      properties:
+        secret: { type: string, minLength: 1, maxLength: 512, writeOnly: true }
+      additionalProperties: false
     PermitJoinRequest:
       type: object
       properties:

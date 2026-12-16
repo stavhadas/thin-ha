@@ -267,8 +267,16 @@ func capture(e Entity) []map[string]any {
 	case "climate":
 		mode, _ := e.State.(string)
 		out := []map[string]any{cmd("set_mode", map[string]any{"mode": mode})}
-		if t, ok := a["target_temperature"]; ok && mode != "off" {
+		if mode == "off" {
+			return out
+		}
+		if t := a["target_temperature"]; t != nil {
 			out = append(out, cmd("set_temperature", map[string]any{"temperature": t}))
+		}
+		for _, k := range []string{"fan_mode", "swing_mode", "swing_horizontal_mode"} {
+			if v, ok := a[k].(string); ok && v != "" {
+				out = append(out, cmd("set_"+k, map[string]any{k: v}))
+			}
 		}
 		return out
 	}

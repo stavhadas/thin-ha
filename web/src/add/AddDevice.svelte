@@ -137,6 +137,7 @@
           <li>{t('add.howto_sensor')}</li>
           <li>{t('add.howto_switch')}</li>
           <li>{t('add.howto_yeelight')}</li>
+          <li>{t('add.howto_sensibo')}</li>
         </ul>
         <span class="muted">{t('add.howto_near')}</span>
       </div>

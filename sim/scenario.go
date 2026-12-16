@@ -30,6 +30,9 @@ type Scenario struct {
 	// Yeelights are simulated Yeelight lights on the LAN (sim/yeelight).
 	// The core adds them when pairing opens (decision 0013).
 	Yeelights []YeelightDevice `json:"yeelights"`
+	// Sensibos are pods on a simulated Sensibo account (sim/sensibo). The
+	// core adds them when pairing opens (decision 0014).
+	Sensibos []SensiboDevice `json:"sensibos"`
 
 	fixtures map[string]Fixture
 }
@@ -39,6 +42,12 @@ type Scenario struct {
 type YeelightDevice struct {
 	ID    string `json:"id"`
 	Model string `json:"model"`
+}
+
+// SensiboDevice is one simulated Sensibo Sky: its pod ID and room name.
+type SensiboDevice struct {
+	ID   string `json:"id"`
+	Room string `json:"room"`
 }
 
 // Bridge is what the simulated Z2M reports about itself on bridge/info.

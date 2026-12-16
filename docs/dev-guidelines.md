@@ -23,7 +23,7 @@ How code is written, reviewed and merged in thin-HA. Each rule says how it is **
 | GO-7 | **Shared state:** prefer passing messages over channels or the event bus. Mutexes protect one struct's fields, are documented in a comment, and are never held during I/O or while sending on a channel. | review + `-race` in CI |
 | GO-8 | **Time:** use the injected `Clock`, not `time.Now()` / `time.After` directly, in `automation`, `link`, `scheduler`, `history`, `auth` and `update` | lint (`forbidigo` rule) |
 | GO-9 | **Logging:** `log/slog` only. Message text is lowercase and constant, and data goes in keys. Fixed key names: `entity`, `device`, `automation`, `run`, `user`, `op`, `err`, `dur_ms`. **Never log** passwords, tokens, session IDs, network keys or full request bodies. | lint (`sloglint`) + review |
-| GO-10 | **Package boundaries** (arch §4.2): only `internal/adapter/z2m` imports Z2M-specific code and topics, and only `internal/adapter/yeelight` the Yeelight protocol; `httpapi` imports `service`, not `store`; `store` imports no other internal package | lint (`depguard`) |
+| GO-10 | **Package boundaries** (arch §4.2): only `internal/adapter/z2m` imports Z2M-specific code and topics, only `internal/adapter/yeelight` the Yeelight protocol, and only `internal/adapter/sensibo` Sensibo's API; `httpapi` imports `service`, not `store`; `store` imports no other internal package | lint (`depguard`) |
 | GO-11 | **Exported API of each package** is small and documented. Package docs say what the package owns. | lint (`revive: exported`) |
 | GO-12 | **No global mutable state** except in `main` wiring | review |
 | GO-13 | **SQL:** only in `internal/store`; parameterized queries only; each query has a test | lint (`gosec G201/G202`) + review |

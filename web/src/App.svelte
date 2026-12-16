@@ -28,6 +28,7 @@
   import Devices from './settings/Devices.svelte';
   import HistorySettings from './settings/HistorySettings.svelte';
   import Rooms from './settings/Rooms.svelte';
+  import SensiboSettings from './settings/SensiboSettings.svelte';
   import SettingsIndex from './settings/SettingsIndex.svelte';
   import ZigbeeSettings from './settings/ZigbeeSettings.svelte';
 
@@ -138,6 +139,8 @@
         <HistorySettings {hub} />
       {:else if route.page === 'zigbee'}
         <ZigbeeSettings {hub} />
+      {:else if route.page === 'sensibo'}
+        <SensiboSettings {hub} />
       {:else if route.page === 'activity'}
         <Activity {hub} />
       {:else}

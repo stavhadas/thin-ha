@@ -49,21 +49,47 @@ export interface ClimateInfo {
   step: number;
   modes: string[];
   action: string | null;
+  /** Fan and swing options (entity-model §4.7), each empty if the device has none. */
+  options: ClimateOption[];
 }
+
+/** One optional climate setting: its command, choices and current choice. */
+export interface ClimateOption {
+  attr: 'fan_mode' | 'swing_mode' | 'swing_horizontal_mode';
+  command: 'set_fan_mode' | 'set_swing_mode' | 'set_swing_horizontal_mode';
+  choices: string[];
+  current: string | null;
+}
+
+const strings = (v: unknown): string[] =>
+  Array.isArray(v) ? (v as unknown[]).filter((m): m is string => typeof m === 'string') : [];
 
 export function climateInfo(e: Entity): ClimateInfo {
   const a = e.attributes;
   const num = (v: unknown, d: number | null) => (typeof v === 'number' ? v : d);
+  const options: ClimateOption[] = (
+    [
+      ['fan_mode', 'set_fan_mode'],
+      ['swing_mode', 'set_swing_mode'],
+      ['swing_horizontal_mode', 'set_swing_horizontal_mode'],
+    ] as const
+  )
+    .map(([attr, command]) => ({
+      attr,
+      command,
+      choices: strings(a[`${attr}s`]),
+      current: typeof a[attr] === 'string' ? a[attr] : null,
+    }))
+    .filter((o) => o.choices.length > 0);
   return {
     current: num(a.current_temperature, null),
     target: num(a.target_temperature, null),
     min: num(a.min_temp, 5) ?? 5,
     max: num(a.max_temp, 35) ?? 35,
     step: num(a.temp_step, 0.5) ?? 0.5,
-    modes: Array.isArray(a.hvac_modes)
-      ? (a.hvac_modes as unknown[]).filter((m): m is string => typeof m === 'string')
-      : [],
+    modes: strings(a.hvac_modes),
     action: typeof a.hvac_action === 'string' ? a.hvac_action : null,
+    options,
   };
 }
 

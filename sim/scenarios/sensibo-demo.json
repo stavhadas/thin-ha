@@ -1,0 +1,15 @@
+{
+  "name": "sensibo-demo",
+  "description": "One Zigbee light and two air conditioners on a simulated Sensibo account. The ACs are added when pairing opens (decision 0014).",
+  "bridge": {
+    "version": "sim",
+    "coordinator": { "type": "zStack3x0", "ieee_address": "0x00124b00000000ff" }
+  },
+  "devices": [
+    { "fixture": "generic-light", "ieee": "0x00124b0000000001" }
+  ],
+  "sensibos": [
+    { "id": "JisXKeqk", "room": "Office" },
+    { "id": "AiVCFK4r", "room": "Bedroom" }
+  ]
+}

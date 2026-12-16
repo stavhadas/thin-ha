@@ -44,6 +44,7 @@ How thin-HA is tested and how every guideline (G-01…G-22) is measured. The rul
 | `scheduler` | DST spring and autumn transitions, sun events at high latitude, restoring after restart within or beyond 5 min (rule-format §6.2), all with a fake clock |
 | `adapter/z2m` | Every expose → entity mapping, every domain command → Z2M payload, reconciliation cases (arch §5.5), all using recorded fixtures |
 | `adapter/yeelight` | Against the fake Yeelight (`sim/yeelight`, the methods and properties of the owner's `ceilb` and `color4`): pairing, capabilities per model, every light command → method calls, `props` pushes, offline and back at a new address, heartbeat, rate limit, removal |
+| `adapter/sensibo` | Against the fake Sensibo API (`sim/sensibo`, modelled on S-6): the key (none, refused, set, removed), pairing from the account, capabilities and values (°F, modes without a target), every climate and display command → AC state, merging within the coalesce window, offline pods, outage tolerance, HTTP 429 with `Retry-After`, removal, errors never carrying the key |
 | `store` | Every migration from every earlier schema version; `VACUUM INTO` snapshot; behaviour when the disk is full |
 | `history` | Deadband and throttle, batching (flush at 30 s or 500 rows), retention purge |
 | `auth` | Password hashing parameters, session expiry, token hashing, rate limiter, CSRF origin check |

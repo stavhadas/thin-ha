@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/stavhadas/thin-ha/internal/adapter"
@@ -157,9 +159,10 @@ func validate(domain, name string, params, attrs map[string]any) (map[string]any
 // commands lists each domain's commands and their parameters
 // (schemas/command.v1.json).
 var commands = map[string]map[string][]string{
-	"cover":   {"open": nil, "close": nil, "stop": nil, "set_position": {"position"}},
-	"climate": {"set_temperature": {"temperature"}, "set_mode": {"mode"}},
-	"lock":    {"lock": nil, "unlock": nil},
+	"cover": {"open": nil, "close": nil, "stop": nil, "set_position": {"position"}},
+	"climate": {"set_temperature": {"temperature"}, "set_mode": {"mode"}, "set_fan_mode": {"fan_mode"},
+		"set_swing_mode": {"swing_mode"}, "set_swing_horizontal_mode": {"swing_horizontal_mode"}},
+	"lock": {"lock": nil, "unlock": nil},
 }
 
 // validateOther checks cover, climate and lock commands. Every listed
@@ -204,16 +207,32 @@ func validateOther(domain, name string, params, attrs map[string]any) (map[strin
 		out["temperature"] = t
 	case "set_mode":
 		m, _ := params["mode"].(string)
-		if !slices.Contains([]string{"off", "heat", "cool", "auto"}, m) {
-			return nil, nil, invalid("/params/mode", "enum", "mode must be off, heat, cool or auto")
+		if !slices.Contains(hvacModes, m) {
+			return nil, nil, invalid("/params/mode", "enum", "mode must be off, heat, cool, auto, dry or fan_only")
 		}
 		if attrs != nil && !listed(attrs["hvac_modes"], m) {
 			return nil, nil, errorf(CodeNotSupported, "this thermostat has no %s mode", m)
 		}
 		out["mode"] = m
+	case "set_fan_mode", "set_swing_mode", "set_swing_horizontal_mode":
+		param := want[0]
+		v, _ := params[param].(string)
+		if !optionName.MatchString(v) {
+			return nil, nil, invalid("/params/"+param, "pattern", "%s must be a lowercase name such as auto", param)
+		}
+		if attrs != nil && !listed(attrs[param+"s"], v) {
+			return nil, nil, errorf(CodeNotSupported, "this device has no %s %s", strings.ReplaceAll(param, "_", " "), v)
+		}
+		out[param] = v
 	}
 	return out, notes, nil
 }
+
+// hvacModes are the climate modes (entity-model §4.7).
+var hvacModes = []string{"off", "heat", "cool", "auto", "dry", "fan_only"}
+
+// optionName is the form of a fan or swing mode (schemas/command.v1.json).
+var optionName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 
 func listed(v any, s string) bool {
 	switch l := v.(type) {

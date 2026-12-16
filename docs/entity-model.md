@@ -14,9 +14,10 @@ This document is the shared vocabulary of thin-HA: what an entity is, how it is 
 ## 1. Identifiers
 
 ### 1.1 Device ID
-A 64-bit hardware ID, written as lowercase hex with a `0x` prefix. It is fixed by the hardware and never changes.
+A 64-bit ID, written as lowercase hex with a `0x` prefix. It never changes; for Zigbee and Yeelight it is fixed by the hardware.
 - **Zigbee:** the IEEE address, e.g. `0x00158d0001a2b3c4`.
 - **Yeelight:** the device's LAN-protocol `id`, e.g. `0x00000000267f5344` ([decision 0013](decisions/0013-yeelight-local-adapter.md)).
+- **Sensibo:** the first 64 bits of SHA-256 of `sensibo:<pod id>`, since Sensibo's pod IDs are short strings such as `JisXKeqk` ([decision 0014](decisions/0014-sensibo-cloud-adapter.md)).
 
 ### 1.2 Entity ID
 ```
@@ -163,9 +164,9 @@ Button presses and other momentary actions. An event is something that happens, 
 ### 4.7 `climate`
 | | |
 |---|---|
-| **States** | The HVAC mode: `off`, `heat`, `cool`, `auto` |
-| **Attributes** | `current_temperature` °C · `target_temperature` °C · `min_temp`, `max_temp`, `temp_step` · `hvac_modes` array · `hvac_action` (`off` \| `idle` \| `heating` \| `cooling`) |
-| **Commands** | `set_temperature` {`temperature` 5–35 °C, required; clamped to the device's `min_temp`/`max_temp`} · `set_mode` {`mode`, required; must be in `hvac_modes`} |
+| **States** | The HVAC mode: `off`, `heat`, `cool`, `auto`, `dry`, `fan_only` |
+| **Attributes** | `current_temperature` °C · `target_temperature` °C, `null` in a mode without one (an AC's `auto` or `fan_only`) · `min_temp`, `max_temp`, `temp_step` · `hvac_modes` array · `hvac_action` (`off` \| `idle` \| `heating` \| `cooling`), optional · optional, for air conditioners ([decision 0014](decisions/0014-sensibo-cloud-adapter.md)): `fan_mode` and `fan_modes`, `swing_mode` and `swing_modes`, `swing_horizontal_mode` and `swing_horizontal_modes`; the values are lowercase names the device reports, e.g. `low`, `high`, `auto`, `stopped`, `range_full`, `fixed_top` |
+| **Commands** | `set_temperature` {`temperature` 5–35 °C, required; clamped to the device's `min_temp`/`max_temp`; an AC rounds it to a value its remote offers} · `set_mode` {`mode`, required; must be in `hvac_modes`} · `set_fan_mode` {`fan_mode`, required; must be in `fan_modes`} · `set_swing_mode` {`swing_mode`, required; must be in `swing_modes`} · `set_swing_horizontal_mode` {`swing_horizontal_mode`, required; must be in `swing_horizontal_modes`}. An AC's settings can differ by mode; a value the current mode doesn't offer is refused with `not_supported`. |
 
 ### 4.8 `lock`
 | | |

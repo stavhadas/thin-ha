@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Cool office",
+  "targets": [
+    { "entity": "climate.0x8d2c6f40a1b2c3d4_climate", "command": "set_mode", "params": { "mode": "cool" } },
+    { "entity": "climate.0x8d2c6f40a1b2c3d4_climate", "command": "set_temperature", "params": { "temperature": 24 } },
+    { "entity": "climate.0x8d2c6f40a1b2c3d4_climate", "command": "set_fan_mode", "params": { "fan_mode": "high" } },
+    { "entity": "climate.0x8d2c6f40a1b2c3d4_climate", "command": "set_swing_mode", "params": { "swing_mode": "range_full" } }
+  ]
+}

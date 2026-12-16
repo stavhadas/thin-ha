@@ -45,6 +45,9 @@ var (
 	ErrRejected = errors.New("adapter request rejected")
 	// ErrUnknownDevice: the adapter doesn't know the device or capability.
 	ErrUnknownDevice = errors.New("unknown device")
+	// ErrBadCredential: the service behind the adapter refused its
+	// credential (a cloud API key).
+	ErrBadCredential = errors.New("credential refused")
 )
 
 // Adapter is one device integration (arch §5.1, narrowed to what M1 uses).
@@ -67,6 +70,18 @@ type Adapter interface {
 	RemoveDevice(ctx context.Context, id string, force bool) error
 	// Events delivers what happens, in order. It is closed when Run returns.
 	Events() <-chan Event
+}
+
+// Credentialed is an adapter that needs an account credential, such as a
+// cloud API key, to work (decision 0014). The core keeps the credential in
+// its settings and hands it over at start and when the user changes it.
+type Credentialed interface {
+	// SetCredential checks a credential with the service and uses it from
+	// now on; "" removes it. A refused credential returns ErrBadCredential
+	// and leaves the old one in place.
+	SetCredential(ctx context.Context, secret string) error
+	// HasCredential reports whether a credential is set.
+	HasCredential() bool
 }
 
 // Status is the adapter's state (FR-05, FR-01).
@@ -99,6 +114,9 @@ type Device struct {
 	Manufacturer string
 	Model        string
 	Description  string
+	// Name is a default name for a new device, e.g. the room the user gave
+	// it in the vendor's app; "" names it after manufacturer and model.
+	Name         string
 	Firmware     string
 	PowerSource  string // PowerMains …
 	Interview    string // InterviewPending …

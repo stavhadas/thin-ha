@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "Fan mode written like a label",
+  "targets": [
+    { "entity": "climate.0x8d2c6f40a1b2c3d4_climate", "command": "set_fan_mode", "params": { "fan_mode": "High Speed" } }
+  ]
+}

@@ -8,6 +8,7 @@
     { page: 'activity', icon: '📜', title: 'settings.activity', hint: 'settings.activity_hint' },
     { page: 'history', icon: '📈', title: 'settings.history', hint: 'settings.history_hint' },
     { page: 'zigbee', icon: '📡', title: 'settings.zigbee', hint: 'settings.zigbee_hint' },
+    { page: 'sensibo', icon: '❄️', title: 'settings.sensibo', hint: 'settings.sensibo_hint' },
   ];
 </script>
 

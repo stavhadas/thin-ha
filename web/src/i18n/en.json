@@ -66,7 +66,8 @@
     "press_release": "Released",
     "no_events": "No presses yet",
     "active": "Running",
-    "paused": "Paused"
+    "paused": "Paused",
+    "fan_only": "Fan"
   },
   "entity": {
     "back": "Back to Home",
@@ -101,7 +102,10 @@
     "hide": "Hide from Home",
     "device": "Device settings",
     "recent": "Recent",
-    "no_recent": "Nothing yet."
+    "no_recent": "Nothing yet.",
+    "fan_mode": "Fan",
+    "swing_mode": "Swing",
+    "swing_horizontal_mode": "Side swing"
   },
   "colors": {
     "red": "Red",
@@ -154,7 +158,9 @@
     "history": "History",
     "history_hint": "How long to keep it",
     "zigbee": "Zigbee",
-    "zigbee_hint": "When devices count as offline"
+    "zigbee_hint": "When devices count as offline",
+    "sensibo": "Sensibo",
+    "sensibo_hint": "Air conditioners: API key"
   },
   "devices": {
     "count": "Devices: {n}",
@@ -210,7 +216,7 @@
   "errors": {
     "not_confirmed": "The device didn't confirm the change.",
     "entity_unavailable": "The device is unavailable.",
-    "adapter_unavailable": "Zigbee is not running.",
+    "adapter_unavailable": "That kind of device can't be reached right now.",
     "rate_limited": "Too many commands. Try again in a moment.",
     "disconnected": "Not connected to thin-HA.",
     "conflict": "Someone else changed this. The latest version is shown.",
@@ -255,7 +261,8 @@
     "save_another": "Save & add another",
     "save_done": "Save & done",
     "remove": "Remove this device",
-    "keep": "Keep it"
+    "keep": "Keep it",
+    "howto_sensibo": "Sensibo: add your API key in Settings › Sensibo. Your air conditioners then show up here by themselves."
   },
   "links": {
     "title": "Linked devices",
@@ -591,5 +598,34 @@
     "mark_unread_named": "Mark unread: {title}",
     "delete_named": "Delete: {title}",
     "more": "Show more"
+  },
+  "option": {
+    "auto": "Auto",
+    "quiet": "Quiet",
+    "low": "Low",
+    "medium_low": "Medium-low",
+    "medium": "Medium",
+    "medium_high": "Medium-high",
+    "high": "High",
+    "strong": "Strong",
+    "stopped": "Off",
+    "range_full": "Full range"
+  },
+  "sensibo": {
+    "intro": "thin-HA controls your air conditioners through Sensibo’s servers: your Sensibo pods have no way to be controlled on your home network. The ACs work only while the internet is up.",
+    "status_none": "No API key yet.",
+    "status_ready": "Connected to Sensibo.",
+    "status_refused": "Sensibo refused the saved key. Enter a new one.",
+    "status_unreachable": "Can’t reach Sensibo. Check the internet connection.",
+    "status_waiting": "Connecting to Sensibo…",
+    "key": "API key",
+    "key_help": "Create one at home.sensibo.com/me/api and paste it here. The hub checks it with Sensibo, then keeps it; it is never shown again.",
+    "save": "Save key",
+    "replace": "Replace key",
+    "remove": "Remove key",
+    "refused": "Sensibo refused this key. Check that you copied all of it.",
+    "unreachable": "Can’t reach Sensibo to check the key. Try again when the internet is up.",
+    "saved": "Key saved. Open Add device to add your air conditioners.",
+    "removed": "Key removed. Your air conditioners show as unavailable until you add a key again."
   }
 }

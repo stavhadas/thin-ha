@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/stavhadas/thin-ha/internal/adapter"
+	"github.com/stavhadas/thin-ha/internal/adapter/sensibo"
 	"github.com/stavhadas/thin-ha/internal/adapter/yeelight"
 	"github.com/stavhadas/thin-ha/internal/adapter/z2m"
 	"github.com/stavhadas/thin-ha/internal/automation"
@@ -41,6 +42,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/web"
 	"github.com/stavhadas/thin-ha/migrations"
 	"github.com/stavhadas/thin-ha/sim"
+	sensibosim "github.com/stavhadas/thin-ha/sim/sensibo"
 	yeesim "github.com/stavhadas/thin-ha/sim/yeelight"
 )
 
@@ -97,6 +99,7 @@ type config struct {
 	port     string // coordinator serial port; empty detects it
 	adapter  string // coordinator adapter type; empty detects it
 	yeelight bool   // run the Yeelight adapter (decision 0013)
+	sensibo  bool   // run the Sensibo adapter (decision 0014)
 }
 
 func runServe(ctx context.Context, args []string, stderr io.Writer) int {
@@ -113,6 +116,7 @@ func runServe(ctx context.Context, args []string, stderr io.Writer) int {
 	fs.StringVar(&cfg.port, "serial-port", "", "coordinator serial port (default: detect under /dev/serial/by-id)")
 	fs.StringVar(&cfg.adapter, "adapter", "", "coordinator adapter type: zstack, ember or deconz (default: detect)")
 	fs.BoolVar(&cfg.yeelight, "yeelight", true, "control Yeelight lights on the LAN (with -sim: only the scenario's simulated ones)")
+	fs.BoolVar(&cfg.sensibo, "sensibo", true, "control air conditioners through Sensibo's cloud API once an API key is set (with -sim: the scenario's simulated ones)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -248,6 +252,31 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 		yad = yeelight.New(yopts)
 		more = append(more, yad)
 	}
+	// The Sensibo adapter: Sensibo's cloud API, or with -sim a fake of it.
+	var sad *sensibo.Adapter
+	if cfg.sensibo {
+		key, err := service.LoadCredential(ctx, db, sensibo.Name)
+		if err != nil {
+			return err
+		}
+		sopts := sensibo.Options{Clock: clk, Logger: logger.With("component", "sensibo"), Known: knownDevices(reg, sensibo.Name), Key: key}
+		if scenario != nil {
+			fakeAPI := sensibosim.NewServer(simSensiboKey)
+			for _, p := range scenario.Sensibos {
+				fakeAPI.Add(sensibosim.NewPod(p.ID, p.Room))
+			}
+			if err := fakeAPI.Start(ctx); err != nil {
+				return err
+			}
+			defer fakeAPI.Stop()
+			sopts.BaseURL = fakeAPI.BaseURL()
+			if key == "" && len(scenario.Sensibos) > 0 {
+				sopts.Key = simSensiboKey
+			}
+		}
+		sad = sensibo.New(sopts)
+		more = append(more, sad)
+	}
 	states := state.New(clk, state.NewBus())
 	settings := system.NewManager(db, onSettings)
 	var rec *history.Recorder
@@ -275,6 +304,9 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	start("adapter", ad.Run)
 	if yad != nil {
 		start("yeelight", yad.Run)
+	}
+	if sad != nil {
+		start("sensibo", sad.Run)
 	}
 	start("service", svc.Run)
 	start("automation", eng.Run)
@@ -416,6 +448,9 @@ func knownDevices(reg *registry.Registry, name string) []adapter.Device {
 	}
 	return out
 }
+
+// simSensiboKey is the API key of the simulated Sensibo account.
+const simSensiboKey = "sim-sensibo-key"
 
 // startFakeYeelights starts a scenario's simulated Yeelights and the
 // responder that answers searches for them. It returns where to search.

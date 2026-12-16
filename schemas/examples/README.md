@@ -18,6 +18,7 @@ Used by the contract tests ([docs/contracts.md §6](../../docs/contracts.md#6-co
 | `automation-template-string` | No template language (AC-06); `at` must be `HH:MM` |
 | `automation-numeric-without-threshold` | `numeric` needs `above` and/or `below` |
 | `scene-empty` | A scene needs at least one target |
+| `scene-fan-mode-not-a-name` | A fan mode is a lowercase name such as `high`, not a label |
 | `helper-bad-slug` | Slugs are `[a-z0-9_]` |
 | `helper-timer-no-duration` | Timers need `default_duration` |
 | `link-one-member` | A link needs two members: two devices, or a device and a button |

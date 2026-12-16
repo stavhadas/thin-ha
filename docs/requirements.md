@@ -130,7 +130,7 @@ Every major HA capability, grouped by category. Each has a verdict:
 | Bluetooth / BLE and BT proxies | Later | Scanning is CPU-heavy and support varies by device. |
 | HomeKit Controller / HomeKit Bridge | Never | Apple ecosystem bridge. Out of scope. |
 | Yeelight (local LAN protocol) | **v1** (milestone MY) | Exception to the Wi-Fi row below: the owner's ceiling lights and bulb. A second adapter behind AC-04, local only, with pairing from the hub and no cloud ([decision 0007](decisions/0007-future-device-support.md), [decision 0013](decisions/0013-yeelight-local-adapter.md)). |
-| Sensibo (cloud API; controls the owner's AC) | Later | Exception to the cloud row below: there is no local API. Works only with internet, so it is exempt from G-18 ([decision 0007](decisions/0007-future-device-support.md)). |
+| Sensibo (cloud API; controls the owner's AC) | **v1** (milestone MS) | Exception to the cloud row below: the owner's Sky pods have no local interface ([S-6](spikes/S-6.md)). A third adapter behind AC-04; the API key is stored by the core. Works only with internet, so it is exempt from G-18, and its failure affects only its own devices ([decision 0007](decisions/0007-future-device-support.md), [decision 0014](decisions/0014-sensibo-cloud-adapter.md)). |
 | Local Wi-Fi integrations (Hue bridge, Shelly HTTP, …) | Never | Each one is its own maintenance burden. Use Zigbee or MQTT instead. |
 | Cloud integrations (Tuya, Google, weather, …) | Never | Against the local-first principle. Breaks when vendors change their APIs. |
 

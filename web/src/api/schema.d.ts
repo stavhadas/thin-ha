@@ -454,6 +454,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/adapters/{adapter}/credential": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adapter: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set an adapter's credential, such as the Sensibo API key
+         * @description Checks the credential with the adapter's service, then stores it (decision 0014). It is never returned or logged; like the Zigbee network key it is kept in the database and in backups. Only adapters whose entry in GET /adapters has `credential` take one.
+         */
+        put: operations["setAdapterCredential"];
+        post?: never;
+        /**
+         * Remove an adapter's credential
+         * @description Its devices stay in the registry and are unavailable until a credential is set again.
+         */
+        delete: operations["removeAdapterCredential"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/zigbee": {
         parameters: {
             query?: never;
@@ -482,7 +508,7 @@ export interface paths {
         put?: never;
         /**
          * Open pairing on every adapter (FR-02)
-         * @description Opens the Zigbee network and, with the Yeelight adapter, offers the Yeelights found on the LAN that are not added yet. It fails only if no adapter could open pairing.
+         * @description Opens the Zigbee network and, on the other adapters, adds the Yeelights found on the LAN and the Sensibo pods on the account that are not added yet. It fails only if no adapter could open pairing.
          */
         post: operations["startPermitJoin"];
         /** Close pairing early */
@@ -1224,7 +1250,7 @@ export interface components {
         DeviceStatus: "interviewing" | "ready" | "unsupported" | "removed";
         Device: {
             id: components["schemas"]["device_id"];
-            /** @description The adapter the device belongs to: zigbee or yeelight. */
+            /** @description The adapter the device belongs to: zigbee, yeelight or sensibo. */
             adapter: string;
             name: components["schemas"]["name"];
             area_id: components["schemas"]["area_id"] | null;
@@ -1305,12 +1331,20 @@ export interface components {
         AdapterList: {
             adapters: {
                 /** @enum {string} */
-                name: "zigbee" | "yeelight";
+                name: "zigbee" | "yeelight" | "sensibo";
                 /** @enum {string} */
                 adapter_status: "starting" | "ready" | "degraded" | "down";
+                /** @description Why it is not ready, e.g. `no_credential`, `credential_refused`, `cloud_unreachable` (Sensibo). */
                 reason?: string | null;
                 permit_join: components["schemas"]["PermitJoinState"];
+                /** @description Present only for an adapter that needs a credential. */
+                credential?: {
+                    set: boolean;
+                };
             }[];
+        };
+        CredentialRequest: {
+            secret: string;
         };
         PermitJoinRequest: {
             /** @default 120 */
@@ -1768,6 +1802,8 @@ export interface components {
                 position: number;
             };
         };
+        /** @description A fan or swing mode; must be one of the entity's fan_modes, swing_modes or swing_horizontal_modes. */
+        option: string;
         climate: {
             /** @constant */
             command?: "set_temperature";
@@ -1779,7 +1815,25 @@ export interface components {
             command?: "set_mode";
             params: {
                 /** @enum {unknown} */
-                mode: "off" | "heat" | "cool" | "auto";
+                mode: "off" | "heat" | "cool" | "auto" | "dry" | "fan_only";
+            };
+        } | {
+            /** @constant */
+            command?: "set_fan_mode";
+            params: {
+                fan_mode: components["schemas"]["option"];
+            };
+        } | {
+            /** @constant */
+            command?: "set_swing_mode";
+            params: {
+                swing_mode: components["schemas"]["option"];
+            };
+        } | {
+            /** @constant */
+            command?: "set_swing_horizontal_mode";
+            params: {
+                swing_horizontal_mode: components["schemas"]["option"];
             };
         };
         lock: {
@@ -3051,6 +3105,92 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    setAdapterCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adapter: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CredentialRequest"];
+            };
+        };
+        responses: {
+            /** @description Checked and stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `validation_failed`: not a credential, or the service refused it (field `/secret`, code `refused`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `not_supported`: the adapter takes no credential. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `adapter_unavailable`: the adapter's service can't be reached to check the credential. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    removeAdapterCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adapter: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `not_supported`: the adapter takes no credential. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getZigbee: {

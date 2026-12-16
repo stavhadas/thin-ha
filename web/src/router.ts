@@ -1,7 +1,8 @@
 // Hash routes (ux.md §2): every screen has a bookmarkable URL without
 // server-side routing, e.g. #/entity/light.0x…_light.
 
-export type SettingsPage = 'index' | 'devices' | 'rooms' | 'history' | 'zigbee' | 'activity';
+export type SettingsPage =
+  'index' | 'devices' | 'rooms' | 'history' | 'zigbee' | 'sensibo' | 'activity';
 
 /** The three lists of the Automations tab (ux automations mockup). */
 export type AutoView = 'automations' | 'scenes' | 'helpers';
@@ -18,7 +19,14 @@ export type Route =
   | { name: 'device'; id: string }
   | { name: 'settings'; page: SettingsPage };
 
-const SETTINGS: readonly SettingsPage[] = ['devices', 'rooms', 'history', 'zigbee', 'activity'];
+const SETTINGS: readonly SettingsPage[] = [
+  'devices',
+  'rooms',
+  'history',
+  'zigbee',
+  'sensibo',
+  'activity',
+];
 const VIEWS: readonly AutoView[] = ['scenes', 'helpers'];
 
 /** The route for a location hash. Unknown hashes go Home. */

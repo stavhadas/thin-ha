@@ -265,7 +265,7 @@ export function statesFor(domain: string): string[] {
     case 'lock':
       return ['locked', 'unlocked', 'jammed'];
     case 'climate':
-      return ['off', 'heat', 'cool', 'auto'];
+      return ['off', 'heat', 'cool', 'auto', 'dry', 'fan_only'];
     case 'timer':
       return ['idle', 'active', 'paused'];
     default:

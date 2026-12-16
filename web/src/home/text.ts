@@ -29,7 +29,33 @@ const WORDS: Record<string, Key> = {
   idle: 'state.idle',
   heating: 'state.heating',
   cooling: 'state.cooling',
+  dry: 'state.dry',
+  fan_only: 'state.fan_only',
 };
+
+const OPTIONS: Record<string, Key> = {
+  auto: 'option.auto',
+  quiet: 'option.quiet',
+  low: 'option.low',
+  medium_low: 'option.medium_low',
+  medium: 'option.medium',
+  medium_high: 'option.medium_high',
+  high: 'option.high',
+  strong: 'option.strong',
+  stopped: 'option.stopped',
+  range_full: 'option.range_full',
+};
+
+/**
+ * The word for a fan or swing option (entity-model §4.7). Devices name
+ * their own positions, e.g. fixed_center_left; those read "Fixed center left".
+ */
+export function optionWord(option: string): string {
+  const key = OPTIONS[option];
+  if (key) return t(key);
+  const s = option.replace(/_/g, ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
 
 /** The word for a state or mode (cover, climate, lock, hvac_action). */
 export function word(state: unknown): string {

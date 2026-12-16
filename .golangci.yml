@@ -57,6 +57,17 @@ linters:
               desc: "only internal/adapter/yeelight knows the Yeelight protocol; use internal/adapter types (decision 0013, GO-10)"
             - pkg: github.com/stavhadas/thin-ha/sim/yeelight
               desc: "the fake Yeelight is for the adapter's tests, the test kit and -sim wiring only"
+        only-wiring-knows-sensibo:
+          files:
+            - "$all"
+            - "!**/internal/adapter/sensibo/**"
+            - "!**/cmd/thin-ha/**"
+            - "!**/internal/testkit/**"
+          deny:
+            - pkg: github.com/stavhadas/thin-ha/internal/adapter/sensibo
+              desc: "only internal/adapter/sensibo knows Sensibo's API; use internal/adapter types (decision 0014, GO-10)"
+            - pkg: github.com/stavhadas/thin-ha/sim/sensibo
+              desc: "the fake Sensibo API is for the adapter's tests, the test kit and -sim wiring only"
         mochi-only-in-broker:
           files: ["$all", "!**/internal/broker/**"]
           deny:

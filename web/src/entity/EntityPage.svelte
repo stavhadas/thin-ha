@@ -3,7 +3,7 @@
   // device supports, rename, Favorite and Hide, history and recent activity.
   import { getLogbook, updateEntity, type EntityPatch, type LogbookItem } from '../api/client';
   import { t } from '../i18n';
-  import { icon, measurement, stateText, when, word, eventWord } from '../home/text';
+  import { icon, measurement, optionWord, stateText, when, word, eventWord } from '../home/text';
   import type { Hub } from '../hub.svelte';
   import { href } from '../router';
   import { climateInfo, coverPosition, css, lightCaps, nextTarget, SWATCHES } from './controls';
@@ -289,6 +289,23 @@
             {/each}
           </div>
         {/if}
+        {#each climate.options as o (o.attr)}
+          <div class="muted">{t(`entity.${o.attr}`)}</div>
+          <div class="chips" role="group" aria-label={t(`entity.${o.attr}`)}>
+            {#each o.choices as c (c)}
+              <button
+                type="button"
+                class="chip"
+                aria-pressed={o.current === c}
+                onclick={() => {
+                  cmd(o.command, { [o.attr]: c });
+                }}
+              >
+                {optionWord(c)}
+              </button>
+            {/each}
+          </div>
+        {/each}
       {/if}
 
       {#if e.domain === 'lock'}

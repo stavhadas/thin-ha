@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/stavhadas/thin-ha/internal/adapter"
+	"github.com/stavhadas/thin-ha/internal/adapter/sensibo"
 	"github.com/stavhadas/thin-ha/internal/adapter/yeelight"
 	"github.com/stavhadas/thin-ha/internal/adapter/z2m"
 	"github.com/stavhadas/thin-ha/internal/automation"
@@ -37,6 +38,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/system"
 	"github.com/stavhadas/thin-ha/migrations"
 	"github.com/stavhadas/thin-ha/sim"
+	sensibosim "github.com/stavhadas/thin-ha/sim/sensibo"
 	yeesim "github.com/stavhadas/thin-ha/sim/yeelight"
 )
 
@@ -52,6 +54,9 @@ type Message struct {
 	Payload []byte
 }
 
+// SensiboKey is the API key the fake Sensibo API accepts.
+const SensiboKey = "kit-sensibo-key"
+
 // Kit is one running core. All of it is stopped by t.Cleanup.
 type Kit struct {
 	t       testing.TB
@@ -64,9 +69,14 @@ type Kit struct {
 	// Yeelights by id; both are nil when the scenario has none.
 	Yeelight  *yeelight.Adapter
 	Yeelights map[string]*yeesim.Device
-	Service   *service.Service
-	API       *httpapi.Server
-	History   *history.Recorder
+	// Sensibo is the Sensibo adapter, started without an API key, and
+	// SensiboAPI the fake API holding the scenario's pods (key SensiboKey);
+	// both are nil when the scenario has none.
+	Sensibo    *sensibo.Adapter
+	SensiboAPI *sensibosim.Server
+	Service    *service.Service
+	API        *httpapi.Server
+	History    *history.Recorder
 	// Automations is the engine; Traces receives every run's trace (it
 	// drops traces when nobody reads them).
 	Automations *automation.Engine
@@ -156,6 +166,18 @@ func StartScenario(t testing.TB, scenario string) *Kit {
 		k.Yeelight = yeelight.New(yeelight.Options{Clock: k.Clock, SearchAddrs: []string{resp.Addr()}, ListenAddr: "-"})
 		more = append(more, k.Yeelight)
 	}
+	if len(sc.Sensibos) > 0 {
+		k.SensiboAPI = sensibosim.NewServer(SensiboKey)
+		for _, p := range sc.Sensibos {
+			k.SensiboAPI.Add(sensibosim.NewPod(p.ID, p.Room))
+		}
+		if err := k.SensiboAPI.Start(ctx); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(k.SensiboAPI.Stop)
+		k.Sensibo = sensibo.New(sensibo.Options{Clock: k.Clock, BaseURL: k.SensiboAPI.BaseURL()})
+		more = append(more, k.Sensibo)
+	}
 	states := state.New(k.Clock, state.NewBus())
 	k.Service = service.New(service.Options{Registry: reg, States: states, Adapter: k.Adapter, Adapters: more, Clock: k.Clock,
 		Settings: settings, History: db, DB: db, FlushHistory: func(ctx context.Context) { k.History.Flush(ctx) }})
@@ -185,6 +207,9 @@ func StartScenario(t testing.TB, scenario string) *Kit {
 	run("sim", k.Sim.Run)
 	if k.Yeelight != nil {
 		run("yeelight", k.Yeelight.Run)
+	}
+	if k.Sensibo != nil {
+		run("sensibo", k.Sensibo.Run)
 	}
 	run("service", k.Service.Run)
 	run("history", k.History.Run)

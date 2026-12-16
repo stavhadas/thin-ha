@@ -34,6 +34,8 @@ func (s *Server) addREST() {
 		{http.MethodPost, "/entities/{entity_id}/command", RoleUser, s.commandEntity},
 		{http.MethodGet, "/states", RoleUser, s.listStates},
 		{http.MethodGet, "/adapters", RoleUser, s.listAdapters},
+		{http.MethodPut, "/adapters/{adapter}/credential", RoleAdmin, s.setCredential},
+		{http.MethodDelete, "/adapters/{adapter}/credential", RoleAdmin, s.removeCredential},
 		{http.MethodGet, "/zigbee", RoleUser, s.getZigbee},
 		{http.MethodPost, "/zigbee/permit_join", RoleAdmin, s.startPermitJoin},
 		{http.MethodDelete, "/zigbee/permit_join", RoleAdmin, s.stopPermitJoin},
@@ -340,10 +342,39 @@ func (s *Server) getZigbee(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) listAdapters(w http.ResponseWriter, _ *http.Request) {
 	list := []map[string]any{}
 	for _, a := range s.opts.Service.Adapters() {
-		list = append(list, map[string]any{"name": a.Name, "adapter_status": a.State, "reason": nullable(a.Reason),
-			"permit_join": permitJSON(a.Status)})
+		v := map[string]any{"name": a.Name, "adapter_status": a.State, "reason": nullable(a.Reason),
+			"permit_join": permitJSON(a.Status)}
+		if a.Credential != nil {
+			v["credential"] = map[string]any{"set": *a.Credential}
+		}
+		list = append(list, v)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"adapters": list})
+}
+
+// setCredential stores an adapter's credential (decision 0014). The
+// secret is never echoed or logged.
+func (s *Server) setCredential(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Secret string `json:"secret"`
+	}
+	if err := decode(r, &body); err != nil {
+		writeError(w, bodyError("/secret", "the body must be {secret}"))
+		return
+	}
+	if err := s.opts.Service.SetAdapterCredential(r.Context(), r.PathValue("adapter"), body.Secret); err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) removeCredential(w http.ResponseWriter, r *http.Request) {
+	if err := s.opts.Service.RemoveAdapterCredential(r.Context(), r.PathValue("adapter")); err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) startPermitJoin(w http.ResponseWriter, r *http.Request) {

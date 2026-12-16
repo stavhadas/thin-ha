@@ -260,7 +260,7 @@ func (s *Service) reconcile(ctx context.Context, ad adapter.Adapter) error {
 
 func toSpec(d adapter.Device) registry.DeviceSpec {
 	spec := registry.DeviceSpec{ID: d.ID, Manufacturer: d.Manufacturer, Model: d.Model, Firmware: d.Firmware,
-		PowerSource: d.PowerSource, Status: deviceStatus(d)}
+		PowerSource: d.PowerSource, Status: deviceStatus(d), Name: d.Name}
 	for _, c := range d.Capabilities {
 		caps, _ := json.Marshal(c.Attributes) // maps of JSON values always marshal
 		if c.Attributes == nil {
@@ -347,11 +347,7 @@ func (s *Service) adapterReady(name string) bool {
 
 // notReady is the error for a command that needs an adapter that isn't ready.
 func notReady(name string, err error) *Error {
-	label := map[string]string{"zigbee": "Zigbee", "yeelight": "Yeelight"}[name]
-	if label == "" {
-		label = name
-	}
-	return &Error{Code: CodeAdapterUnavailable, Detail: "the " + label + " adapter is not ready", Err: err}
+	return &Error{Code: CodeAdapterUnavailable, Detail: "the " + adapterLabel(name) + " adapter is not ready", Err: err}
 }
 
 // permitStatus merges pairing across the adapters: open while any adapter
@@ -374,13 +370,21 @@ func (s *Service) permitStatus() adapter.Status {
 type AdapterStatus struct {
 	Name string
 	adapter.Status
+	// Credential is nil for an adapter that needs none, else whether one
+	// is set.
+	Credential *bool
 }
 
 // Adapters returns the status of every wired adapter, the primary first.
 func (s *Service) Adapters() []AdapterStatus {
 	out := make([]AdapterStatus, 0, len(s.ads))
 	for _, a := range s.ads {
-		out = append(out, AdapterStatus{Name: a.Name(), Status: a.Status()})
+		st := AdapterStatus{Name: a.Name(), Status: a.Status()}
+		if c, ok := a.(adapter.Credentialed); ok {
+			set := c.HasCredential()
+			st.Credential = &set
+		}
+		out = append(out, st)
 	}
 	return out
 }

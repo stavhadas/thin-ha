@@ -5,6 +5,7 @@ type Schema = components['schemas'];
 export type Health = Schema['Health'];
 export type Area = Schema['Area'];
 export type ZigbeeStatus = Schema['ZigbeeStatus'];
+export type AdapterInfo = Schema['AdapterList']['adapters'][number];
 export type Device = Schema['Device'];
 export type ApiEntity = Schema['Entity'];
 export type Settings = Schema['Settings'];
@@ -159,6 +160,31 @@ export async function setAreaOrder(ids: string[], fetchFn: typeof fetch = fetch)
 /** getZigbee. */
 export function getZigbee(fetchFn: typeof fetch = fetch): Promise<ZigbeeStatus> {
   return getJSON('/api/v1/zigbee', fetchFn);
+}
+
+/** listAdapters. */
+export async function listAdapters(fetchFn: typeof fetch = fetch): Promise<AdapterInfo[]> {
+  return (await getJSON<{ adapters: AdapterInfo[] }>('/api/v1/adapters', fetchFn)).adapters;
+}
+
+/** setAdapterCredential: checked with the adapter's service, then stored. */
+export async function setAdapterCredential(
+  adapter: string,
+  secret: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<void> {
+  await call(`/api/v1/adapters/${enc(adapter)}/credential`, fetchFn, {
+    method: 'PUT',
+    body: { secret },
+  });
+}
+
+/** removeAdapterCredential. */
+export async function removeAdapterCredential(
+  adapter: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<void> {
+  await call(`/api/v1/adapters/${enc(adapter)}/credential`, fetchFn, { method: 'DELETE' });
 }
 
 /** listDevices. */

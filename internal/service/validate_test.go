@@ -8,6 +8,8 @@ import (
 func TestValidateOtherDomains(t *testing.T) {
 	cover := map[string]any{"supports_position": true}
 	trv := map[string]any{"hvac_modes": []any{"off", "heat"}, "min_temp": 5.0, "max_temp": 30.0}
+	ac := map[string]any{"hvac_modes": []any{"off", "cool", "dry", "fan_only"}, "fan_modes": []any{"low", "high"},
+		"swing_modes": []any{"stopped", "range_full"}}
 	for _, c := range []struct {
 		domain, name string
 		params, attr map[string]any
@@ -29,7 +31,17 @@ func TestValidateOtherDomains(t *testing.T) {
 		{"climate", "set_temperature", map[string]any{"temperature": "warm"}, trv, nil, nil, CodeValidation},
 		{"climate", "set_mode", map[string]any{"mode": "heat"}, trv, map[string]any{"mode": "heat"}, nil, ""},
 		{"climate", "set_mode", map[string]any{"mode": "cool"}, trv, nil, nil, CodeNotSupported},
-		{"climate", "set_mode", map[string]any{"mode": "dry"}, trv, nil, nil, CodeValidation},
+		{"climate", "set_mode", map[string]any{"mode": "dry"}, trv, nil, nil, CodeNotSupported},
+		{"climate", "set_mode", map[string]any{"mode": "dry"}, ac, map[string]any{"mode": "dry"}, nil, ""},
+		{"climate", "set_mode", map[string]any{"mode": "fan_only"}, ac, map[string]any{"mode": "fan_only"}, nil, ""},
+		{"climate", "set_mode", map[string]any{"mode": "eco"}, ac, nil, nil, CodeValidation},
+		{"climate", "set_fan_mode", map[string]any{"fan_mode": "high"}, ac, map[string]any{"fan_mode": "high"}, nil, ""},
+		{"climate", "set_fan_mode", map[string]any{"fan_mode": "turbo"}, ac, nil, nil, CodeNotSupported},
+		{"climate", "set_fan_mode", map[string]any{"fan_mode": "High!"}, ac, nil, nil, CodeValidation},
+		{"climate", "set_fan_mode", map[string]any{"fan_mode": "high"}, trv, nil, nil, CodeNotSupported},
+		{"climate", "set_fan_mode", map[string]any{}, ac, nil, nil, CodeValidation},
+		{"climate", "set_swing_mode", map[string]any{"swing_mode": "range_full"}, ac, map[string]any{"swing_mode": "range_full"}, nil, ""},
+		{"climate", "set_swing_horizontal_mode", map[string]any{"swing_horizontal_mode": "stopped"}, ac, nil, nil, CodeNotSupported},
 		{"climate", "set_mode", map[string]any{"mode": "heat"}, map[string]any{"hvac_modes": []string{"heat"}}, map[string]any{"mode": "heat"}, nil, ""},
 		{"lock", "unlock", nil, nil, map[string]any{}, nil, ""},
 		{"lock", "unlock", map[string]any{"code": "1234"}, nil, nil, nil, CodeValidation},

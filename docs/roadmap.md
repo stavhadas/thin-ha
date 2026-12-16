@@ -15,11 +15,11 @@ The order in which v1 gets built. Each milestone ends with a usable `0.x` releas
 
 ```
  Spikes S-1..S-4 ─┐
-                  ├─► M0 Bootstrap ─► M1 Thin slice ─► M3 Devices & data ─► M2 Automations ─► MY Yeelight ─► M4 Users & security
- Decisions (D-*) ─┘                     (0.1.0)          (0.2.0)               (0.3.0)          (0.4.0)        (0.5.0)
-                                                                                                               │
-                       1.0.0 ◄─ RC + soak ◄─ M7 Hardening ◄─ M6 Packaging & updates ◄─ M5 Operations ◄─────────┘
-                                            (1.0.0-rc.1)        (0.7.0)                  (0.6.0)
+                  ├─► M0 Bootstrap ─► M1 Thin slice ─► M3 Devices & data ─► M2 Automations ─► MY Yeelight ─► MS Sensibo ─► M4 Users & security
+ Decisions (D-*) ─┘                     (0.1.0)          (0.2.0)               (0.3.0)          (0.4.0)        (0.5.0)        (0.6.0)
+                                                                                                                              │
+                       1.0.0 ◄─ RC + soak ◄─ M7 Hardening ◄─ M6 Packaging & updates ◄─ M5 Operations ◄────────────────────────┘
+                                            (1.0.0-rc.1)        (0.8.0)                  (0.7.0)
 ```
 
 **Why this order:**
@@ -72,6 +72,14 @@ Every v1 MUST requirement is listed in **exactly one** milestone: the one where 
 | **Exit** | On the Pi: both `ceilb` ceiling lights (main and ambient light) and the `color4` bulb added from the UI and controlled (on/off, brightness, colour temperature, colour); one is reset and paired from the UI with the hub back on its Wi-Fi; an automation drives a Yeelight; unplugging one shows it unavailable and it recovers. |
 | **Estimate** | 2 wk |
 
+### MS: Sensibo → `0.5.0`
+| | |
+|---|---|
+| **Scope** | `adapter/sensibo` over Sensibo's cloud API v2 for the owner's three Sky pods: polling, merged commands, rate-limit handling, availability; the API key stored by the core and set in Settings › Sensibo; the `climate` domain gains dry and fan-only modes, fan speed and swing ([decision 0014](decisions/0014-sensibo-cloud-adapter.md), [S-6](spikes/S-6.md)) |
+| **Completes** | No v1 MUST FR (a named exception to requirements §3.1) |
+| **Exit** | On the Pi: the key set from the UI; the three ACs added from Add device and controlled (mode, target temperature, fan speed, swing, display light); an automation drives an AC; a pod unplugged shows unavailable and recovers; with the internet cut, only the ACs go unavailable and they recover when it returns. |
+| **Estimate** | 1 wk |
+
 ### M3: Devices & data → `0.2.0`
 | | |
 |---|---|
@@ -80,7 +88,7 @@ Every v1 MUST requirement is listed in **exactly one** milestone: the one where 
 | **Exit** | Every FR-03 class passes its fixture tests; the owner's switches and button work on the rig, with their fixtures captured. Sensors, plugs and the other classes are checked on the rig when the owner adds such a device, all before M7 ([decision 0009](decisions/0009-m3-device-verification.md)). G-07 (1 h extrapolation) ≤ 50 MB/day with `home-50`. G-22 load runs without errors (targets checked, not yet gating). |
 | **Estimate** | 5 wk |
 
-### M4: Users & security → `0.5.0`
+### M4: Users & security → `0.6.0`
 | | |
 |---|---|
 | **Scope** | Onboarding wizard, users and roles, login, sessions, API tokens, rate limiting, CSRF, TLS (self-signed + upload), mDNS name, auth on every route |
@@ -88,7 +96,7 @@ Every v1 MUST requirement is listed in **exactly one** milestone: the one where 
 | **Exit** | G-19 authscan passes (0 open routes outside the public list). Security checklist review done (with a 24 h wait, dev-guidelines §9.3). Onboarding e2e passes. |
 | **Estimate** | 4 wk |
 
-### M5: Operations → `0.6.0`
+### M5: Operations → `0.7.0`
 | | |
 |---|---|
 | **Scope** | Backup (manual + scheduled) and restore, including Z2M network state and core-owned keys, settings, system notifications in the inbox, the logs viewer, system health, the complete OpenAPI surface |
@@ -96,7 +104,7 @@ Every v1 MUST requirement is listed in **exactly one** milestone: the one where 
 | **Exit** | G-20: restore onto a second SD card in ≤ 5 min with no re-pairing. G-09 fault subset passes (coordinator unplug, kill core, kill Z2M). CT-3 shows the router and OpenAPI match completely (decision 0011). |
 | **Estimate** | 4 wk |
 
-### M6: Packaging & updates → `0.7.0`
+### M6: Packaging & updates → `0.8.0`
 | | |
 |---|---|
 | **Scope** | `release.yml`, reproducible package, manifest, signing (key ceremony, cicd.md §9.1), `install.sh`, systemd units, the updater (index check, verify, install, health gate, rollback), offline upload, the update UI, controller host + `rig` runner + `rig-quick` and the nightly rig jobs (moved from M0, [decision 0002](decisions/0002-m0-scope-rig-runner-deferred.md); about +1 wk, re-estimated at the end of M5) |
@@ -140,9 +148,10 @@ Fill in as milestones finish. Keep the original estimates; don't overwrite them.
 | M3 Devices & data | 5 | 2026-12-09 | 2026-12-12 | <1 | 0.2.0 | Exit on the Pi (`0.0.0-dev+0cb7b6d`): the owner's switches and the TS0044 button paired and fixtures captured; G-07 over 47.3 h with no restart: core 0.86 MB/day + Z2M 2.31 MB/day ≈ 3.2 MB/day written (target ≤ 50), measured from `/proc/<pid>/io`. Other classes get checked when the owner adds such devices (decision 0009). Estimates kept |
 | M2 Automations | 7 | | | | 0.3.0 | Moved after M3 (decision 0011) |
 | MY Yeelight | 2 | 2026-12-15 | | | 0.4.0 | Pulled forward from Later ([decision 0013](decisions/0013-yeelight-local-adapter.md)); S-5 passed 2026-12-15 |
-| M4 Users & security | 4 | | | | 0.5.0 | |
-| M5 Operations | 4 | | | | 0.6.0 | |
-| M6 Packaging & updates | 4 | | | | 0.7.0 | |
+| MS Sensibo | 1 | 2026-12-16 | | | 0.5.0 | Pulled forward from Later ([decision 0014](decisions/0014-sensibo-cloud-adapter.md)); S-6 2026-12-16: no local route on the Sky, cloud API passes |
+| M4 Users & security | 4 | | | | 0.6.0 | |
+| M5 Operations | 4 | | | | 0.7.0 | |
+| M6 Packaging & updates | 4 | | | | 0.8.0 | |
 | M7 Hardening | 4 + soak | | | | 1.0.0 | |
 
 ---
@@ -181,4 +190,4 @@ SHOULD items from requirements §4. Each is scheduled into a minor release (at m
 - `fan` domain · schedule helper · a ready-made SD image (if not in 1.0)
 
 Later (a future major version), as named exceptions ([decision 0007](decisions/0007-future-device-support.md)):
-- Sensibo adapter (cloud API, controls the AC; exempt from G-18)
+- none left: Yeelight moved to MY ([0013](decisions/0013-yeelight-local-adapter.md)) and Sensibo to MS ([0014](decisions/0014-sensibo-cloud-adapter.md))

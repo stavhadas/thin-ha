@@ -227,7 +227,7 @@ If an entity or scene used by a saved automation is deleted, the automation stay
   - `light` on → `turn_on` with the current `brightness_pct` and either `color_temp_kelvin` or `rgb`, depending on `color_mode`; off → `turn_off`
   - `switch` / `toggle` → `turn_on` / `turn_off`
   - `cover` → `set_position` if supported, else `open` / `close`
-  - `climate` → `set_mode` with the current mode, followed by `set_temperature` with the current target (omitted when the mode is `off`)
+  - `climate` → `set_mode` with the current mode, followed by `set_temperature` with the current target, then `set_fan_mode`, `set_swing_mode` and `set_swing_horizontal_mode` with the current values the entity reports (all omitted when the mode is `off`, and each omitted when the entity has none)
   - `lock` is **never** captured, so applying a scene can't unlock a door by surprise. It can still be added by hand.
   - Entities that are `unavailable`, or whose domain takes no commands, are skipped and listed in the response.
 

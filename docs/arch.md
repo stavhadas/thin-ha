@@ -43,6 +43,7 @@ Architecture drivers, in priority order:
      optional outbound only:              │  │ zigbee2mqtt (Node)            │  │
      · NTP (OS)                           │  └──────────────┬────────────────┘  │
      · update check (can be disabled)     │                 │ USB serial        │
+     · Sensibo API (only with a key)      │                 │                   │
                                           └─────────────────┼───────────────────┘
                                                   ┌─────────▼─────────┐
                                                   │ Zigbee coordinator│
@@ -52,7 +53,7 @@ Architecture drivers, in priority order:
 ```
 
 - No inbound connections from the internet. Remote access is outside the system (Tailscale or WireGuard, NFR-12).
-- The only outbound traffic is NTP and the optional update check (NFR-11, G-18).
+- The only outbound traffic is NTP, the optional update check (NFR-11, G-18) and, only while a Sensibo API key is set, HTTPS to `home.sensibo.com` ([decision 0014](decisions/0014-sensibo-cloud-adapter.md)). The Sensibo adapter follows no redirects and reaches no other host; it is exempt from G-18.
 
 ---
 
@@ -154,6 +155,7 @@ Only `/var/lib/thin-ha` is writable by the service (G-07, NFR-06). At most 2 rel
 | `internal/adapter` | The `Adapter` interface and shared types (AC-04) | AC-04 |
 | `internal/adapter/z2m` | Z2M implementation: MQTT topic mapping, exposes → entities, commands, availability, Z2M backup | FR-01–09 |
 | `internal/adapter/yeelight` | Yeelight LAN protocol: discovery on 239.255.255.250:1982, one TCP connection per device with a heartbeat, `props` pushes → entity states, light commands → method calls under the device's rate limit ([decision 0013](decisions/0013-yeelight-local-adapter.md)) | — (named exception) |
+| `internal/adapter/sensibo` | Sensibo cloud API v2 over HTTPS: one poll of every pod a minute, AC state → `climate`, readings → `sensor`, display light → `switch`; commands to one pod merged for a second into one state; waits on HTTP 429 as told; the API key comes from the core ([decision 0014](decisions/0014-sensibo-cloud-adapter.md)) | — (named exception) |
 | `internal/broker` | Embedded mochi-mqtt broker: localhost listener, auth hook, inline client | AC-01 |
 | `internal/supervisor` | Writes the Z2M config, starts, stops and restarts Z2M, captures its logs, monitors it | G-09, NFR-05 |
 | `internal/rules` | Automation, scene and helper documents: strict decoding into typed structs, schema and server checks (no runtime JSON-Schema library) | FR-30, FR-40–42 |
@@ -168,7 +170,7 @@ Only `/var/lib/thin-ha` is writable by the service (G-07, NFR-06). At most 2 rel
 | `internal/web` | The built PWA embedded with `go:embed` | FR-20, AC-07 |
 
 ### 4.2 Dependency rules
-1. **Only `internal/adapter/z2m` knows about Z2M** (its topic names and payload formats), and **only `internal/adapter/yeelight` knows the Yeelight protocol**. Everything else uses `internal/adapter` types. A CI import-lint check enforces this (AC-04). The fake Yeelight (`sim/yeelight`) is imported only by that adapter's tests, the test kit and the `-sim` wiring.
+1. **Only `internal/adapter/z2m` knows about Z2M** (its topic names and payload formats), **only `internal/adapter/yeelight` knows the Yeelight protocol** and **only `internal/adapter/sensibo` knows Sensibo's API**. Everything else uses `internal/adapter` types. A CI import-lint check enforces this (AC-04). The fakes (`sim/yeelight`, `sim/sensibo`) are imported only by their adapter's tests, the test kit and the `-sim` wiring.
 2. `httpapi` calls `service` only. It never calls `store` directly.
 3. `store` imports no other internal package.
 4. Packages talk through the `state` event bus or direct calls. No package imports itself in a cycle (enforced by the Go compiler).
@@ -182,7 +184,7 @@ Only `/var/lib/thin-ha` is writable by the service (G-07, NFR-06). At most 2 rel
 package adapter // internal/adapter/adapter.go
 
 type Adapter interface {
-    Name() string                                   // stored on each device: "zigbee", "yeelight"
+    Name() string                                   // stored on each device: "zigbee", "yeelight", "sensibo"
     Run(ctx context.Context) error                  // connect and work until ctx is cancelled
     Status() Status                                 // Starting | Ready | Degraded | Down (+ reason, permit-join)
     Devices() []Device                              // current device list with capabilities
@@ -196,6 +198,7 @@ type Adapter interface {
 type Device struct {
     ID           string          // stable, protocol-level (Zigbee: IEEE "0x00158d0001a2b3c4")
     Manufacturer, Model, Firmware string
+    Name         string          // default name for a new device, e.g. Sensibo's room name; "" = manufacturer + model
     PowerSource  string          // mains | battery | unknown
     Interview    string          // pending | successful | failed
     Supported    bool            // false = generic/unknown device
@@ -206,8 +209,16 @@ type Command struct {             // one domain command for one capability (enti
     DeviceID, Key, Name string    // e.g. Name "turn_on"
     Params   map[string]any       // already validated: {"brightness_pct":40,"transition":0.5}
 }
+
+// Credentialed is an adapter that needs an account credential (decision 0014).
+type Credentialed interface {
+    SetCredential(ctx context.Context, secret string) error // check with the service, then use; "" removes
+    HasCredential() bool
+}
 ```
-The core works only with this interface. **Several adapters run side by side** ([decision 0013](decisions/0013-yeelight-local-adapter.md)): `cmd/thin-ha` wires the Zigbee adapter as the primary one and the Yeelight adapter next to it. The service reads every adapter's events in one loop, routes each command and removal to the adapter named in the device's registry row, and judges a device's availability by its own adapter's status. Pairing (`PermitJoin`) opens on every adapter and is open while any of them is; it fails only if no adapter could open it. A device whose adapter isn't wired is shown unavailable and can only be deleted. A future MQTT, Matter or Z-Wave adapter would implement the same interface (§14).
+The core works only with this interface. **Several adapters run side by side** ([decision 0013](decisions/0013-yeelight-local-adapter.md)): `cmd/thin-ha` wires the Zigbee adapter as the primary one and the Yeelight and Sensibo adapters next to it. The service reads every adapter's events in one loop, routes each command and removal to the adapter named in the device's registry row, and judges a device's availability by its own adapter's status. Pairing (`PermitJoin`) opens on every adapter and is open while any of them is; it fails only if no adapter could open it. A device whose adapter isn't wired is shown unavailable and can only be deleted. A future MQTT, Matter or Z-Wave adapter would implement the same interface (§14).
+
+An adapter that needs an account credential implements `Credentialed` ([decision 0014](decisions/0014-sensibo-cloud-adapter.md)). The service stores the credential in `settings` under `adapter.<name>.credential` after the adapter has checked it, `cmd/thin-ha` hands it over at start, and `GET /adapters` reports only whether one is set. Without one the adapter is `down` with the reason `no_credential`; its devices stay in the registry, unavailable.
 
 ### 5.2 Z2M adapter: MQTT mapping
 Base topic: `thinha/z2m`. Each device's friendly name is its IEEE address (§5.3), so device topics are `thinha/z2m/<ieee>`.
@@ -479,7 +490,7 @@ On SIGTERM (normal stop or update), the recorder flushes before exiting. On a po
 | Authorization | Role check in `service` (not in handlers), so the REST and WS paths can't differ (FR-61) |
 | Process | Non-root `thinha` user; systemd sandboxing (§3.2); access only to serial devices; writes only to `/var/lib/thin-ha` |
 | Updates | Signed releases (ed25519); privileged install steps limited to one oneshot unit |
-| Secrets | Broker credentials and the Zigbee network key live in `settings` (in the DB and in backups); never logged; backup encryption in v1.x (FR-83) |
+| Secrets | Broker credentials, the Zigbee network key and the Sensibo API key live in `settings` (in the DB and in backups); never logged, and the API never returns the Sensibo key; backup encryption in v1.x (FR-83) |
 | Z2M | Never exposed: frontend disabled, no LAN-facing listeners |
 
 ---
@@ -489,6 +500,7 @@ On SIGTERM (normal stop or update), the recorder flushes before exiting. On a po
 | Failure | Detection | Recovery | Target |
 |---|---|---|---|
 | Core panics or hangs | Process exit / missed systemd watchdog ping (30 s) | systemd restarts (`Restart=always`), Z2M is killed with it and restarted by the new core | ≤ 45 s |
+| Sensibo unreachable (internet or Sensibo down) | Two polls in a row fail | Sensibo adapter `Degraded` (`cloud_unreachable`), its ACs unavailable; nothing else affected; polling goes on every 60 s and recovers by itself | next poll after it returns |
 | Z2M crashes | Child process exit | supervisor restarts it with backoff (2 → 15 s cap); after 5 failures in 10 min → adapter `Degraded`, UI banner, keep retrying every 60 s | ≤ 30 s typical |
 | Z2M stuck (alive, unresponsive) | No reply to a `bridge/request/health_check` probe every 60 s (2 misses) | supervisor kills and restarts it | ≤ 3 min |
 | Coordinator unplugged | Z2M exits / bridge offline | §8.7 | ≤ 60 s after replug |
@@ -558,7 +570,7 @@ On SIGTERM (normal stop or update), the recorder flushes before exiting. On a po
 thin-ha/
   cmd/thin-ha/              # main, subcommands
   internal/
-    adapter/  adapter/z2m/  adapter/yeelight/
+    adapter/  adapter/z2m/  adapter/yeelight/  adapter/sensibo/
     auth/ automation/ backup/ broker/ history/ httpapi/ link/
     registry/ rules/ scheduler/ service/ state/ store/
     supervisor/ system/ update/ web/
