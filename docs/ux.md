@@ -21,7 +21,7 @@ This document defines how thin-HA looks and behaves for its users. The clickable
 | U-4 | **No jargon, no code** | No YAML, entity IDs, "exposes", "interview" or "coordinator" in user-facing text. Automations read like sentences. ("Zigbee stick" is fine.) |
 | U-5 | **Honest state** | "Unavailable" is always visible (dashed tile, ⚠). The UI never shows a stale value as if it were current. After a command, the change is shown right away and confirmed or rolled back within 5 s (arch §8.3). |
 | U-6 | **Safe by default** | Unlocking asks for confirmation. Destructive actions (remove device, delete, restore, update) ask once and say what will happen. Scenes never include locks. |
-| U-7 | **Works offline** | No screen depends on the internet. Without it, only the update check is affected. |
+| U-7 | **Works offline** | No screen depends on the internet. Without it, only the update check, Sensibo devices and remote access are affected; the LAN UI at `thin-ha.local` keeps working. |
 | U-8 | **Calm** | No animations beyond state transitions, no badges that can't be cleared, and nothing changes position while the user is looking at it. |
 | U-9 | **Accessible** | WCAG 2.1 AA: contrast, focus order, labels, touch targets ≥ 44 px, and state is never shown by colour alone (NFR-10). |
 | U-10 | **Light and dark** | Follows the OS setting (FR-25). |
@@ -61,6 +61,7 @@ Each screen is listed with the requirements it covers and the API it uses ([cont
 | Scenes | [scenes](ux/scenes.html) | FR-40 | `listScenes`, `captureScene`, `createScene`, `replaceScene`, `applyScene`, `deleteScene` |
 | Inbox | [inbox](ux/inbox.html) | FR-26 | `listNotifications`, `updateNotification`, `markAllNotificationsRead`, WS topic `notification` |
 | Settings | [settings](ux/settings.html) | FR-04, FR-41, FR-42, FR-50, FR-53, FR-61–64, FR-72, FR-80–82, NFR-07 | `listDevices`, `listAreas`, `setAreaOrder`, `listHelpers`, `createHelper`, `listUsers`, `listSessions`, `listTokens`, `listBackups`, `createBackup`, `getSystemHealth`, `getSystemLogs`, `getSettings`, `updateSettings`, `getTls` |
+| Remote access (Settings › Remote access) | mockup made at the start of MR (`ux/remote.html`) | FR-67, FR-73 | `getRemote`, `updateRemote`, `logoutRemote`, `listSessions` (origin), `listTokens` (`remote_allowed`), WS topic `remote`. Steps: turn on → sign in to Tailscale (opens the login URL) → allow the public link (a link to Tailscale's admin page if Funnel isn't approved yet) → the URL as text and a QR code to open on the phone, with the status. A switch between **Public link** and **Private (Tailscale app)**. Recommends TOTP once it is available (v1.x). The remote URL is a separate origin from `thin-ha.local`, so the phone logs in and installs the PWA once per URL ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)) |
 | Update | [update](ux/update.html) | FR-90–93 | `getUpdates`, `checkForUpdates`, `installUpdate`, `uploadUpdate`, `rollbackUpdate`, `getOperation` |
 
 FR-25 (themes) applies to every screen. FR-36 (automations survive restarts) has no screen of its own. It shows up in the trace as `dropped_after_restart` when it matters.

@@ -201,7 +201,7 @@ Every major HA capability, grouped by category. Each has a verdict:
 | HA capability | Verdict | Reason |
 |---|---|---|
 | Users with admin / user roles, login, sessions | **v1** | Needed for security (G-19) and for family members. |
-| MFA (TOTP) | v1.x | Low priority on the LAN. Becomes important with remote access. |
+| MFA (TOTP) | v1.x | Low priority on the LAN. Recommended once remote access is on; remote logins get their own limits instead (FR-67, [decision 0015](decisions/0015-remote-access-tailscale-funnel.md)). |
 | Persons, zones, device trackers, presence | Later | Needs phone location, and the PWA can't do background location well. |
 
 ### 3.9 Mobile
@@ -222,7 +222,7 @@ Every major HA capability, grouped by category. Each has a verdict:
 | HA capability | Verdict | Reason |
 |---|---|---|
 | Nabu Casa cloud / remote UI | Never | Cloud service. |
-| Remote access in general | Out of scope for the core | The docs recommend Tailscale or WireGuard. |
+| Remote access in general | **v1** (milestone MR) | Built in, off by default: a public link through Tailscale Funnel needs no VPN app on the phone; a private, tailnet-only mode is the VPN fallback. No project-run cloud ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)). |
 | Alexa / Google Assistant bridges | Never | Cloud. |
 | Webhooks (inbound) | Later | Useful for integrations, but they increase the attack surface. |
 
@@ -356,6 +356,7 @@ Requirements are grouped by area. **M** = MUST (v1), **S** = SHOULD (v1.x).
 | FR-64 | M | HTTPS with an automatically generated self-signed certificate. The user can upload their own certificate. HTTP can be turned off. | |
 | FR-65 | M | Login rate limiting (≤ 10 failed attempts per 5 min per IP, then a lockout). | Brute-force test. |
 | FR-66 | S | TOTP two-factor authentication. | |
+| FR-67 | M | Remote requests ([FR-73](#48-setup--settings)) arrive on their own loopback-only listener and get a stricter policy: only the hub's remote host name is accepted; onboarding is never served; a per-account lockout and a global remote login limit apply on top of FR-65, without locking LAN logins; sessions are marked `lan` or `remote` in the session list, and remote ones expire after 7 days idle; API tokens are LAN-only unless an admin allows one remotely; each new remote login sends a system notification; an admin can turn off admin changes from remote sessions ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)). | G-19 endpoint scan of both listeners; brute-force test on the remote listener; onboarding answers 404 remotely. |
 
 ### 4.8 Setup & settings
 | ID | Pri | Requirement | Acceptance criteria |
@@ -363,6 +364,7 @@ Requirements are grouped by area. **M** = MUST (v1), **S** = SHOULD (v1.x).
 | FR-70 | M | Onboarding wizard: admin account → location (for sun times) → timezone → coordinator detection → "add your first device". | G-16. |
 | FR-71 | M | The hub advertises itself as `thin-ha.local` over mDNS. | It is reachable by name from a phone on the same LAN. |
 | FR-72 | M | A settings page for location, timezone, units (metric/imperial), history retention and backup schedule. | |
+| FR-73 | M | Remote access, off by default, set up and turned off entirely from the UI: sign in to Tailscale, then choose **public link** (Tailscale Funnel; no VPN app on the phone) or **private** (only devices in the user's tailnet). The screen shows the status, the remote URL and a QR code to open it on a phone ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)). Needs the internet, so it is exempt from G-18; when it is down, only remote access stops. | A phone on mobile data with no VPN app logs in and toggles a light; with the internet cut, only remote access stops and it recovers by itself. |
 
 ### 4.9 Backup & restore
 | ID | Pri | Requirement | Acceptance criteria |
@@ -404,8 +406,8 @@ Requirements are grouped by area. **M** = MUST (v1), **S** = SHOULD (v1.x).
 | NFR-08 | Time: NTP when available. Without network access it uses the last known time, a hardware RTC if present (Pi 5), and warns in the UI if the time is unreliable. | G-18 |
 | NFR-09 | i18n: all UI strings are kept outside the code. v1 ships in English. | — |
 | NFR-10 | Accessibility: the UI meets WCAG 2.1 AA for contrast and keyboard navigation. | — |
-| NFR-11 | Privacy: no telemetry and no outbound connections except the update check (which can be turned off) and NTP. | G-18 |
-| NFR-12 | Documentation: install guide, user guide, API reference, supported-device list, and a page on remote access with Tailscale or WireGuard. | G-16 |
+| NFR-11 | Privacy: no telemetry and no outbound connections except the update check (which can be turned off) and NTP. While remote access is on, Tailscale's control plane and relays, with its log upload turned off ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)). | G-18 |
+| NFR-12 | Documentation: install guide, user guide, API reference, supported-device list, and a page on remote access (the built-in public link, the private tailnet mode, and plain WireGuard for users who want neither). | G-16 |
 
 ---
 
@@ -415,7 +417,7 @@ The design doc picks the language and libraries. Whatever is chosen MUST meet th
 
 | ID | Constraint | Why |
 |---|---|---|
-| AC-01 | At most **one** main service process plus **one** optional helper process (for example a Zigbee stack running as a sidecar). In v1 the helper is Zigbee2MQTT ([stack.md §2.2](stack.md#22-zigbee-zigbee2mqtt-as-a-sidecar)). Short-lived oneshot units for updates are allowed. | G-01, G-04, simpler operation |
+| AC-01 | At most **one** main service process plus **one** optional helper process (for example a Zigbee stack running as a sidecar). In v1 the helper is Zigbee2MQTT ([stack.md §2.2](stack.md#22-zigbee-zigbee2mqtt-as-a-sidecar)). Short-lived oneshot units for updates are allowed. One exception: `tailscaled`, a second helper that runs only while the user has remote access turned on ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)). | G-01, G-04, simpler operation |
 | AC-02 | No container runtime (Docker, Podman) needed at runtime. | G-01, G-03; HA "install type" sprawl |
 | AC-03 | One **embedded** datastore (no separate DB server), with atomic transactions. | G-10, G-13 |
 | AC-04 | A **device adapter interface** (discover, pair, entities, command, state stream, availability). Zigbee is the first implementation. The core does not reference Zigbee types directly. | Future MQTT, Matter, Z-Wave |

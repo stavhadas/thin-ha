@@ -18,14 +18,14 @@ The order in which v1 gets built. Each milestone ends with a usable `0.x` releas
                   ├─► M0 Bootstrap ─► M1 Thin slice ─► M3 Devices & data ─► M2 Automations ─► MY Yeelight ─► MS Sensibo ─► M4 Users & security
  Decisions (D-*) ─┘                     (0.1.0)          (0.2.0)               (0.3.0)          (0.4.0)        (0.5.0)        (0.6.0)
                                                                                                                               │
-                       1.0.0 ◄─ RC + soak ◄─ M7 Hardening ◄─ M6 Packaging & updates ◄─ M5 Operations ◄────────────────────────┘
-                                            (1.0.0-rc.1)        (0.8.0)                  (0.7.0)
+   1.0.0 ◄─ RC + soak ◄─ M7 Hardening ◄─ M6 Packaging & updates ◄─ M5 Operations ◄─ MR Remote access ◄─────────────────────────┘
+                        (1.0.0-rc.1)        (0.9.0)                  (0.8.0)          (0.7.0)
 ```
 
 **Why this order:**
 - **M1 is a thin slice through every layer:** radio → adapter → state → API → UI → automation. It proves the architecture end to end and gives the first real G-01/G-05 numbers before most of the code exists.
 - **The device screens (M3) and then automations (M2) come before users (M4) and operations (M5)**, so the owner can use the hub day to day as early as possible ([decision 0008](decisions/0008-ui-before-automations.md), [decision 0011](decisions/0011-automations-next.md)). Milestones keep their IDs; releases follow the order.
-- **Security (M4) comes before anything that adds remote or destructive operations (M5, M6).** Until M4, the rig runs on a trusted LAN only.
+- **Security (M4) comes before anything that adds remote or destructive operations (MR, M5, M6).** Until M4, the rig runs on a trusted LAN only. Remote access (MR) comes right after M4, so family members can use the hub away from home as early as possible ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)).
 - **Packaging and updates (M6) come late** because they need a stable product to package, but they must be done before the soak, since the soak runs the real installed package.
 
 ---
@@ -96,7 +96,15 @@ Every v1 MUST requirement is listed in **exactly one** milestone: the one where 
 | **Exit** | G-19 authscan passes (0 open routes outside the public list). Security checklist review done (with a 24 h wait, dev-guidelines §9.3). Onboarding e2e passes. |
 | **Estimate** | 4 wk |
 
-### M5: Operations → `0.7.0`
+### MR: Remote access → `0.7.0`
+| | |
+|---|---|
+| **Scope** | Spike [S-7](spikes/S-7.md) first (tailscaled footprint, Funnel, client address); `internal/remote` running a bundled `tailscaled` in userspace mode as a child process while remote access is on; modes `off`, `public` (Tailscale Funnel, no VPN app on the phone) and `tailnet` (the VPN fallback); the remote listener on `127.0.0.1:8443` with the remote policy; session origin, remote-allowed tokens, remote login notifications; Settings › Remote access (sign in, mode, URL and QR code, status); the tailscale binaries in `make package-dev` ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)) |
+| **Completes** | FR-67, FR-73 |
+| **Exit** | S-7 passes its points 1–3. From a phone on mobile data with no VPN app: open the remote URL, log in, toggle a light. Mode `tailnet` works from a phone with the Tailscale app, and the public URL stops answering. With the internet cut, only remote access stops, and it recovers by itself. The G-19 scan of both listeners finds 0 open routes; the brute-force test on the remote listener doesn't lock LAN logins. G-01, G-02 and G-07 re-measured on the rig with remote access on. Security checklist review done (with a 24 h wait, dev-guidelines §9.3). |
+| **Estimate** | 3 wk (with S-7) |
+
+### M5: Operations → `0.8.0`
 | | |
 |---|---|
 | **Scope** | Backup (manual + scheduled) and restore, including Z2M network state and core-owned keys, settings, system notifications in the inbox, the logs viewer, system health, the complete OpenAPI surface |
@@ -104,7 +112,7 @@ Every v1 MUST requirement is listed in **exactly one** milestone: the one where 
 | **Exit** | G-20: restore onto a second SD card in ≤ 5 min with no re-pairing. G-09 fault subset passes (coordinator unplug, kill core, kill Z2M). CT-3 shows the router and OpenAPI match completely (decision 0011). |
 | **Estimate** | 4 wk |
 
-### M6: Packaging & updates → `0.8.0`
+### M6: Packaging & updates → `0.9.0`
 | | |
 |---|---|
 | **Scope** | `release.yml`, reproducible package, manifest, signing (key ceremony, cicd.md §9.1), `install.sh`, systemd units, the updater (index check, verify, install, health gate, rollback), offline upload, the update UI, controller host + `rig` runner + `rig-quick` and the nightly rig jobs (moved from M0, [decision 0002](decisions/0002-m0-scope-rig-runner-deferred.md); about +1 wk, re-estimated at the end of M5) |
@@ -128,9 +136,10 @@ Every v1 MUST requirement is listed in **exactly one** milestone: the one where 
 |---|---|
 | Pre-work + M0 (overlapping) | 3 |
 | M1 – M7 work | 34 |
+| MY, MS, MR (added later: decisions 0013–0015) | 6 |
 | RC + soak (elapsed, little work) | 5 |
-| **Raw total** | **~42 weeks** |
-| **With 20 % buffer** | **~50 weeks ≈ 11–12 months** at 8–10 h/week |
+| **Raw total** | **~48 weeks** |
+| **With 20 % buffer** | **~58 weeks ≈ 13 months** at 8–10 h/week |
 
 These are first estimates by the plan author, not measurements. The first real data point is M1's actual duration. After M1, every remaining estimate is scaled by `actual(M1) / estimate(M1)`.
 
@@ -150,8 +159,9 @@ Fill in as milestones finish. Keep the original estimates; don't overwrite them.
 | MY Yeelight | 2 | 2026-12-15 | | | 0.4.0 | Pulled forward from Later ([decision 0013](decisions/0013-yeelight-local-adapter.md)); S-5 passed 2026-12-15 |
 | MS Sensibo | 1 | 2026-12-16 | | | 0.5.0 | Pulled forward from Later ([decision 0014](decisions/0014-sensibo-cloud-adapter.md)); S-6 2026-12-16: no local route on the Sky, cloud API passes |
 | M4 Users & security | 4 | | | | 0.6.0 | |
-| M5 Operations | 4 | | | | 0.7.0 | |
-| M6 Packaging & updates | 4 | | | | 0.8.0 | |
+| MR Remote access | 3 | | | | 0.7.0 | Added after M4 ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)); starts with S-7 |
+| M5 Operations | 4 | | | | 0.8.0 | |
+| M6 Packaging & updates | 4 | | | | 0.9.0 | |
 | M7 Hardening | 4 + soak | | | | 1.0.0 | |
 
 ---

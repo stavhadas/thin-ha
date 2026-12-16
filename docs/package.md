@@ -54,6 +54,10 @@ z2m/
   index.js
   dist/ …                      # Zigbee2MQTT, unmodified upstream release
   node_modules/ …              # production deps only (pnpm install, build, prune --prod), arm64 native addons built in CI
+tailscale/
+  tailscaled                   # Tailscale daemon, unmodified upstream static linux/arm64 build; runs only while remote access is on (decision 0015)
+  tailscale                    # its CLI, used by the core's `remote` component
+  LICENSE                      # BSD-3-Clause
 systemd/
   thin-ha.service              # main service (arch.md §3.2)
   thin-ha-update@.service      # oneshot, root: extract + symlink switch + rollback (arch.md §8.6)
@@ -260,6 +264,7 @@ Runs in CI (GitHub Actions) on a **signed tag** `vX.Y.Z[-pre]`. Builds from unta
 | 4. Fetch the Node.js arm64 binary at the pinned version; check the upstream SHASUMS signature | arm64 | `node/` |
 | 5. Fetch Z2M at the pinned tag; with the pnpm version from its `packageManager` field: `pnpm install --frozen-lockfile`, `pnpm run build`, `pnpm prune --prod`, with `node-linker=hoisted` so `node_modules` has no symlinks (§3) (native addons build for arm64; [decision 0004](decisions/0004-spike-platform-findings.md)). Keep `dist/.hash` and leave out `.git`: Z2M then reads its commit as "unknown" and doesn't try to rebuild itself on the Pi. Script: `packaging/build-runtime.sh` | **arm64** | `z2m/` |
 | 6. Prune: remove docs, tests, source maps, `.d.ts` files and unneeded native build leftovers from `node_modules` | arm64 | smaller `z2m/` |
+| 6a. Fetch the Tailscale static arm64 tarball at the pinned version; check its pinned SHA-256 ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)) | any | `tailscale/` |
 | 7. Assemble the tree, write `RELEASE_NOTES.md`, `THIRD_PARTY.md`, `LICENSES/` | any | staging tree |
 | 8. Generate `manifest.json` (hash every file) | any | manifest |
 | 9. Create the tarball reproducibly: entries sorted by name, `uid/gid=0`, `uname/gname=""`, mtime = `SOURCE_DATE_EPOCH` (the tag's commit time), `gzip -n` | any | `.tar.gz` |

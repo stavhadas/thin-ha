@@ -12,7 +12,7 @@ This document describes how thin-HA v1 is built: its processes, components, data
 
 ## 1. Overview & drivers
 
-thin-HA is **one Go service** (the *core*) plus **one helper process** (Zigbee2MQTT, *Z2M*) on a Raspberry Pi. The core owns everything the user sees: the UI, the API, users, areas, entities, automations, scenes, history, backups and updates. Z2M handles the Zigbee radio only, and the core talks to it over an MQTT broker that runs inside the core.
+thin-HA is **one Go service** (the *core*) plus **one helper process** (Zigbee2MQTT, *Z2M*) on a Raspberry Pi. The core owns everything the user sees: the UI, the API, users, areas, entities, automations, scenes, history, backups and updates. Z2M handles the Zigbee radio only, and the core talks to it over an MQTT broker that runs inside the core. While the user has remote access turned on, the core also runs `tailscaled` (§2, [decision 0015](decisions/0015-remote-access-tailscale-funnel.md)).
 
 Architecture drivers, in priority order:
 
@@ -44,6 +44,7 @@ Architecture drivers, in priority order:
      · NTP (OS)                           │  └──────────────┬────────────────┘  │
      · update check (can be disabled)     │                 │ USB serial        │
      · Sensibo API (only with a key)      │                 │                   │
+     · Tailscale (only with remote on) ◄─►│  tailscaled     │ (→ core :8443)    │
                                           └─────────────────┼───────────────────┘
                                                   ┌─────────▼─────────┐
                                                   │ Zigbee coordinator│
@@ -52,8 +53,15 @@ Architecture drivers, in priority order:
                                          bulbs · plugs · sensors · remotes · TRVs
 ```
 
-- No inbound connections from the internet. Remote access is outside the system (Tailscale or WireGuard, NFR-12).
-- The only outbound traffic is NTP, the optional update check (NFR-11, G-18) and, only while a Sensibo API key is set, HTTPS to `home.sensibo.com` ([decision 0014](decisions/0014-sensibo-cloud-adapter.md)). The Sensibo adapter follows no redirects and reaches no other host; it is exempt from G-18.
+- **Remote access** (FR-73, off by default; [decision 0015](decisions/0015-remote-access-tailscale-funnel.md)):
+  - The only path from the internet is through `tailscaled`, which runs only while remote access is on.
+  - tailscaled connects out to Tailscale. In mode `public`, Tailscale Funnel passes the encrypted stream from `https://<hub>.<tailnet>.ts.net` to the Pi, where tailscaled ends TLS. In mode `tailnet`, only the user's own tailnet devices can connect.
+  - In both modes tailscaled proxies to the core's **remote listener on `127.0.0.1:8443`**, which applies the remote policy (§10, FR-67).
+  - Nothing listens on a public port, and the router needs no change.
+- The only outbound traffic is:
+  - NTP and the optional update check (NFR-11, G-18);
+  - HTTPS to `home.sensibo.com`, only while a Sensibo API key is set ([decision 0014](decisions/0014-sensibo-cloud-adapter.md)). The Sensibo adapter follows no redirects and reaches no other host; it is exempt from G-18;
+  - Tailscale's control plane and relays, only while remote access is on, with tailscaled's log upload turned off. Remote access is exempt from G-18.
 
 ---
 
@@ -64,6 +72,7 @@ Architecture drivers, in priority order:
 |---|---|---|---|
 | `thin-ha serve` (core) | systemd `thin-ha.service` | user `thinha` | `Type=notify`, `WatchdogSec=30s`, `Restart=always`, `RestartSec=2s` |
 | `node z2m/index.js` (Z2M) | the core's `supervisor` component | user `thinha` (inherited) | Child process; `Pdeathsig=SIGTERM`, so it dies with the core; stdout/stderr piped to the core |
+| `tailscaled` (only while remote access is on) | the core's `remote` component | user `thinha` (inherited) | Child process like Z2M; `--tun=userspace-networking` (no root, no TUN device, no extra capability), `--no-logs-no-support`, state in `/var/lib/thin-ha/tailscale/`, socket in the core's runtime dir; stdout/stderr piped to a RAM ring buffer ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)) |
 
 Why the core supervises Z2M instead of a second systemd unit:
 - The core writes Z2M's configuration before each start (§5.3). The settings exist in one place.
@@ -106,6 +115,7 @@ AmbientCapabilities=CAP_NET_BIND_SERVICE   # to bind :443/:80
   z2m/                               # Z2M data dir: configuration.yaml (generated),
                                      #   database.db, coordinator_backup.json, state.json
   tls/cert.pem key.pem
+  tailscale/                         # tailscaled state (node key, ts.net cert); only once remote access is used
   backups/thin-ha-<ts>.tar.gz        # scheduled + pre-update backups (keep N)
   update/                            # staging area for downloaded releases
 ```
@@ -117,6 +127,7 @@ Only `/var/lib/thin-ha` is writable by the service (G-07, NFR-06). At most 2 rel
 | 443 | 0.0.0.0 | HTTPS: UI, REST, WebSocket |
 | 80 | 0.0.0.0 | Redirects to 443 (can be turned off; also serves the UI over plain HTTP if the user explicitly allows it) |
 | 1883 (configurable) | **127.0.0.1** | Embedded MQTT broker, only for Z2M |
+| 8443 (configurable) | **127.0.0.1** | Remote listener: plain HTTP, only for tailscaled, served with the remote policy (§10). Open only while remote access is on |
 
 ---
 
@@ -147,8 +158,8 @@ Only `/var/lib/thin-ha` is writable by the service (G-07, NFR-06). At most 2 rel
 | Package | Responsibility | Key requirements |
 |---|---|---|
 | `cmd/thin-ha` | Entry point, subcommands, wiring, startup order | G-04 |
-| `internal/httpapi` | REST routes `/api/v1/*`, WebSocket `/api/v1/ws`, static UI, `/health` | FR-100–102, FR-23 |
-| `internal/auth` | Users, roles, sessions, API tokens, login rate limiting, CSRF checks | FR-60–65 |
+| `internal/httpapi` | REST routes `/api/v1/*`, WebSocket `/api/v1/ws`, static UI, `/health`. Two listeners on one router: LAN (`:443`) and remote (`127.0.0.1:8443`); each request carries which one it came in on, so `service` and `auth` can apply the remote policy (§10) | FR-100–102, FR-23, FR-67 |
+| `internal/auth` | Users, roles, sessions, API tokens, login rate limiting, CSRF checks; the remote login limits and session origin (FR-67) | FR-60–65, FR-67 |
 | `internal/service` | Use cases called by the API (pair, rename, run automation, …). Checks permissions. Also scenes (capture, apply), toggle and timer helpers (they appear as normal entities) and the notification inbox ([decision 0012](decisions/0012-scenes-helpers-inbox-in-service.md)) | FR-26, FR-40–42 |
 | `internal/registry` | Areas, devices, entities (create/update/delete, naming, area assignment, visibility) | FR-04, FR-10–12 |
 | `internal/state` | In-memory current state of all entities; **event bus** (in-process pub/sub) | FR-23, G-05, G-06 |
@@ -157,7 +168,8 @@ Only `/var/lib/thin-ha` is writable by the service (G-07, NFR-06). At most 2 rel
 | `internal/adapter/yeelight` | Yeelight LAN protocol: discovery on 239.255.255.250:1982, one TCP connection per device with a heartbeat, `props` pushes → entity states, light commands → method calls under the device's rate limit ([decision 0013](decisions/0013-yeelight-local-adapter.md)) | — (named exception) |
 | `internal/adapter/sensibo` | Sensibo cloud API v2 over HTTPS: one poll of every pod a minute, AC state → `climate`, readings → `sensor`, display light → `switch`; commands to one pod merged for a second into one state; waits on HTTP 429 as told; the API key comes from the core ([decision 0014](decisions/0014-sensibo-cloud-adapter.md)) | — (named exception) |
 | `internal/broker` | Embedded mochi-mqtt broker: localhost listener, auth hook, inline client | AC-01 |
-| `internal/supervisor` | Writes the Z2M config, starts, stops and restarts Z2M, captures its logs, monitors it | G-09, NFR-05 |
+| `internal/supervisor` | Writes the Z2M config, starts, stops and restarts Z2M, captures its logs, monitors it. Its child-process restart and backoff logic is also used by `remote` | G-09, NFR-05 |
+| `internal/remote` | Remote access: starts and stops `tailscaled` while remote access is on, drives it through the bundled `tailscale` CLI (`status --json`, `serve`, `funnel`, login), publishes its status (`off`, `starting`, `needs_login`, `needs_funnel_approval`, `online`, `unreachable`) on the bus, renders the setup QR code ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)) | FR-73 |
 | `internal/rules` | Automation, scene and helper documents: strict decoding into typed structs, schema and server checks (no runtime JSON-Schema library) | FR-30, FR-40–42 |
 | `internal/automation` | The engine: trigger index, time and sun jobs, condition evaluator, action runner, run modes, loop protection, delays and waits saved across restarts, traces. Documents are parsed and checked by `internal/rules` | FR-30–36 |
 | `internal/link` | Linked devices: keeps link members in the same on/off state and brightness, toggles them on a button press (rule-format §11) | FR-30 |
@@ -171,9 +183,10 @@ Only `/var/lib/thin-ha` is writable by the service (G-07, NFR-06). At most 2 rel
 
 ### 4.2 Dependency rules
 1. **Only `internal/adapter/z2m` knows about Z2M** (its topic names and payload formats), **only `internal/adapter/yeelight` knows the Yeelight protocol** and **only `internal/adapter/sensibo` knows Sensibo's API**. Everything else uses `internal/adapter` types. A CI import-lint check enforces this (AC-04). The fakes (`sim/yeelight`, `sim/sensibo`) are imported only by their adapter's tests, the test kit and the `-sim` wiring.
-2. `httpapi` calls `service` only. It never calls `store` directly.
-3. `store` imports no other internal package.
-4. Packages talk through the `state` event bus or direct calls. No package imports itself in a cycle (enforced by the Go compiler).
+2. **Only `internal/remote` knows Tailscale** (its CLI, flags and status format). Only `service`, the wiring in `cmd/thin-ha` and `internal/testkit` import it. depguard enforces this like rule 1.
+3. `httpapi` calls `service` only. It never calls `store` directly.
+4. `store` imports no other internal package.
+5. Packages talk through the `state` event bus or direct calls. No package imports itself in a cycle (enforced by the Go compiler).
 
 ---
 
@@ -289,8 +302,8 @@ Each time `bridge/devices` arrives (always on connect, because it is retained):
 | `schema_version` | `version`, `applied_at` | AC-05 |
 | `settings` | `key`, `value` (JSON) | Location, timezone, units, retention, backup schedule, Zigbee network identity, broker credentials |
 | `users` | `id`, `username`, `pw_hash`, `role` (`admin`/`user`), `created_at` | FR-60, FR-61 |
-| `sessions` | `id_hash`, `user_id`, `created_at`, `last_seen`, `user_agent`, `ip` | FR-62 |
-| `api_tokens` | `id`, `token_hash`, `user_id`, `name`, `created_at`, `last_used` | FR-63 |
+| `sessions` | `id_hash`, `user_id`, `created_at`, `last_seen`, `user_agent`, `ip`, `origin` (`lan`/`remote`, MR) | FR-62, FR-67 |
+| `api_tokens` | `id`, `token_hash`, `user_id`, `name`, `created_at`, `last_used`, `remote_allowed` (MR) | FR-63, FR-67 |
 | `areas` | `id`, `name`, `sort` | |
 | `devices` | `id` (IEEE), `adapter`, `name`, `area_id`, `manufacturer`, `model`, `firmware`, `power_source`, `status` (`interviewing`/`ready`/`unsupported`/`removed`) | Matches the API's `Device` |
 | `entities` | `id` (entity ID), `device_id`, `domain`, `property`, `name`, `area_id` (NULL = the device's area), `icon`, `hidden`, `favorite`, `device_class`, `capabilities` (JSON) | Matches the API's `Entity` |
@@ -418,14 +431,14 @@ Only real changes are published as `StateChanged`. Repeated identical reports up
 **Backup** (manual, scheduled, or before an update):
 1. Ask Z2M for a network backup (`bridge/request/backup`) → zip of its data dir, including `coordinator_backup.json`.
 2. `VACUUM INTO` a snapshot of the SQLite database (consistent, online). If the user chose to exclude history, the history tables are emptied in the snapshot.
-3. Write `thin-ha-<ts>.tar.gz` with `manifest.json` (thin-HA version, schema version, Z2M version, coordinator family, created at, sha256 of each part), `db.sqlite`, `z2m.zip`, `tls/` (optional).
+3. Write `thin-ha-<ts>.tar.gz` with `manifest.json` (thin-HA version, schema version, Z2M version, coordinator family, created at, sha256 of each part), `db.sqlite`, `z2m.zip`, `tls/` (optional), `tailscale/` (only if remote access was ever used; [decision 0015](decisions/0015-remote-access-tailscale-funnel.md)).
 4. Keep the last N (FR-82). The user can download it from the UI.
 
 **Restore** (from the onboarding wizard or settings):
 1. Upload → check the manifest and hashes → refuse it if the backup's schema version is newer than the running version.
 2. Stop the automation engine and stop Z2M (supervisor).
 3. Replace the DB with the snapshot. Migrations bring it up to the current schema.
-4. Replace the Z2M data dir with the backed-up one. Regenerate the config from the restored `settings` (network key and PAN IDs come from the backup).
+4. Replace the Z2M data dir with the backed-up one. Regenerate the config from the restored `settings` (network key and PAN IDs come from the backup). If the backup has `tailscale/`, stop tailscaled and replace its state dir, so the hub keeps its remote URL.
 5. Start Z2M. With a coordinator of the same family, zigbee-herdsman restores the network from `coordinator_backup.json`, so devices keep working without re-pairing (spike S-3).
 6. Restart the core process (systemd brings it back) so everything starts in a clean state.
 
@@ -490,8 +503,9 @@ On SIGTERM (normal stop or update), the recorder flushes before exiting. On a po
 | Authorization | Role check in `service` (not in handlers), so the REST and WS paths can't differ (FR-61) |
 | Process | Non-root `thinha` user; systemd sandboxing (§3.2); access only to serial devices; writes only to `/var/lib/thin-ha` |
 | Updates | Signed releases (ed25519); privileged install steps limited to one oneshot unit |
-| Secrets | Broker credentials, the Zigbee network key and the Sensibo API key live in `settings` (in the DB and in backups); never logged, and the API never returns the Sensibo key; backup encryption in v1.x (FR-83) |
+| Secrets | Broker credentials, the Zigbee network key and the Sensibo API key live in `settings` (in the DB and in backups); never logged, and the API never returns the Sensibo key; backup encryption in v1.x (FR-83). The tailscale state dir (node key) is in backups too, so a restored hub keeps its remote URL; the old Pi must be off before the restored one starts |
 | Z2M | Never exposed: frontend disabled, no LAN-facing listeners |
+| Remote access (FR-67, FR-73; [decision 0015](decisions/0015-remote-access-tailscale-funnel.md)) | Off by default; can't be turned on before onboarding is done. Reaches the core only through tailscaled, on a loopback listener; a request is remote **because of the listener it arrived on**, never because of a header. Remote policy, checked in `service`/`auth`: only the hub's `ts.net` host name (also added to the CSRF origin list); onboarding never served; a per-account lockout (10 failures / 5 min, then 15 min) and a global remote login limit on top of FR-65, which never lock LAN logins; FR-65's per-IP limit uses tailscaled's forwarded client address only if spike S-7 shows it can be trusted; sessions marked `remote`, 7-day idle expiry; API tokens LAN-only unless marked `remote_allowed`; a system notification for each new remote login; the setting `remote.allow_admin` (on by default) gives remote admin sessions the user role when off. The G-19 endpoint scan runs against both listeners. TOTP stays optional (FR-66, v1.x) |
 
 ---
 
@@ -501,6 +515,9 @@ On SIGTERM (normal stop or update), the recorder flushes before exiting. On a po
 |---|---|---|---|
 | Core panics or hangs | Process exit / missed systemd watchdog ping (30 s) | systemd restarts (`Restart=always`), Z2M is killed with it and restarted by the new core | ≤ 45 s |
 | Sensibo unreachable (internet or Sensibo down) | Two polls in a row fail | Sensibo adapter `Degraded` (`cloud_unreachable`), its ACs unavailable; nothing else affected; polling goes on every 60 s and recovers by itself | next poll after it returns |
+| tailscaled crashes (remote access on) | Child process exit | `remote` restarts it with the supervisor's backoff; remote status `unreachable` meanwhile; LAN UI, API and automations unaffected | ≤ 30 s typical |
+| Internet or Tailscale down (remote access on) | `tailscale status --json` reports no control connection | Remote status `unreachable`; nothing else affected; tailscaled reconnects by itself (exempt from G-18) | measured in S-7 |
+| Tailscale login expired or Funnel not allowed | `tailscale status --json` | Remote status `needs_login` or `needs_funnel_approval`, system notification with what to do; LAN unaffected | user action |
 | Z2M crashes | Child process exit | supervisor restarts it with backoff (2 → 15 s cap); after 5 failures in 10 min → adapter `Degraded`, UI banner, keep retrying every 60 s | ≤ 30 s typical |
 | Z2M stuck (alive, unresponsive) | No reply to a `bridge/request/health_check` probe every 60 s (2 misses) | supervisor kills and restarts it | ≤ 3 min |
 | Coordinator unplugged | Z2M exits / bridge offline | §8.7 | ≤ 60 s after replug |
@@ -517,7 +534,7 @@ On SIGTERM (normal stop or update), the recorder flushes before exiting. On a po
 ## 12. Observability (NFR-07)
 
 - **`GET /health`** (no auth): `{"status":"ok|degraded|down","version":"1.0.0","uptime_s":…}`. Used by the update health check.
-- **System health page** (admin): version, uptime, CPU, RSS of the core and Z2M (from `/proc`), disk usage and bytes written today (from `/proc/<pid>/io`, so users can check G-07 themselves), coordinator type, firmware and channel, device counts (online/offline), clock status, last backup.
+- **System health page** (admin): version, uptime, CPU, RSS of the core, Z2M and tailscaled when it runs (from `/proc`), remote access status, disk usage and bytes written today (from `/proc/<pid>/io`, so users can check G-07 themselves), coordinator type, firmware and channel, device counts (online/offline), clock status, last backup.
 - **Logs:** two ring buffers (core, Z2M), filtered by level and downloadable (FR-53).
 - **Diagnostics bundle** (v1.x): logs + health snapshot + redacted settings.
 
@@ -533,8 +550,9 @@ On SIGTERM (normal stop or update), the recorder flushes before exiting. On a po
 | FR-30–36 (automations) | `automation`, `scheduler`, `service` |
 | FR-40–42 (scenes, helpers) | `service`, `rules`, `scheduler` |
 | FR-50–53 (history, logs) | `history`, `system` |
-| FR-60–65 (users, security) | `auth`, `httpapi`, `service` |
+| FR-60–65, FR-67 (users, security, remote policy) | `auth`, `httpapi`, `service` |
 | FR-70–72 (setup) | `system`, `supervisor` (coordinator detection), OS avahi |
+| FR-73 (remote access) | `remote`, `service`, `httpapi` (remote listener), `supervisor` (process helpers) |
 | FR-80–82 (backup) | `backup`, `store`, `adapter/z2m` |
 | FR-90–93 (updates) | `update`, systemd helper units (§16, [package.md](package.md)) |
 | FR-100–102 (API) | `httpapi`, `api/openapi.yaml` |
@@ -543,7 +561,7 @@ On SIGTERM (normal stop or update), the recorder flushes before exiting. On a po
 | NFR-06 | `auth`, `httpapi`, systemd sandbox (§10) |
 | NFR-07 | `system`, `/health` (§12) |
 | NFR-08 | `system`, `scheduler` |
-| AC-01 | §3.1 (core + Z2M only) |
+| AC-01 | §3.1 (core + Z2M, plus tailscaled only while remote access is on, [decision 0015](decisions/0015-remote-access-tailscale-funnel.md)) |
 | AC-02 | §3, stack.md §2.10 (no containers) |
 | AC-03 | `store` (SQLite) |
 | AC-04 | `adapter` interface, import-lint rule (§4.2) |
@@ -572,7 +590,7 @@ thin-ha/
   internal/
     adapter/  adapter/z2m/  adapter/yeelight/  adapter/sensibo/
     auth/ automation/ backup/ broker/ history/ httpapi/ link/
-    registry/ rules/ scheduler/ service/ state/ store/
+    registry/ remote/ rules/ scheduler/ service/ state/ store/
     supervisor/ system/ update/ web/
   api/openapi.yaml          # public API contract
   migrations/               # numbered SQL files (embedded)

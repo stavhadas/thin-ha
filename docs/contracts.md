@@ -260,8 +260,10 @@ Tools such as `oasdiff`, the OpenAPI validator and the JSON Schema validator are
 | FR-63 tokens | `listTokens`, `createToken`, `revokeToken` |
 | FR-64 HTTPS | `getTls`, `uploadTls`, `resetTls`; `Settings.network.http_enabled` |
 | FR-65 rate limit | `login` → `429 rate_limited` |
+| FR-67 remote policy | Planned for MR, added to `api/openapi.yaml` when MR starts: `Session.origin` (`lan` \| `remote`), `Token.remote_allowed`, `Settings.remote.allow_admin` ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)) |
 | FR-70 onboarding | `getOnboarding`, `onboardingCreateAdmin`, `onboardingSetLocation`, `onboardingComplete` |
 | FR-72 settings | `getSettings`, `updateSettings` |
+| FR-73 remote access | Planned for MR, added to `api/openapi.yaml` when MR starts: `getRemote` (status, mode, URL, login URL), `updateRemote` (`mode`: `off` \| `public` \| `tailnet`), `logoutRemote`; WS topic `remote` |
 | FR-80 backup | `createBackup`, `listBackups`, `downloadBackup`, `deleteBackup` |
 | FR-81 restore | `restoreBackup` |
 | FR-82 scheduled backups | `Settings.backup` |
