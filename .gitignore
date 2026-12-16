@@ -28,3 +28,6 @@ node_modules/
 /spikes/s5-yeelight/s5
 /spikes/s5-*.json
 /spikes/s5-yeelight/*.json
+/spikes/s6-sensibo/*.json
+/spikes/s6-sensibo/s6
+/spikes/s6-sensibo/s6.exe
