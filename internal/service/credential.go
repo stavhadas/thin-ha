@@ -50,6 +50,9 @@ func (s *Service) credentialed(name string) (adapter.Credentialed, *Error) {
 // SetAdapterCredential checks a credential with the adapter's service and
 // stores it. The credential is never logged or returned.
 func (s *Service) SetAdapterCredential(ctx context.Context, name, secret string) error {
+	if err := requireAdmin(ctx); err != nil {
+		return err
+	}
 	c, e := s.credentialed(name)
 	if e != nil {
 		return e
@@ -78,6 +81,9 @@ func (s *Service) SetAdapterCredential(ctx context.Context, name, secret string)
 // RemoveAdapterCredential forgets an adapter's credential; its devices go
 // unavailable until a new one is set.
 func (s *Service) RemoveAdapterCredential(ctx context.Context, name string) error {
+	if err := requireAdmin(ctx); err != nil {
+		return err
+	}
 	c, e := s.credentialed(name)
 	if e != nil {
 		return e

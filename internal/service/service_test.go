@@ -117,7 +117,7 @@ type rig struct {
 // start runs a service over the rig's Zigbee fake and any extra adapters.
 func start(t *testing.T, extra ...*fakeAdapter) *rig {
 	t.Helper()
-	ctx := context.Background()
+	ctx := WithSystem(context.Background())
 	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "s.db"), migrations.FS)
 	if err != nil {
 		t.Fatal(err)
@@ -284,7 +284,7 @@ func TestPairingEvents(t *testing.T) {
 
 func TestPermitJoin(t *testing.T) {
 	r := start(t)
-	ctx := context.Background()
+	ctx := WithSystem(context.Background())
 	until, err := r.svc.PermitJoin(ctx, 120)
 	if err != nil || !until.Equal(epoch.Add(2*time.Minute)) {
 		t.Fatalf("permit = %v, %v", until, err)
@@ -292,13 +292,13 @@ func TestPermitJoin(t *testing.T) {
 	if _, err := r.svc.PermitJoin(ctx, 0); CodeOf(err) != CodeValidation {
 		t.Fatalf("0 s = %v", err)
 	}
-	if _, err := r.svc.PermitJoin(WithRole(ctx, RoleUser), 10); CodeOf(err) != CodeForbidden {
+	if _, err := r.svc.PermitJoin(WithPrincipal(ctx, Principal{Role: RoleUser}), 10); CodeOf(err) != CodeForbidden {
 		t.Fatalf("user = %v", err)
 	}
 	if err := r.svc.StopPermitJoin(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.svc.StopPermitJoin(WithRole(ctx, RoleUser)); CodeOf(err) != CodeForbidden {
+	if err := r.svc.StopPermitJoin(WithPrincipal(ctx, Principal{Role: RoleUser})); CodeOf(err) != CodeForbidden {
 		t.Fatal("user stopped pairing")
 	}
 	r.ad.set(func(f *fakeAdapter) { f.err = adapter.ErrTimeout })
@@ -331,7 +331,7 @@ func TestPermitJoin(t *testing.T) {
 		t.Fatalf("subscribe = %v %v", ignored, err)
 	}
 	sub.Close()
-	if _, _, err := r.svc.SubscribeEvents(WithRole(ctx, RoleUser), 10, []string{"zigbee"}); CodeOf(err) != CodeForbidden {
+	if _, _, err := r.svc.SubscribeEvents(WithPrincipal(ctx, Principal{Role: RoleUser}), 10, []string{"zigbee"}); CodeOf(err) != CodeForbidden {
 		t.Fatalf("user zigbee = %v", err)
 	}
 }
@@ -339,7 +339,7 @@ func TestPermitJoin(t *testing.T) {
 func TestCommands(t *testing.T) {
 	r := start(t)
 	r.until(t, EventEntityAdded, func(ev state.Event) bool { return ev.EntityID == swR }) // the last one
-	ctx := context.Background()
+	ctx := WithSystem(context.Background())
 
 	acc, err := r.svc.Command(ctx, light, "turn_on", map[string]any{"brightness_pct": 40.0, "color_temp_kelvin": 9000.0, "transition": 1.0})
 	if err != nil || !slices.Equal(acc.Notes, []string{"color_temp_kelvin clamped to 6536"}) || !acc.At.Equal(epoch) {

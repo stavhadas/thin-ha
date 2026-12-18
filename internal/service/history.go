@@ -208,8 +208,14 @@ func (s *Service) message(e LogbookEntry) string {
 		return entity + " was pressed"
 	case "command":
 		msg := fmt.Sprintf("%v sent to %s", e.Data["command"], entity)
-		if src, _ := e.Data["source"].(map[string]any); src["kind"] == "automation" {
-			msg += fmt.Sprintf(" by automation %v", src["id"])
+		src, _ := e.Data["source"].(map[string]any)
+		switch id, _ := src["id"].(string); src["kind"] {
+		case "automation":
+			msg += " by automation " + id
+		case "user":
+			if u, ok := s.user(id); ok {
+				msg += " by " + u.DisplayName
+			}
 		}
 		return msg
 	case "device_joined":

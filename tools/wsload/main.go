@@ -32,6 +32,7 @@ func main() {
 	clients := flag.Int("clients", 5, "clients")
 	duration := flag.Duration("duration", time.Minute, "how long to run")
 	entity := flag.String("entity", "", "entity client 0 toggles every 2 s; empty: none")
+	token := flag.String("token", "", "API token the clients log in with")
 	flag.Parse()
 
 	ctx, cancel := context.WithTimeout(context.Background(), *duration)
@@ -55,7 +56,13 @@ func main() {
 			}
 			defer func() { _ = conn.CloseNow() }()
 			conn.SetReadLimit(16 << 20)
-			if err := wsjson.Write(ctx, conn, map[string]any{"id": 1, "type": "subscribe_states"}); err != nil {
+			if *token != "" {
+				if err := wsjson.Write(ctx, conn, map[string]any{"id": 1, "type": "auth", "token": *token}); err != nil {
+					problem("client %d: %v", i, err)
+					return
+				}
+			}
+			if err := wsjson.Write(ctx, conn, map[string]any{"id": 2, "type": "subscribe_states"}); err != nil {
 				problem("client %d: %v", i, err)
 				return
 			}

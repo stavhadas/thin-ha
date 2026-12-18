@@ -34,7 +34,7 @@ func (f *fakeHistory) Logbook(_ context.Context, q store.LogbookQuery) ([]store.
 
 func TestHistoryQuery(t *testing.T) {
 	r := start(t)
-	ctx := context.Background()
+	ctx := WithSystem(context.Background())
 	if _, _, err := r.svc.History(ctx, HistoryQuery{}); CodeOf(err) != CodeInternal {
 		t.Fatalf("no reader: %v", err)
 	}
@@ -90,7 +90,7 @@ func TestHistoryQuery(t *testing.T) {
 
 func TestLogbookMessages(t *testing.T) {
 	r := start(t)
-	ctx := context.Background()
+	ctx := WithSystem(context.Background())
 	ev := func(kind, entity, device, data string) store.HistoryEvent {
 		return store.HistoryEvent{ID: 9, At: epoch, Kind: kind, EntityID: entity, DeviceID: device, Data: json.RawMessage(data)}
 	}

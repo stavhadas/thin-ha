@@ -7,7 +7,8 @@ import "context"
 const EventCommand = "command"
 
 // Source is who sent a command: kind "user" (the API or UI) or
-// "automation" with the automation's name in ID.
+// "automation" with the automation's name in ID. A user's ID is their user
+// ID.
 type Source struct {
 	Kind string `json:"kind"`
 	ID   string `json:"id,omitempty"`

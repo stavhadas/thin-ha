@@ -241,7 +241,7 @@ func (e *Engine) loopyLocked(id string, now time.Time) bool {
 // disableAsync turns an automation off and tells the user (§6.3). It runs
 // outside e.mu: the service asks the engine whether it is running.
 func (e *Engine) disableAsync(a *auto) {
-	ctx := service.WithSource(e.bg, service.Source{Kind: "automation", ID: a.id})
+	ctx := service.WithSource(service.WithSystem(e.bg), service.Source{Kind: "automation", ID: a.id})
 	e.opts.Logger.Warn("automation disabled by loop protection", "automation", a.doc.Name)
 	e.wg.Go(func() {
 		if _, err := e.opts.Service.SetAutomationEnabled(ctx, a.id, false); err != nil {

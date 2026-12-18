@@ -4,6 +4,7 @@
 // API on an httptest server and a fake clock. It is wired like
 // cmd/thin-ha, minus the supervisor (the simulator stands in for Z2M).
 //
+// Requests are sent as the admin "admin" unless a test says otherwise.
 // Every response read through Do is validated against api/openapi.yaml
 // (CT-4).
 package testkit
@@ -25,6 +26,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/adapter/sensibo"
 	"github.com/stavhadas/thin-ha/internal/adapter/yeelight"
 	"github.com/stavhadas/thin-ha/internal/adapter/z2m"
+	"github.com/stavhadas/thin-ha/internal/auth"
 	"github.com/stavhadas/thin-ha/internal/automation"
 	"github.com/stavhadas/thin-ha/internal/broker"
 	"github.com/stavhadas/thin-ha/internal/clock"
@@ -57,6 +59,12 @@ type Message struct {
 // SensiboKey is the API key the fake Sensibo API accepts.
 const SensiboKey = "kit-sensibo-key"
 
+// Password is the password of the kit's admin, whose username is "admin".
+const Password = "testkit password"
+
+// cheapHash keeps logins fast in tests.
+var cheapHash = auth.Params{Time: 1, MemoryKiB: 64, Threads: 1}
+
 // Kit is one running core. All of it is stopped by t.Cleanup.
 type Kit struct {
 	t       testing.TB
@@ -81,6 +89,12 @@ type Kit struct {
 	// drops traces when nobody reads them).
 	Automations *automation.Engine
 	Traces      chan automation.Trace
+
+	// Cookie is the admin's session cookie, sent with every request; ""
+	// before onboarding (StartFresh).
+	Cookie string
+	// Auth manages the users, sessions and tokens.
+	Auth *auth.Manager
 
 	settingsMu      sync.Mutex
 	settingsChanged []string
@@ -110,6 +124,22 @@ func Start(t testing.TB) *Kit {
 
 // StartScenario starts a core simulating a built-in scenario.
 func StartScenario(t testing.TB, scenario string) *Kit {
+	t.Helper()
+	k := StartFresh(t, scenario)
+	secret, u, err := k.Auth.CreateFirstAdmin(context.Background(), auth.NewUser{Username: "admin", Password: Password}, auth.Client{IP: "127.0.0.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	k.Cookie = secret
+	if err := k.Service.CompleteOnboarding(service.WithPrincipal(context.Background(), service.Principal{UserID: u.ID, Role: u.Role})); err != nil {
+		t.Fatal(err)
+	}
+	return k
+}
+
+// StartFresh is StartScenario without the admin: a new hub, before
+// onboarding.
+func StartFresh(t testing.TB, scenario string) *Kit {
 	t.Helper()
 	k := &Kit{t: t, Clock: clock.NewFake(Epoch)}
 	c, err := LoadContract()
@@ -178,9 +208,12 @@ func StartScenario(t testing.TB, scenario string) *Kit {
 		k.Sensibo = sensibo.New(sensibo.Options{Clock: k.Clock, BaseURL: k.SensiboAPI.BaseURL()})
 		more = append(more, k.Sensibo)
 	}
+	if k.Auth, err = auth.New(ctx, auth.Options{Store: db, Clock: k.Clock, Params: cheapHash}); err != nil {
+		t.Fatal(err)
+	}
 	states := state.New(k.Clock, state.NewBus())
 	k.Service = service.New(service.Options{Registry: reg, States: states, Adapter: k.Adapter, Adapters: more, Clock: k.Clock,
-		Settings: settings, History: db, DB: db, FlushHistory: func(ctx context.Context) { k.History.Flush(ctx) }})
+		Settings: settings, History: db, DB: db, Auth: k.Auth, FlushHistory: func(ctx context.Context) { k.History.Flush(ctx) }})
 	if err := k.Service.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -255,8 +288,15 @@ func (k *Kit) Do(method, path, body string) (int, []byte) {
 	return code, out
 }
 
-// DoWith is Do with extra request headers; it also returns the response
-// headers.
+// SessionCookie is the session cookie's name over plain HTTP, which the
+// kit serves.
+const SessionCookie = "thinha_session_http"
+
+// Anonymous are the DoWith headers of a request without a login.
+var Anonymous = map[string]string{"Cookie": "", "Origin": ""}
+
+// DoWith is Do with extra request headers, where "" removes one the kit
+// sends by itself; it also returns the response headers.
 func (k *Kit) DoWith(method, path, body string, header map[string]string) (int, []byte, http.Header) {
 	k.t.Helper()
 	var rd io.Reader
@@ -267,7 +307,13 @@ func (k *Kit) DoWith(method, path, body string, header map[string]string) (int, 
 	if err != nil {
 		k.t.Fatal(err)
 	}
+	req.Header.Set("Cookie", SessionCookie+"="+k.Cookie)
+	req.Header.Set("Origin", k.URL)
 	for name, v := range header {
+		if v == "" {
+			req.Header.Del(name)
+			continue
+		}
 		req.Header.Set(name, v)
 	}
 	if body != "" {

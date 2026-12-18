@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -414,7 +415,11 @@ var problems = map[string]struct {
 	title  string
 }{
 	service.CodeValidation:          {http.StatusBadRequest, "Validation failed"},
+	service.CodeUnauthenticated:     {http.StatusUnauthorized, "Not logged in"},
 	service.CodeForbidden:           {http.StatusForbidden, "Forbidden"},
+	service.CodeOnboardingCompleted: {http.StatusForbidden, "Onboarding is done"},
+	service.CodeLastAdmin:           {http.StatusConflict, "Last admin"},
+	service.CodeUsernameTaken:       {http.StatusConflict, "Username taken"},
 	service.CodeNotFound:            {http.StatusNotFound, "Not found"},
 	service.CodeEntityNotFound:      {http.StatusNotFound, "Entity not found"},
 	service.CodeEntityUnavailable:   {http.StatusConflict, "Entity unavailable"},
@@ -453,7 +458,12 @@ func Problem(err error) (map[string]any, int) {
 func writeError(w http.ResponseWriter, err error) {
 	body, status := Problem(err)
 	if status == http.StatusTooManyRequests {
-		w.Header().Set("Retry-After", "1")
+		wait := time.Second
+		var se *service.Error
+		if errors.As(err, &se) && se.RetryAfter > 0 {
+			wait = se.RetryAfter
+		}
+		w.Header().Set("Retry-After", strconv.Itoa(int((wait+time.Second-1)/time.Second)))
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.Header().Set("Cache-Control", "no-store")

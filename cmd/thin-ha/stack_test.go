@@ -40,6 +40,7 @@ type core struct {
 	t    *testing.T
 	url  string
 	logs *syncBuffer
+	auth []*http.Cookie // the admin's session, created on first use
 }
 
 // startCore runs serve until the test ends.
@@ -66,6 +67,12 @@ func (c *core) get(path string) (int, string) {
 	if err != nil {
 		c.t.Fatal(err)
 	}
+	if c.auth == nil {
+		c.onboard()
+	}
+	for _, ck := range c.auth {
+		req.AddCookie(ck)
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		c.t.Fatal(err)
@@ -73,6 +80,25 @@ func (c *core) get(path string) (int, string) {
 	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(resp.Body)
 	return resp.StatusCode, string(b)
+}
+
+// onboard creates the first admin and keeps their session cookie.
+func (c *core) onboard() {
+	c.t.Helper()
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, c.url+"/api/v1/onboarding/admin",
+		strings.NewReader(`{"username":"ana","password":"correct horse"}`))
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated {
+		c.t.Fatalf("creating the admin = %d", resp.StatusCode)
+	}
+	c.auth = resp.Cookies()
 }
 
 // eventually polls get(path) until the body contains want.

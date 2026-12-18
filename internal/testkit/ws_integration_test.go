@@ -5,6 +5,7 @@ package testkit_test
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -21,9 +22,14 @@ type wsClient struct {
 
 func dial(t *testing.T, k *testkit.Kit) *wsClient {
 	t.Helper()
+	return dialAs(t, k, http.Header{"Cookie": {testkit.SessionCookie + "=" + k.Cookie}})
+}
+
+func dialAs(t *testing.T, k *testkit.Kit, header http.Header) *wsClient {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	c, resp, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(k.URL, "http")+"/api/v1/ws", nil)
+	c, resp, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(k.URL, "http")+"/api/v1/ws", &websocket.DialOptions{HTTPHeader: header})
 	if resp != nil && resp.Body != nil {
 		_ = resp.Body.Close()
 	}
@@ -90,7 +96,7 @@ func TestWebSocket(t *testing.T) {
 	w := dial(t, k)
 
 	hello := w.read()
-	if hello["type"] != "hello" || hello["protocol"] != 1.0 || hello["user"].(map[string]any)["id"] != "usr_local" {
+	if hello["type"] != "hello" || hello["protocol"] != 1.0 || hello["user"].(map[string]any)["role"] != "admin" {
 		t.Fatalf("hello = %v", hello)
 	}
 	w.send(`{"id":1,"type":"ping"}`)

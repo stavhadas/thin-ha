@@ -66,6 +66,7 @@ paths:
               schema: { $ref: "#/components/schemas/Me" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "429": { $ref: "#/components/responses/RateLimited" }
   /auth/logout:
     post:
@@ -328,17 +329,19 @@ paths:
       operationId: setUserPassword
       x-role: user
       summary: Change a password (own, with current password; admins any user, without)
+      description: A wrong current password is `400 validation_failed` at `/current_password`, and counts toward the login limit.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: "#/components/schemas/PasswordChange" }
       responses:
-        "204": { description: Changed. Other sessions of that user are revoked. }
+        "204": { description: Changed. Other sessions of that user are revoked; API tokens stay valid. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
 
   # ───────────────────────────── areas ─────────────────────────────
   /areas:
@@ -1873,7 +1876,7 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     Forbidden:
-      description: "`forbidden` (role too low) or `onboarding_completed`."
+      description: "`forbidden` (role too low, or a cross-site request with a session cookie) or `onboarding_completed`."
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
@@ -1883,7 +1886,7 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     Conflict:
-      description: "State conflict, e.g. `operation_in_progress`, `last_admin`, `entity_unavailable`, `slug_taken`, `device_not_responding`."
+      description: "State conflict, e.g. `operation_in_progress`, `last_admin`, `username_taken`, `entity_unavailable`, `slug_taken`, `device_not_responding`."
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
@@ -1943,7 +1946,7 @@ components:
       type: object
       required: [username, password]
       properties:
-        username: { type: string, minLength: 1, maxLength: 64 }
+        username: { type: string, minLength: 1, maxLength: 64, description: Upper and lower case are the same. }
         password: { type: string, minLength: 1, maxLength: 256 }
       additionalProperties: false
     Me:

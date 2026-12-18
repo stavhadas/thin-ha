@@ -39,8 +39,9 @@ CORE_PID=$!
 trap 'kill -TERM "$CORE_PID" 2>/dev/null; wait "$CORE_PID" 2>/dev/null; rm -rf "$CORE_DATA"' EXIT
 wait_health "$port" 10 || { emit G-22 na MB "$TARGET_RSS_MB" false; exit 1; }
 
+token=$(admin_token "$port")
 ok=true
-out=$(go run ./tools/wsload -url "ws://127.0.0.1:$port/api/v1/ws" -clients 5 -duration "${SCALE_S}s" -entity "$light") || ok=false
+out=$(go run ./tools/wsload -url "ws://127.0.0.1:$port/api/v1/ws" -clients 5 -duration "${SCALE_S}s" -entity "$light" -token "$token") || ok=false
 echo "$out" >&2
 rss_mb=$(awk '/^VmRSS:/ { printf "%.1f", $2 / 1024 }' "/proc/$CORE_PID/status")
 p95=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["command_ack_p95_ms"])' "$out")

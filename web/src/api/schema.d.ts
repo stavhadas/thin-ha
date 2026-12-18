@@ -253,7 +253,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Change a password (own, with current password; admins any user, without) */
+        /**
+         * Change a password (own, with current password; admins any user, without)
+         * @description A wrong current password is `400 validation_failed` at `/current_password`, and counts toward the login limit.
+         */
         post: operations["setUserPassword"];
         delete?: never;
         options?: never;
@@ -1162,6 +1165,7 @@ export interface components {
             }[];
         };
         LoginRequest: {
+            /** @description Upper and lower case are the same. */
             username: string;
             password: string;
         };
@@ -2167,7 +2171,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description `forbidden` (role too low) or `onboarding_completed`. */
+        /** @description `forbidden` (role too low, or a cross-site request with a session cookie) or `onboarding_completed`. */
         Forbidden: {
             headers: {
                 [name: string]: unknown;
@@ -2185,7 +2189,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description State conflict, e.g. `operation_in_progress`, `last_admin`, `entity_unavailable`, `slug_taken`, `device_not_responding`. */
+        /** @description State conflict, e.g. `operation_in_progress`, `last_admin`, `username_taken`, `entity_unavailable`, `slug_taken`, `device_not_responding`. */
         Conflict: {
             headers: {
                 [name: string]: unknown;
@@ -2292,6 +2296,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["RateLimited"];
         };
     };
@@ -2672,7 +2677,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Changed. Other sessions of that user are revoked. */
+            /** @description Changed. Other sessions of that user are revoked; API tokens stay valid. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -2683,6 +2688,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
         };
     };
     listAreas: {

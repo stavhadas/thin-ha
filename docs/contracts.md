@@ -75,7 +75,7 @@ WebSocket errors carry the same `code`, `message` and `errors[]` ([ws-protocol.m
 |---|---|---|
 | `validation_failed` | 400 | The body, a query parameter or a document is invalid. See `errors[]`. |
 | `unauthenticated` | 401 | No valid session or token |
-| `forbidden` | 403 | Authenticated, but the role is too low |
+| `forbidden` | 403 | Authenticated, but the role is too low; or a change from another site (§2.8) |
 | `onboarding_completed` | 403 | Onboarding endpoint after onboarding is done |
 | `not_found` | 404 | Generic resource not found |
 | `entity_not_found` | 404 | Entity not found (also used inside `errors[]`) |
@@ -85,6 +85,7 @@ WebSocket errors carry the same `code`, `message` and `errors[]` ([ws-protocol.m
 | `not_supported` | 409 | Valid command, but this device can't do it |
 | `device_not_responding` | 409 | The device didn't answer the leave request; remove it again with `force=true` |
 | `last_admin` | 409 | Would leave no admin |
+| `username_taken` | 409 | Another user has this username |
 | `slug_taken` | 409 | Helper slug already used |
 | `already_running` | 409 | Manual run of a `single`-mode automation that is running |
 | `version_not_installable` | 409 | Update not allowed (`min_upgrade_from`, channel, downgrade) |
@@ -109,13 +110,13 @@ Automations, scenes, areas and settings return an `ETag` header. Writes accept `
 ### 2.8 Authentication & roles
 | Mechanism | Who | How |
 |---|---|---|
-| Session cookie `thinha_session` | The UI | Set by `login` / `onboardingCreateAdmin`. `HttpOnly; Secure; SameSite=Strict`. Writes also need a same-origin `Origin` or `Sec-Fetch-Site: same-origin` header (CSRF, arch §10). |
+| Session cookie `thinha_session` | The UI | Set by `login` / `onboardingCreateAdmin`. `HttpOnly; Secure; SameSite=Strict`. Over plain HTTP, if it is turned on, the cookie is `thinha_session_http` without `Secure` ([decision 0016](decisions/0016-m4-auth-details.md)). Writes also need a same-origin `Origin` or `Sec-Fetch-Site: same-origin` header (CSRF, arch §10). |
 | Bearer token | Scripts, integrations | `Authorization: Bearer thha_…` from `createToken` (FR-63) |
 
 Every operation in OpenAPI has `x-role`:
 | Role | Can |
 |---|---|
-| `public` | Only `login`, `getOnboarding`, onboarding admin creation, restore during onboarding, and `/health` |
+| `public` | Only `login`, `getOnboarding`, onboarding admin creation (until the first user exists), restore during onboarding, the hub's CA certificate (`getTlsCa`) and `/health` |
 | `user` | Read everything except admin areas; control entities; apply scenes; run automations; manage own sessions, password and notifications |
 | `admin` | Everything, including devices, automations, users, settings, backups, updates, system |
 

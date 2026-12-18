@@ -28,7 +28,7 @@ One of:
    ```json
    { "id": 1, "type": "auth", "token": "<api token>" }
    ```
-   The reply is `result` with `ok: true`, or `ok: false` with code `unauthenticated` followed by a close (`4401`).
+   The reply is `result` with `ok: true`, or `ok: false` with code `unauthenticated` followed by a close (`4401`). On success the hello follows.
 
 Until authentication succeeds, every other message is answered with `unauthenticated`. Roles apply the same way as in REST: a `user` session can't do admin-only actions ([contracts.md §2.8](contracts.md#28-authentication--roles)).
 
@@ -39,7 +39,7 @@ Right after the connection is authenticated, the server sends:
 ```
 A client must check `protocol`. If it doesn't support that version, it should close and tell the user to reload or upgrade.
 
-Before users exist (M1–M3, until M4 adds authentication), there's no login and `user` is always `{ "id": "usr_local", "role": "admin" }` ([decision 0006](decisions/0006-m1-scope-adjustments.md)).
+`role` is the role for the whole connection. When an admin changes it, the server closes the connection with `1012`, and the client gets the new role by connecting again.
 
 ### 1.3 Keep-alive
 - The client sends `ping` at least every **30 s**. The server replies with a `result`.
@@ -191,9 +191,10 @@ Example:
 | `1000` | Normal close |
 | `1001` | Server going away (restart or update; preceded by `shutdown`) |
 | `1009` | Frame too large |
+| `1012` | The user's role changed: connect again |
 | `4400` | Protocol error (invalid JSON, missing `id` or `type`) |
 | `4401` | Not authenticated (no valid cookie, or no `auth` within 5 s) |
-| `4403` | Session revoked or user deleted while connected |
+| `4403` | Session or token revoked or expired, or user deleted, while connected |
 | `4408` | Keep-alive timeout |
 | `4429` | Too many connections for this user |
 

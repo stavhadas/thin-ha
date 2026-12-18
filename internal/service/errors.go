@@ -3,12 +3,17 @@ package service
 import (
 	"errors"
 	"fmt"
+	"time"
 )
 
 // Error codes (contracts.md §2.5). They are part of the public contract.
 const (
 	CodeValidation          = "validation_failed"
+	CodeUnauthenticated     = "unauthenticated"
 	CodeForbidden           = "forbidden"
+	CodeOnboardingCompleted = "onboarding_completed"
+	CodeLastAdmin           = "last_admin"
+	CodeUsernameTaken       = "username_taken"
 	CodeNotFound            = "not_found"
 	CodeEntityNotFound      = "entity_not_found"
 	CodeEntityUnavailable   = "entity_unavailable"
@@ -33,7 +38,9 @@ type Error struct {
 	Code   string
 	Detail string
 	Fields []FieldError
-	Err    error // the cause, for logs
+	// RetryAfter is how long to wait after CodeRateLimited; 0 is a second.
+	RetryAfter time.Duration
+	Err        error // the cause, for logs
 }
 
 func (e *Error) Error() string {

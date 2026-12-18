@@ -12,7 +12,7 @@ import (
 
 func TestScenes(t *testing.T) {
 	r := start(t)
-	ctx := context.Background()
+	ctx := WithSystem(context.Background())
 	r.until(t, EventEntityAdded, func(ev state.Event) bool { return ev.EntityID == light })
 	if _, err := r.svc.CreateHelper(ctx, json.RawMessage(`{"version":1,"type":"toggle","name":"Guests","slug":"guests"}`)); err != nil {
 		t.Fatal(err)
@@ -107,7 +107,7 @@ func TestScenes(t *testing.T) {
 
 func TestCaptureScene(t *testing.T) {
 	r := start(t)
-	ctx := context.Background()
+	ctx := WithSystem(context.Background())
 	r.until(t, EventEntityAdded, func(ev state.Event) bool { return ev.EntityID == cont })
 	r.send(adapter.Event{Kind: adapter.EventState, DeviceID: bulb, Values: []adapter.Value{{Key: "light", State: "on",
 		Attributes: map[string]any{"brightness_pct": 60.0, "color_mode": "color_temp", "color_temp_kelvin": 3000.0}}}})

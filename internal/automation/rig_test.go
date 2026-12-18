@@ -109,7 +109,7 @@ type rig struct {
 // start runs a service and an engine over a fresh database.
 func start(t *testing.T) *rig {
 	t.Helper()
-	ctx := context.Background()
+	ctx := service.WithSystem(context.Background())
 	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "a.db"), migrations.FS)
 	if err != nil {
 		t.Fatal(err)

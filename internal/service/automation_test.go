@@ -22,7 +22,7 @@ func (f *fakeRunner) Running(id string) bool { return f.running[id] }
 
 func TestAutomations(t *testing.T) {
 	r := start(t)
-	ctx := context.Background()
+	ctx := WithSystem(context.Background())
 	r.until(t, EventEntityAdded, func(ev state.Event) bool { return ev.EntityID == light })
 	doc := func(entity, extra string) json.RawMessage {
 		return json.RawMessage(`{"version":1,"name":"Evening","triggers":[{"type":"state","entity":"` + entity + `","to":"on"}],
@@ -151,7 +151,7 @@ func TestAutomations(t *testing.T) {
 
 func TestNotifications(t *testing.T) {
 	r := start(t)
-	ctx := WithSource(context.Background(), Source{Kind: "automation", ID: "aut_1"})
+	ctx := WithSource(WithSystem(context.Background()), Source{Kind: "automation", ID: "aut_1"})
 	long := strings.Repeat("é", 150)
 	n, err := r.svc.Notify(ctx, "  "+long+"  ", "hello")
 	if err != nil || len([]rune(n.Title)) != 100 || !strings.HasSuffix(n.Title, "…") || n.Source.ID != "aut_1" {

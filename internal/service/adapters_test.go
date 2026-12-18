@@ -26,7 +26,7 @@ func yeeAdapter() *fakeAdapter {
 func TestTwoAdapters(t *testing.T) {
 	y := yeeAdapter()
 	r := start(t, y)
-	ctx := context.Background()
+	ctx := WithSystem(context.Background())
 	r.until(t, EventEntityAdded, func(ev state.Event) bool { return ev.EntityID == yeeLight })
 	if d, ok := r.svc.Device(yee); !ok || d.Adapter != "yeelight" || !d.Available {
 		t.Fatalf("yeelight device = %+v", d)
@@ -82,7 +82,7 @@ func TestTwoAdapters(t *testing.T) {
 func TestPermitJoinFansOut(t *testing.T) {
 	y := yeeAdapter()
 	r := start(t, y)
-	ctx := context.Background()
+	ctx := WithSystem(context.Background())
 
 	// A failing Zigbee adapter doesn't block pairing on the other one.
 	r.ad.set(func(f *fakeAdapter) { f.err = adapter.ErrUnavailable })
@@ -122,7 +122,7 @@ func TestDeviceOfUnwiredAdapter(t *testing.T) {
 	if _, err := again.Command(context.Background(), yeeLight, "turn_on", nil); CodeOf(err) != CodeAdapterUnavailable {
 		t.Fatalf("command = %v", err)
 	}
-	if err := again.RemoveDevice(context.Background(), yee, false); err != nil {
+	if err := again.RemoveDevice(WithSystem(context.Background()), yee, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := again.Device(yee); ok {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -27,14 +28,15 @@ const (
 	wsRate         = 50 // commands per second
 
 	closeProtocol = websocket.StatusCode(4400)
-	closeIdle     = websocket.StatusCode(4408)
+	wsAuthTimeout = 5 * time.Second
+
+	closeUnauthenticated = websocket.StatusCode(4401)
+	closeRevoked         = websocket.StatusCode(4403)
+	closeIdle            = websocket.StatusCode(4408)
 )
 
-// placeholderUser is the hello user until M4 adds users (decision 0006).
-var placeholderUser = map[string]string{"id": "usr_local", "role": "admin"}
-
 func (s *Server) addWS() {
-	s.add(Route{Method: http.MethodGet, Path: API + "/ws", Role: RoleUser, Handler: http.HandlerFunc(s.ws)})
+	s.add(Route{Method: http.MethodGet, Path: API + "/ws", Role: RoleUser, OwnAuth: true, Handler: http.HandlerFunc(s.ws)})
 }
 
 // CloseConnections tells every WebSocket client the server is going away
@@ -50,6 +52,11 @@ type wsConn struct {
 	out    chan []byte
 	touch  chan struct{}
 	wg     sync.WaitGroup
+
+	// p and act are set once, before the hello, by the reader.
+	p      service.Principal
+	act    context.Context // ctx acting for p
+	authed atomic.Bool
 
 	mu        sync.Mutex
 	subs      map[int64]*state.Sub
@@ -68,6 +75,15 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 	defer stop()
 	conn := &wsConn{s: s, c: c, req: r.Context(), ctx: ctx, cancel: cancel, out: make(chan []byte, wsQueue+wsMaxSubs+8),
 		touch: make(chan struct{}, 1), subs: map[int64]*state.Sub{}}
+	if cookie := sessionCookie(r); cookie != "" {
+		p, ok := s.opts.Service.AuthenticateSession(cookie)
+		if !ok {
+			cancel()
+			_ = c.Close(closeUnauthenticated, "the session has ended")
+			return
+		}
+		conn.become(p) //nolint:contextcheck // the connection carries its own context
+	}
 	conn.run() //nolint:contextcheck // the connection carries the request context in conn.req
 }
 
@@ -76,8 +92,15 @@ func (w *wsConn) run() {
 	w.wg.Add(2)
 	go w.writer()
 	go w.watchdog()
-	w.send(map[string]any{"type": "hello", "protocol": wsProtocol, "api_version": 1,
-		"server_version": version.String(), "user": placeholderUser})
+	if w.authed.Load() {
+		w.welcome()
+	} else {
+		defer w.s.opts.Clock.AfterFunc(wsAuthTimeout, func() {
+			if !w.authed.Load() {
+				_ = w.c.Close(closeUnauthenticated, "no auth message within 5 s") // ends the reader
+			}
+		}).Stop()
+	}
 	w.reader()
 	w.cancel()
 	w.mu.Lock()
@@ -88,6 +111,60 @@ func (w *wsConn) run() {
 	w.mu.Unlock()
 	_ = w.c.CloseNow()
 	w.wg.Wait()
+}
+
+// become sets who the connection acts for.
+func (w *wsConn) become(p service.Principal) {
+	w.p, w.act = p, service.WithPrincipal(w.ctx, p)
+	w.authed.Store(true)
+}
+
+func (w *wsConn) user() map[string]string {
+	return map[string]string{"id": w.p.UserID, "role": string(w.p.Role)}
+}
+
+// welcome sends the hello (§1.2) and closes the connection when its
+// session or token ends, or when the user's role changes: the client then
+// connects again and gets the new role.
+func (w *wsConn) welcome() {
+	w.send(map[string]any{"type": "hello", "protocol": wsProtocol, "api_version": 1,
+		"server_version": version.String(), "user": w.user()})
+	w.wg.Add(1)
+	go func() {
+		defer w.wg.Done()
+		select {
+		case <-w.ctx.Done():
+		case <-w.p.Done():
+			if w.p.Revoked() {
+				_ = w.c.Close(closeRevoked, "the session has ended")
+			} else {
+				_ = w.c.Close(websocket.StatusServiceRestart, "the user's role changed")
+			}
+		}
+	}()
+}
+
+// authenticate handles a message sent before the connection is
+// authenticated (§1.1). It reports whether to keep reading.
+func (w *wsConn) authenticate(m wsMessage) bool {
+	fail := func() []byte {
+		b, _ := json.Marshal(map[string]any{"id": *m.ID, "type": "result", "ok": false,
+			"error": map[string]any{"code": service.CodeUnauthenticated, "message": "authenticate first"}})
+		return b
+	}
+	if m.Type != "auth" {
+		return w.write(fail())
+	}
+	p, ok := w.s.opts.Service.AuthenticateToken(m.Token)
+	if !ok {
+		w.write(fail())
+		_ = w.c.Close(closeUnauthenticated, "unknown token")
+		return false
+	}
+	w.become(p)
+	w.send(map[string]any{"id": *m.ID, "type": "result", "ok": true, "data": map[string]any{"user": w.user()}})
+	w.welcome()
+	return true
 }
 
 func (w *wsConn) writer() {
@@ -148,6 +225,7 @@ func (w *wsConn) send(v any) bool {
 type wsMessage struct {
 	ID      *int64          `json:"id"`
 	Type    string          `json:"type"`
+	Token   string          `json:"token"`
 	Entity  string          `json:"entity"`
 	Command string          `json:"command"`
 	Params  map[string]any  `json:"params"`
@@ -174,6 +252,13 @@ func (w *wsConn) reader() {
 			_ = w.c.Close(closeProtocol, "protocol error")
 			return
 		}
+		if !w.authed.Load() {
+			if !w.authenticate(m) {
+				return
+			}
+			continue
+		}
+		w.s.opts.Service.Touch(w.p)
 		m.Params, _ = number(m.Params).(map[string]any)
 		if m.Type == "permit_join" {
 			w.wg.Add(1)
@@ -225,12 +310,17 @@ func wsError(err error) map[string]any {
 var errUnknownType = &service.Error{Code: "unknown_message_type", Detail: "unknown message type"}
 
 func (w *wsConn) dispatch(m wsMessage) (any, error) {
-	ctx := w.ctx
+	select {
+	case <-w.p.Done(): // the close is on its way
+		return nil, &service.Error{Code: service.CodeUnauthenticated, Detail: "the session has ended"}
+	default:
+	}
+	ctx := w.act
 	switch m.Type {
 	case "ping":
 		return nil, nil
 	case "auth":
-		return map[string]any{"user": placeholderUser}, nil
+		return map[string]any{"user": w.user()}, nil
 	case "command":
 		if !w.allowCommand() {
 			return nil, &service.Error{Code: service.CodeRateLimited, Detail: "more than 50 commands per second"}

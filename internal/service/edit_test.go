@@ -16,8 +16,8 @@ func ptr[T any](v T) *T { return &v }
 func TestEdits(t *testing.T) {
 	r := start(t)
 	r.until(t, EventEntityAdded, func(ev state.Event) bool { return ev.EntityID == swR })
-	ctx := context.Background()
-	user := WithRole(ctx, RoleUser)
+	ctx := WithSystem(context.Background())
+	user := WithPrincipal(ctx, Principal{Role: RoleUser})
 
 	// Only admins edit.
 	if _, err := r.svc.CreateArea(user, "Kitchen"); CodeOf(err) != CodeForbidden {
@@ -145,9 +145,9 @@ func TestEdits(t *testing.T) {
 func TestRemoveDevice(t *testing.T) {
 	r := start(t)
 	r.until(t, EventEntityAdded, func(ev state.Event) bool { return ev.EntityID == swR })
-	ctx := context.Background()
+	ctx := WithSystem(context.Background())
 
-	if err := r.svc.RemoveDevice(WithRole(ctx, RoleUser), sw, false); CodeOf(err) != CodeForbidden {
+	if err := r.svc.RemoveDevice(WithPrincipal(ctx, Principal{Role: RoleUser}), sw, false); CodeOf(err) != CodeForbidden {
 		t.Fatalf("user = %v", err)
 	}
 	if err := r.svc.RemoveDevice(ctx, "0xnope", false); CodeOf(err) != CodeNotFound {

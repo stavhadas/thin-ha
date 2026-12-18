@@ -34,6 +34,9 @@ type Route struct {
 	Role    Role
 	API     bool
 	Handler http.Handler
+	// OwnAuth marks a handler that authenticates by itself: the WebSocket,
+	// which also takes an API token in its first message.
+	OwnAuth bool
 }
 
 // Options configures the HTTP handler.
@@ -44,8 +47,9 @@ type Options struct {
 	// Service answers the API. Routes are registered even when it is nil
 	// (tools/routes lists them without running a core).
 	Service *service.Service
-	// OriginPatterns are extra hosts allowed to open the WebSocket (the Vite
-	// dev server); the server's own origin is always allowed.
+	// OriginPatterns are extra hosts allowed to open the WebSocket and to
+	// send changes with a session cookie; the server's own origin is always
+	// allowed.
 	OriginPatterns []string
 	Logger         *slog.Logger
 }
@@ -68,6 +72,9 @@ func New(opts Options) *Server {
 	s := &Server{opts: opts, mux: http.NewServeMux()}
 	s.wsCtx, s.wsCancel = context.WithCancel(context.Background())
 	s.add(Route{Method: http.MethodGet, Path: "/health", Role: RolePublic, API: true, Handler: http.HandlerFunc(s.health)})
+	s.addAuth()
+	s.addUsers()
+	s.addOnboarding()
 	s.addREST()
 	s.addEdits()
 	s.addLinks()
@@ -84,6 +91,10 @@ func New(opts Options) *Server {
 
 // ServeHTTP dispatches a request to its route.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h := w.Header()
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("X-Frame-Options", "DENY") // no clickjacking of the controls
+	h.Set("Referrer-Policy", "same-origin")
 	s.mux.ServeHTTP(w, r)
 }
 
@@ -94,7 +105,7 @@ func (s *Server) Routes() []Route {
 
 func (s *Server) add(rt Route) {
 	s.routes = append(s.routes, rt)
-	s.mux.Handle(rt.Method+" "+rt.Path, rt.Handler)
+	s.mux.Handle(rt.Method+" "+rt.Path, s.guard(rt))
 }
 
 // health is the response of GET /health (schema Health in api/openapi.yaml).

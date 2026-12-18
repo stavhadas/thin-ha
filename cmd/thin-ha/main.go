@@ -25,6 +25,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/adapter/sensibo"
 	"github.com/stavhadas/thin-ha/internal/adapter/yeelight"
 	"github.com/stavhadas/thin-ha/internal/adapter/z2m"
+	"github.com/stavhadas/thin-ha/internal/auth"
 	"github.com/stavhadas/thin-ha/internal/automation"
 	"github.com/stavhadas/thin-ha/internal/broker"
 	"github.com/stavhadas/thin-ha/internal/clock"
@@ -277,11 +278,15 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 		sad = sensibo.New(sopts)
 		more = append(more, sad)
 	}
+	users, err := auth.New(ctx, auth.Options{Store: db, Clock: clk, Logger: logger.With("component", "auth")})
+	if err != nil {
+		return err
+	}
 	states := state.New(clk, state.NewBus())
 	settings := system.NewManager(db, onSettings)
 	var rec *history.Recorder
 	svc := service.New(service.Options{Registry: reg, States: states, Adapter: ad, Adapters: more,
-		Clock: clk, Logger: logger.With("component", "service"), Settings: settings, History: db, DB: db, FlushHistory: func(ctx context.Context) { rec.Flush(ctx) }})
+		Clock: clk, Logger: logger.With("component", "service"), Settings: settings, History: db, DB: db, Auth: users, FlushHistory: func(ctx context.Context) { rec.Flush(ctx) }})
 	if err := svc.Load(ctx); err != nil {
 		logger.Warn("links, scenes, helpers or automations not loaded", "err", err)
 	}
@@ -311,6 +316,7 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	start("service", svc.Run)
 	start("automation", eng.Run)
 	start("link", links.Run)
+	start("auth", users.Run)
 
 	// 4. HTTP: the UI works from here; devices are unavailable until Z2M reports.
 	api := httpapi.New(httpapi.Options{Clock: clk, Started: clk.Now(), UI: web.Handler(), Service: svc,

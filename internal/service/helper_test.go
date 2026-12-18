@@ -40,7 +40,7 @@ func (r *rig) restarted(t *testing.T) *Service {
 
 func TestToggleHelper(t *testing.T) {
 	r := start(t)
-	ctx := context.Background()
+	ctx := WithSystem(context.Background())
 	if _, err := r.svc.CreateHelper(ctx, json.RawMessage(`{"version":1,"type":"toggle","name":"Guests","slug":"guests","extra":1}`)); errCode(err) != CodeValidation {
 		t.Fatalf("invalid = %v", err)
 	}
@@ -113,7 +113,7 @@ func TestToggleHelper(t *testing.T) {
 
 func TestTimerHelper(t *testing.T) {
 	r := start(t)
-	ctx := context.Background()
+	ctx := WithSystem(context.Background())
 	const id = "timer.tea"
 	if _, err := r.svc.CreateHelper(ctx, json.RawMessage(`{"version":1,"type":"timer","name":"Tea","slug":"tea","default_duration":"3m","restore":true}`)); err != nil {
 		t.Fatal(err)
@@ -187,7 +187,7 @@ func TestTimerHelper(t *testing.T) {
 }
 
 func TestTimerRestoreRules(t *testing.T) {
-	ctx := context.Background()
+	ctx := WithSystem(context.Background())
 	r2 := start(t)
 	for _, doc := range []string{
 		`{"version":1,"type":"timer","name":"Kept","slug":"kept","default_duration":"10m","restore":true}`,

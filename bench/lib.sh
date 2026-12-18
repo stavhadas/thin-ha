@@ -32,6 +32,20 @@ wait_health() {
   done
 }
 
+# admin_token PORT: creates the first admin on a fresh core and prints an
+# API token of theirs.
+admin_token() {
+  local base="http://127.0.0.1:$1" jar
+  jar=$(mktemp)
+  curl -fsS -o /dev/null -c "$jar" -H "Origin: $base" -H 'Content-Type: application/json' \
+    -d '{"username":"bench","display_name":"Bench","password":"bench-password"}' "$base/api/v1/onboarding/admin" &&
+    curl -fsS -b "$jar" -H "Origin: $base" -H 'Content-Type: application/json' -d '{"name":"bench"}' "$base/api/v1/tokens" |
+    python3 -c 'import json,sys; print(json.load(sys.stdin)["secret"])'
+  local rc=$?
+  rm -f "$jar"
+  return $rc
+}
+
 # bench_go ID TEST TARGET_MS: runs an in-process latency test from
 # internal/testkit with 1000 samples and emits its p95.
 bench_go() {

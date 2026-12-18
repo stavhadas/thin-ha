@@ -497,10 +497,10 @@ On SIGTERM (normal stop or update), the recorder flushes before exiting. On a po
 |---|---|
 | Network | HTTPS on 443 with a self-signed ECDSA cert (FR-64); HTTP on 80 only redirects (unless the user opts in); broker on 127.0.0.1 only |
 | Authentication | First admin created at onboarding (no defaults, FR-60); argon2id hashes; login rate limit of 10 failures / 5 min / IP, then a 15 min lockout (FR-65) |
-| Sessions | Random 256-bit ID, only the hash is stored; `HttpOnly; Secure; SameSite=Strict`; 30-day idle expiry; list and revoke (FR-62) |
-| API | Every route needs a session or a bearer token except `GET /health` (which returns status and version only) (FR-102) |
+| Sessions | Random 256-bit ID, only the hash is stored; `HttpOnly; Secure; SameSite=Strict` (over plain HTTP, a separate cookie without `Secure`, [decision 0016](decisions/0016-m4-auth-details.md)); 30-day idle expiry; list and revoke (FR-62). Last use is kept in memory and written at most once an hour (G-07). Ending a session or deleting a user closes their WebSocket connections |
+| API | Every route needs a session or a bearer token (FR-102) except the public list of [contracts.md §2.8](contracts.md#28-authentication--roles). `GET /health` returns status, version and uptime only. `nosniff`, no framing by other pages |
 | CSRF | Requests that change state over cookies must have a matching `Origin`, or `Sec-Fetch-Site: same-origin` |
-| Authorization | Role check in `service` (not in handlers), so the REST and WS paths can't differ (FR-61) |
+| Authorization | Role check in `service` (not only in handlers), so the REST and WS paths can't differ (FR-61). A call without a principal is refused; automations and links act as the system |
 | Process | Non-root `thinha` user; systemd sandboxing (§3.2); access only to serial devices; writes only to `/var/lib/thin-ha` |
 | Updates | Signed releases (ed25519); privileged install steps limited to one oneshot unit |
 | Secrets | Broker credentials, the Zigbee network key and the Sensibo API key live in `settings` (in the DB and in backups); never logged, and the API never returns the Sensibo key; backup encryption in v1.x (FR-83). The tailscale state dir (node key) is in backups too, so a restored hub keeps its remote URL; the old Pi must be off before the restored one starts |

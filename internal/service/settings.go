@@ -20,6 +20,9 @@ func (s *Service) Settings(ctx context.Context) (system.Settings, error) {
 // UpdateSettings applies a JSON merge patch to the settings. A non-empty
 // ifMatch must be the current ETag.
 func (s *Service) UpdateSettings(ctx context.Context, patch json.RawMessage, ifMatch string) (system.Settings, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return system.Settings{}, err
+	}
 	if s.settings == nil {
 		return system.Settings{}, errorf(CodeInternal, "settings are not available")
 	}

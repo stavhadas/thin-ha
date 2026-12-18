@@ -43,7 +43,7 @@ func fieldCodes(err error) []string {
 func TestLinkValidation(t *testing.T) {
 	r := start(t)
 	withButton(t, r)
-	ctx := context.Background()
+	ctx := WithSystem(context.Background())
 	for name, tc := range map[string]struct {
 		doc  LinkDoc
 		want []string
@@ -65,7 +65,7 @@ func TestLinkValidation(t *testing.T) {
 			t.Errorf("%s: %v %v", name, err, fieldCodes(err))
 		}
 	}
-	if _, err := r.svc.CreateLink(WithRole(ctx, RoleUser), LinkDoc{Version: 1, Name: "x", Entities: []string{swL, swR}}); CodeOf(err) != CodeForbidden {
+	if _, err := r.svc.CreateLink(WithPrincipal(ctx, Principal{Role: RoleUser}), LinkDoc{Version: 1, Name: "x", Entities: []string{swL, swR}}); CodeOf(err) != CodeForbidden {
 		t.Fatalf("user = %v", err)
 	}
 	if len(r.svc.Links()) != 0 {
@@ -76,7 +76,7 @@ func TestLinkValidation(t *testing.T) {
 func TestLinkCRUD(t *testing.T) {
 	r := start(t)
 	withButton(t, r)
-	ctx := context.Background()
+	ctx := WithSystem(context.Background())
 
 	l, err := r.svc.CreateLink(ctx, LinkDoc{Version: 1, Name: " Hall ", Entities: []string{swL, light}})
 	if err != nil {
@@ -134,7 +134,7 @@ func TestLinkCRUD(t *testing.T) {
 		t.Fatalf("problems = %+v", p)
 	}
 
-	if err := r.svc.DeleteLink(WithRole(ctx, RoleUser), l.ID); CodeOf(err) != CodeForbidden {
+	if err := r.svc.DeleteLink(WithPrincipal(ctx, Principal{Role: RoleUser}), l.ID); CodeOf(err) != CodeForbidden {
 		t.Fatalf("user delete = %v", err)
 	}
 	if err := r.svc.DeleteLink(ctx, l.ID); err != nil {
@@ -154,7 +154,7 @@ func TestLinkCRUD(t *testing.T) {
 func TestLinksWithoutStore(t *testing.T) {
 	r := start(t)
 	r.svc.db = nil
-	ctx := context.Background()
+	ctx := WithSystem(context.Background())
 	if _, err := r.svc.CreateLink(ctx, LinkDoc{Version: 1, Name: "x", Entities: []string{swL, swR}}); CodeOf(err) != CodeInternal {
 		t.Fatalf("create = %v", err)
 	}
