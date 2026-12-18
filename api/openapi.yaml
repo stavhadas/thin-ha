@@ -2439,7 +2439,7 @@ components:
           type: object
           required: [http_enabled]
           properties:
-            http_enabled: { type: boolean, description: Serve the UI over plain HTTP too, instead of redirecting to HTTPS. Off by default. }
+            http_enabled: { type: boolean, description: "Serve the UI over plain HTTP too, instead of redirecting to HTTPS. Off by default." }
         zigbee:
           type: object
           required: [availability]

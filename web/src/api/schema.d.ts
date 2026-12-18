@@ -1541,7 +1541,7 @@ export interface components {
                 index_base_url?: string;
             };
             network: {
-                /** @description Serve the UI over plain HTTP too */
+                /** @description Serve the UI over plain HTTP too, instead of redirecting to HTTPS. Off by default. */
                 http_enabled: boolean;
             };
             zigbee: {
