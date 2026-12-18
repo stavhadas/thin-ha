@@ -72,6 +72,8 @@ type Options struct {
 	DB *store.DB
 	// Auth manages users, sessions and tokens; nil refuses every login.
 	Auth *auth.Manager
+	// Certs holds the HTTPS certificate; nil when HTTPS is off.
+	Certs *system.Certs
 }
 
 // Service is the core's use-case layer. It is safe for concurrent use.
@@ -88,6 +90,7 @@ type Service struct {
 	flushH   func(ctx context.Context)
 	db       *store.DB
 	auth     *auth.Manager
+	certs    *system.Certs
 
 	linkMu sync.Mutex
 	links  map[string]*linkEntry
@@ -108,7 +111,7 @@ func New(opts Options) *Service {
 		opts.Logger = slog.New(slog.DiscardHandler)
 	}
 	s := &Service{reg: opts.Registry, states: opts.States, ad: opts.Adapter, clk: opts.Clock, log: opts.Logger,
-		settings: opts.Settings, history: opts.History, flushH: opts.FlushHistory, db: opts.DB, auth: opts.Auth, links: map[string]*linkEntry{},
+		settings: opts.Settings, history: opts.History, flushH: opts.FlushHistory, db: opts.DB, auth: opts.Auth, certs: opts.Certs, links: map[string]*linkEntry{},
 		helpers: helpers{all: map[string]*helperRun{}}, scenes: scenes{all: map[string]store.DocRow{}},
 		autos: automations{all: map[string]store.DocRow{}, traces: map[string]json.RawMessage{}},
 		known: map[string]bool{}, deviceAvail: map[string]bool{}}

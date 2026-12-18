@@ -257,7 +257,26 @@ func (m *Manager) flush(ctx context.Context) error {
 func (m *Manager) expire(ctx context.Context) error {
 	m.edit.Lock()
 	defer m.edit.Unlock()
+	if err := m.sync(ctx); err != nil {
+		return err
+	}
 	return m.revoke(ctx, func(e *entry[Session]) bool { return m.idle(e) })
+}
+
+// sync ends the sessions that are gone from the database: `thin-ha
+// reset-password` deletes them from outside. The caller holds m.edit, so no
+// session is being added.
+func (m *Manager) sync(ctx context.Context) error {
+	rows, err := m.store.Sessions(ctx)
+	if err != nil {
+		return err
+	}
+	live := map[string]bool{}
+	for _, s := range rows {
+		live[s.ID] = true
+	}
+	m.drop(func(e *entry[Session]) bool { return !live[e.v.ID] }, nil)
+	return nil
 }
 
 func (m *Manager) idle(e *entry[Session]) bool { return m.clk.Now().Sub(e.used) >= SessionIdle }
@@ -342,6 +361,9 @@ func (m *Manager) Login(ctx context.Context, username, password string, c Client
 	if !ok || !known {
 		m.limit.fail(c.IP)
 		return "", User{}, ErrBadCredentials
+	}
+	if err := m.sync(ctx); err != nil {
+		return "", User{}, err
 	}
 	secret, err := m.startSession(ctx, u.ID, c)
 	return secret, u, err

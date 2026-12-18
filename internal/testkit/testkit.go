@@ -95,6 +95,8 @@ type Kit struct {
 	Cookie string
 	// Auth manages the users, sessions and tokens.
 	Auth *auth.Manager
+	// Certs holds the HTTPS certificate. The kit itself serves plain HTTP.
+	Certs *system.Certs
 
 	settingsMu      sync.Mutex
 	settingsChanged []string
@@ -211,9 +213,12 @@ func StartFresh(t testing.TB, scenario string) *Kit {
 	if k.Auth, err = auth.New(ctx, auth.Options{Store: db, Clock: k.Clock, Params: cheapHash}); err != nil {
 		t.Fatal(err)
 	}
+	if k.Certs, err = system.NewCerts(system.CertOptions{Files: store.NewFiles(filepath.Join(t.TempDir(), "tls")), Clock: k.Clock}); err != nil {
+		t.Fatal(err)
+	}
 	states := state.New(k.Clock, state.NewBus())
 	k.Service = service.New(service.Options{Registry: reg, States: states, Adapter: k.Adapter, Adapters: more, Clock: k.Clock,
-		Settings: settings, History: db, DB: db, Auth: k.Auth, FlushHistory: func(ctx context.Context) { k.History.Flush(ctx) }})
+		Settings: settings, History: db, DB: db, Auth: k.Auth, Certs: k.Certs, FlushHistory: func(ctx context.Context) { k.History.Flush(ctx) }})
 	if err := k.Service.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -309,15 +314,15 @@ func (k *Kit) DoWith(method, path, body string, header map[string]string) (int, 
 	}
 	req.Header.Set("Cookie", SessionCookie+"="+k.Cookie)
 	req.Header.Set("Origin", k.URL)
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	for name, v := range header {
 		if v == "" {
 			req.Header.Del(name)
 			continue
 		}
 		req.Header.Set(name, v)
-	}
-	if body != "" {
-		req.Header.Set("Content-Type", "application/json")
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

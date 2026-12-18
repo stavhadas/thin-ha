@@ -130,6 +130,9 @@ func (c *Contract) Validate(method, path string, status int, contentType string,
 	if _, ok := content[mt]; !ok {
 		return fmt.Errorf("CT-4: %s %s %d: content type %q not documented", method, tmpl, status, mt)
 	}
+	if !strings.HasSuffix(mt, "json") {
+		return nil // a file, such as the CA certificate
+	}
 	sch, err := c.schema(c.url + "#" + pointer + "/content/" + escape(mt) + "/schema")
 	if err != nil {
 		return err

@@ -224,11 +224,13 @@ sudo /tmp/thin-ha-install/install/install.sh
 `install.sh` runs the binary's own verifier first (`bin/thin-ha package verify <dir>`, the same code as §5.3), then:
 1. creates the `thinha` system user (group `dialout`)
 2. copies the tree to `/opt/thin-ha/releases/<version>/` and points `current` at it
-3. creates `/var/lib/thin-ha/{db,z2m,tls,backups,update}` owned by `thinha`
+3. creates `/var/lib/thin-ha/{db,z2m,tls,backups,update}` owned by `thinha` (`tls` with mode 0700), and links `/usr/local/bin/thin-ha` to the current binary
 4. installs the `systemd/` units and the polkit rule, and the journald drop-in
-5. sets the hostname to `thin-ha` (only if it is still the default)
+5. sets the hostname to `thin-ha` (only if it is still the default `raspberrypi`), and makes sure `avahi-daemon` is installed and running, which announces `<hostname>.local`
 6. enables and starts `thin-ha.service`
-7. prints `Open https://thin-ha.local to finish setup`
+7. prints `Open https://<hostname>.local to finish setup`, and the IP address
+
+If the only admin forgets their password: `sudo -u thinha thin-ha reset-password <username>` over SSH prints a new one ([decision 0016](decisions/0016-m4-auth-details.md)).
 
 The script can be run again safely. If thin-HA is already installed, it stops and points to the in-UI update.
 

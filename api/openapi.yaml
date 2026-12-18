@@ -1665,6 +1665,7 @@ paths:
       operationId: getTls
       x-role: admin
       summary: Current HTTPS certificate (FR-64)
+      description: "`404` from these operations means that the hub runs without HTTPS."
       responses:
         "200":
           description: Certificate info.
@@ -1673,12 +1674,13 @@ paths:
               schema: { $ref: "#/components/schemas/TlsInfo" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [system]
       operationId: uploadTls
       x-role: admin
       summary: Upload your own certificate and key (PEM)
-      description: Takes effect after the HTTPS listener reloads (connections drop once).
+      description: New connections use it at once; open ones stay. `400` if the two do not belong together, the certificate has expired or the key has a password. Once it expires, the hub uses its own certificate again.
       requestBody:
         required: true
         content:
@@ -1698,19 +1700,38 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     delete:
       tags: [system]
       operationId: resetTls
       x-role: admin
-      summary: Go back to a newly generated self-signed certificate
+      summary: Remove the uploaded certificate and go back to the hub's own
       responses:
         "200":
-          description: Self-signed certificate in use.
+          description: The hub's own certificate is in use.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TlsInfo" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /system/tls/ca.pem:
+    get:
+      tags: [system]
+      operationId: getTlsCa
+      x-role: public
+      security: []
+      summary: Certificate of the hub's own certificate authority (PEM)
+      description: |
+        A phone or computer that trusts it accepts the hub's own certificate, also after the hub
+        renews it. It holds no secret. Served with a media type that phones offer to install.
+      responses:
+        "200":
+          description: The CA certificate.
+          content:
+            application/x-x509-ca-cert:
+              schema: { type: string }
+        "404": { $ref: "#/components/responses/NotFound" }
   /system/info:
     get:
       tags: [system]
@@ -2418,7 +2439,7 @@ components:
           type: object
           required: [http_enabled]
           properties:
-            http_enabled: { type: boolean, description: Serve the UI over plain HTTP instead of redirecting. }
+            http_enabled: { type: boolean, description: Serve the UI over plain HTTP too, instead of redirecting to HTTPS. Off by default. }
         zigbee:
           type: object
           required: [availability]
@@ -2548,7 +2569,7 @@ components:
       type: object
       required: [self_signed, subject, sans, not_after, fingerprint_sha256]
       properties:
-        self_signed: { type: boolean }
+        self_signed: { type: boolean, description: "The hub's own certificate, signed by its own CA (decision 0016); false: uploaded." }
         subject: { type: string }
         sans: { type: array, items: { type: string } }
         not_after: { $ref: "../schemas/common.json#/$defs/timestamp" }

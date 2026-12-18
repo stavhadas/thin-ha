@@ -75,6 +75,7 @@ func New(opts Options) *Server {
 	s.addAuth()
 	s.addUsers()
 	s.addOnboarding()
+	s.addTLS()
 	s.addREST()
 	s.addEdits()
 	s.addLinks()

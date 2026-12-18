@@ -410,12 +410,27 @@ func TestSessionsAndPassword(t *testing.T) {
 // database of a running hub.
 func TestPasswordResetWhileRunning(t *testing.T) {
 	r := newRig(t)
-	_, ana := r.admin()
-	if err := r.db.SetPassword(ctx, ana.ID, HashPassword("from the CLI", cheap), ""); err != nil {
+	stolen, _ := r.admin()
+	r.user("ben", RoleUser)
+	ben, _ := r.login("ben")
+	if _, err := ResetPassword(ctx, r.db, "nobody"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown user: %v", err)
+	}
+	pw, err := ResetPassword(ctx, r.db, "Ana")
+	if err != nil || len(pw) != 16 {
+		t.Fatalf("ResetPassword = %q, %v", pw, err)
+	}
+	if _, _, err := r.Login(ctx, "ana", password, phone); !errors.Is(err, ErrBadCredentials) {
+		t.Fatalf("the old password still works: %v", err)
+	}
+	if _, _, err := r.Login(ctx, "ana", pw, phone); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := r.Login(ctx, "ana", "from the CLI", phone); err != nil {
-		t.Fatal(err)
+	if _, ok := r.Session(stolen); ok {
+		t.Error("the session from before the reset still works")
+	}
+	if _, ok := r.Session(ben); !ok {
+		t.Error("another user's session ended")
 	}
 }
 

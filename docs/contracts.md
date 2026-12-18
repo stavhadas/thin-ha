@@ -259,7 +259,7 @@ Tools such as `oasdiff`, the OpenAPI validator and the JSON Schema validator are
 | FR-61 roles | `x-role`; `createUser`, `updateUser` |
 | FR-62 sessions | `login`, `logout`, `listSessions`, `revokeSession` |
 | FR-63 tokens | `listTokens`, `createToken`, `revokeToken` |
-| FR-64 HTTPS | `getTls`, `uploadTls`, `resetTls`; `Settings.network.http_enabled` |
+| FR-64 HTTPS | `getTls`, `uploadTls`, `resetTls`, `getTlsCa`; `Settings.network.http_enabled` |
 | FR-65 rate limit | `login` → `429 rate_limited` |
 | FR-67 remote policy | Planned for MR, added to `api/openapi.yaml` when MR starts: `Session.origin` (`lan` \| `remote`), `Token.remote_allowed`, `Settings.remote.allow_admin` ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)) |
 | FR-70 onboarding | `getOnboarding`, `onboardingCreateAdmin`, `onboardingSetLocation`, `onboardingComplete` |

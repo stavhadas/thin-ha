@@ -88,7 +88,7 @@ func DefaultSettings() Settings {
 		History:  HistorySettings{RetentionDays: 7},
 		Backup:   BackupSettings{Schedule: "daily", Time: "03:00", Keep: 7},
 		Update:   UpdateSettings{Channel: "stable", CheckEnabled: true},
-		Network:  NetworkSettings{HTTPEnabled: true},
+		Network:  NetworkSettings{HTTPEnabled: false},
 		Zigbee:   ZigbeeSettings{Availability: Availability{MainsTimeoutMin: 10, BatteryTimeoutH: 25}},
 	}
 }

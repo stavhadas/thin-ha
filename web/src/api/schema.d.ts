@@ -1060,16 +1060,40 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Current HTTPS certificate (FR-64) */
+        /**
+         * Current HTTPS certificate (FR-64)
+         * @description `404` from these operations means that the hub runs without HTTPS.
+         */
         get: operations["getTls"];
         /**
          * Upload your own certificate and key (PEM)
-         * @description Takes effect after the HTTPS listener reloads (connections drop once).
+         * @description New connections use it at once; open ones stay. `400` if the two do not belong together, the certificate has expired or the key has a password. Once it expires, the hub uses its own certificate again.
          */
         put: operations["uploadTls"];
         post?: never;
-        /** Go back to a newly generated self-signed certificate */
+        /** Remove the uploaded certificate and go back to the hub's own */
         delete: operations["resetTls"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/tls/ca.pem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Certificate of the hub's own certificate authority (PEM)
+         * @description A phone or computer that trusts it accepts the hub's own certificate, also after the hub
+         *     renews it. It holds no secret. Served with a media type that phones offer to install.
+         */
+        get: operations["getTlsCa"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1517,7 +1541,7 @@ export interface components {
                 index_base_url?: string;
             };
             network: {
-                /** @description Serve the UI over plain HTTP instead of redirecting. */
+                /** @description Serve the UI over plain HTTP too */
                 http_enabled: boolean;
             };
             zigbee: {
@@ -1634,6 +1658,7 @@ export interface components {
             last_backup_at?: components["schemas"]["timestamp"] | null;
         };
         TlsInfo: {
+            /** @description The hub's own certificate, signed by its own CA (decision 0016); false: uploaded. */
             self_signed: boolean;
             subject: string;
             sans: string[];
@@ -4457,6 +4482,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     uploadTls: {
@@ -4489,6 +4515,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     resetTls: {
@@ -4500,7 +4527,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Self-signed certificate in use. */
+            /** @description The hub's own certificate is in use. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4511,6 +4538,28 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTlsCa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CA certificate. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-x509-ca-cert": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     getSystemInfo: {

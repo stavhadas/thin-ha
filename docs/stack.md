@@ -22,7 +22,7 @@ This document fixes the technologies, version policies and dependency budget for
 | HTTP / REST | Go stdlib `net/http` (method + path routing) | Comes with Go | FR-100, G-13 |
 | WebSocket | `github.com/coder/websocket` | Pinned | FR-23, FR-101 |
 | Password hashing | `golang.org/x/crypto/argon2` (argon2id) | Pinned | FR-60, NFR-06 |
-| TLS | Go stdlib `crypto/tls`, `crypto/x509` (self-signed certificate generated on the device) | Comes with Go | FR-64, G-19 |
+| TLS | Go stdlib `crypto/tls`, `crypto/x509` (a local CA and its certificate, generated on the device) | Comes with Go | FR-64, G-19 |
 | Sun times | `github.com/nathan-osman/go-sunrise` | Pinned | FR-31, FR-32 |
 | Service integration | systemd; `sd_notify` and the watchdog are inlined in `cmd/thin-ha` (no dependency) | — | NFR-05, G-08 |
 | Logging | Go stdlib `log/slog` → ring buffer in RAM | Comes with Go | NFR-07, G-07 |
@@ -82,7 +82,7 @@ This document fixes the technologies, version policies and dependency budget for
 - Sessions: random 256-bit IDs, only their SHA-256 hash is stored. Cookies are `HttpOnly; Secure; SameSite=Strict`.
 - API tokens: random 256-bit values, shown once, stored hashed (FR-63).
 - CSRF: `SameSite=Strict` plus a check of the `Origin` / `Sec-Fetch-Site` header on requests that change state (NFR-06).
-- TLS: an ECDSA P-256 self-signed certificate generated at first boot for `thin-ha.local` plus the device's IP addresses. The user can upload their own (FR-64).
+- TLS: ECDSA P-256. The first start generates a local CA and a certificate signed by it for `thin-ha.local`, `<hostname>.local` and the device's private IP addresses ([decision 0016](decisions/0016-m4-auth-details.md)). The user can upload their own (FR-64).
 - No third-party auth library. All crypto comes from the Go standard library and `x/crypto`.
 
 ### 2.7 Time & sun

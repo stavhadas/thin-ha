@@ -18,6 +18,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -51,6 +52,8 @@ const usage = `Usage: thin-ha <command> [flags]
 
 Commands:
   serve     run the core (normally started by systemd)
+  reset-password <username>
+            give a user a new password, for when they forgot it
   version   print the version and exit
 
 Run "thin-ha <command> -h" for the flags of a command.
@@ -78,6 +81,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "serve":
 		return runServe(ctx, args[1:], stderr)
+	case "reset-password":
+		return runResetPassword(ctx, args[1:], stdout, stderr)
 	case "version", "--version", "-version":
 		fmt.Fprintln(stdout, version.Long())
 		return 0
@@ -92,21 +97,23 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 // config holds the serve flags other than the HTTP address.
 type config struct {
-	mqttAddr string // embedded broker listen address (loopback only)
-	simFile  string // scenario to simulate Z2M with; empty runs the real Z2M
-	dataDir  string // the writable state directory (arch §3.3)
-	z2mDir   string // Z2M's install directory (index.js)
-	node     string // the node binary
-	port     string // coordinator serial port; empty detects it
-	adapter  string // coordinator adapter type; empty detects it
-	yeelight bool   // run the Yeelight adapter (decision 0013)
-	sensibo  bool   // run the Sensibo adapter (decision 0014)
+	https    net.Listener // HTTPS listener; nil serves the UI over plain HTTP
+	mqttAddr string       // embedded broker listen address (loopback only)
+	simFile  string       // scenario to simulate Z2M with; empty runs the real Z2M
+	dataDir  string       // the writable state directory (arch §3.3)
+	z2mDir   string       // Z2M's install directory (index.js)
+	node     string       // the node binary
+	port     string       // coordinator serial port; empty detects it
+	adapter  string       // coordinator adapter type; empty detects it
+	yeelight bool         // run the Yeelight adapter (decision 0013)
+	sensibo  bool         // run the Sensibo adapter (decision 0014)
 }
 
 func runServe(ctx context.Context, args []string, stderr io.Writer) int {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	addr := fs.String("http", ":8080", "address for the HTTP server")
+	httpsAddr := fs.String("https", "", "address for the HTTPS server; -http then only redirects to it, unless the settings allow plain HTTP (default: no HTTPS)")
 	release := releaseDir()
 	var cfg config
 	fs.StringVar(&cfg.mqttAddr, "mqtt", broker.DefaultAddr, "address for the embedded MQTT broker (loopback only)")
@@ -127,6 +134,13 @@ func runServe(ctx context.Context, args []string, stderr io.Writer) int {
 	if err != nil {
 		logger.Error("cannot listen", "addr", *addr, "err", err)
 		return 1
+	}
+	if *httpsAddr != "" {
+		if cfg.https, err = (&net.ListenConfig{}).Listen(ctx, "tcp", *httpsAddr); err != nil {
+			_ = ln.Close()
+			logger.Error("cannot listen", "addr", *httpsAddr, "err", err)
+			return 1
+		}
 	}
 	if err := serve(ctx, ln, cfg, logger); err != nil {
 		logger.Error("serve failed", "err", err)
@@ -159,6 +173,9 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	defer func() {
 		if err != nil {
 			_ = ln.Close()
+			if cfg.https != nil {
+				_ = cfg.https.Close()
+			}
 		}
 	}()
 	clk := clock.Real{}
@@ -216,7 +233,12 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	var sup *supervisor.Supervisor
 	var eng *automation.Engine
 	places := &placeCache{}
+	var plain atomic.Bool // settings.network.http_enabled
+	var settings *system.Manager
 	onSettings := func(section string) {
+		if section == "network" {
+			loadPlainHTTP(ctx, settings, &plain, logger)
+		}
 		if section == "location" || section == "timezone" {
 			places.clear()
 			if eng != nil {
@@ -283,10 +305,18 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 		return err
 	}
 	states := state.New(clk, state.NewBus())
-	settings := system.NewManager(db, onSettings)
+	settings = system.NewManager(db, onSettings)
+	loadPlainHTTP(ctx, settings, &plain, logger)
+	var certs *system.Certs
+	if cfg.https != nil {
+		if certs, err = system.NewCerts(system.CertOptions{Files: store.NewFiles(filepath.Join(cfg.dataDir, "tls")), Clock: clk,
+			Logger: logger.With("component", "tls")}); err != nil {
+			return err
+		}
+	}
 	var rec *history.Recorder
 	svc := service.New(service.Options{Registry: reg, States: states, Adapter: ad, Adapters: more,
-		Clock: clk, Logger: logger.With("component", "service"), Settings: settings, History: db, DB: db, Auth: users, FlushHistory: func(ctx context.Context) { rec.Flush(ctx) }})
+		Clock: clk, Logger: logger.With("component", "service"), Settings: settings, History: db, DB: db, Auth: users, Certs: certs, FlushHistory: func(ctx context.Context) { rec.Flush(ctx) }})
 	if err := svc.Load(ctx); err != nil {
 		logger.Warn("links, scenes, helpers or automations not loaded", "err", err)
 	}
@@ -317,18 +347,41 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	start("automation", eng.Run)
 	start("link", links.Run)
 	start("auth", users.Run)
+	if certs != nil {
+		start("tls", certs.Run)
+	}
 
 	// 4. HTTP: the UI works from here; devices are unavailable until Z2M reports.
 	api := httpapi.New(httpapi.Options{Clock: clk, Started: clk.Now(), UI: web.Handler(), Service: svc,
 		Logger: logger.With("component", "httpapi")})
-	srv := &http.Server{
-		Handler:           api,
-		ReadHeaderTimeout: 10 * time.Second,
-		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
-		BaseContext:       func(net.Listener) context.Context { return ctx },
+	newServer := func(h http.Handler) *http.Server {
+		return &http.Server{
+			Handler:           h,
+			ReadHeaderTimeout: 10 * time.Second,
+			ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
+			BaseContext:       func(net.Listener) context.Context { return ctx },
+		}
 	}
-	errc := make(chan error, 1)
-	go func() { errc <- srv.Serve(ln) }()
+	errc := make(chan error, 2)
+	var servers []*http.Server
+	if certs == nil {
+		srv := newServer(api)
+		servers = append(servers, srv)
+		go func() { errc <- srv.Serve(ln) }()
+	} else {
+		_, port, err := net.SplitHostPort(cfg.https.Addr().String())
+		if err != nil {
+			return err
+		}
+		plainSrv, srv := newServer(httpapi.PlainHTTP(api, port, plain.Load)), newServer(api)
+		srv.TLSConfig = certs.Config()
+		// Browsers that don't trust the CA yet end every handshake with an
+		// error; that is not worth a warning each.
+		srv.ErrorLog = slog.NewLogLogger(logger.Handler(), slog.LevelDebug)
+		servers = append(servers, plainSrv, srv)
+		go func() { errc <- plainSrv.Serve(ln) }()
+		go func() { errc <- srv.ServeTLS(cfg.https, "", "") }()
+	}
 
 	// 5. Ready, then keep systemd's watchdog fed.
 	if err := sdNotify("READY=1"); err != nil {
@@ -344,7 +397,7 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	} else {
 		start("supervisor", sup.Run)
 	}
-	logger.Info("started", "addr", ln.Addr().String(), "mqtt_addr", mq.Addr(), "version", version.String(),
+	logger.Info("started", "addr", ln.Addr().String(), "https", certs != nil, "mqtt_addr", mq.Addr(), "version", version.String(),
 		"automations", len(svc.Automations()), "simulator", scenario != nil)
 
 	var failure error
@@ -360,14 +413,31 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	api.CloseConnections()
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 	defer cancel()
-	err = srv.Shutdown(shutdownCtx)
-	if serveErr := <-errc; !errors.Is(serveErr, http.ErrServerClosed) && err == nil {
-		err = serveErr
+	for _, srv := range servers {
+		if e := srv.Shutdown(shutdownCtx); err == nil {
+			err = e
+		}
+	}
+	for range servers {
+		if e := <-errc; !errors.Is(e, http.ErrServerClosed) && err == nil {
+			err = e
+		}
 	}
 	if err != nil {
 		return fmt.Errorf("shutting down: %w", err)
 	}
 	return failure
+}
+
+// loadPlainHTTP reads whether the UI may be used over plain HTTP. If the
+// settings can't be read, it keeps the last answer (at first: no).
+func loadPlainHTTP(ctx context.Context, settings *system.Manager, plain *atomic.Bool, logger *slog.Logger) {
+	st, err := settings.Get(ctx)
+	if err != nil {
+		logger.Warn("network settings not read", "err", err)
+		return
+	}
+	plain.Store(st.Network.HTTPEnabled)
 }
 
 // legacyAutomations is the M1 rule file, imported once (decision 0011).

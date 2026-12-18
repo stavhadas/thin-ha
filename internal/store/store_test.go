@@ -182,3 +182,32 @@ func TestSnapshot(t *testing.T) {
 		t.Errorf("snapshot setting = %s, %v, %v", v, ok, err)
 	}
 }
+
+// TestUpgradeKeepsData opens a database of 0.5 (before users) with the
+// current migrations.
+func TestUpgradeKeepsData(t *testing.T) {
+	old := fstest.MapFS{}
+	for _, name := range []string{"0001_init.sql", "0002_history.sql", "0003_automations.sql"} {
+		data, err := fs.ReadFile(migrations.FS, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		old[name] = &fstest.MapFile{Data: data}
+	}
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "a.db")
+	db := open(t, path, old)
+	if err := db.PutSetting(ctx, "settings.timezone", []byte(`"Asia/Jerusalem"`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db = open(t, path, migrations.FS)
+	if v, ok, err := db.Setting(ctx, "settings.timezone"); string(v) != `"Asia/Jerusalem"` || !ok || err != nil {
+		t.Errorf("setting after the upgrade = %s, %v, %v", v, ok, err)
+	}
+	if users, err := db.Users(ctx); len(users) != 0 || err != nil {
+		t.Errorf("Users = %v, %v", users, err)
+	}
+}

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Development installer for the rig (package.md §7.1, the M1 subset): no
-# package verification, update units or polkit rule yet (M6), no TLS (M4).
+# package verification, update units or polkit rule yet (M6).
 # Run from the extracted package: sudo ./install/install.sh
 # Running it again installs this package and restarts the service.
 set -euo pipefail
@@ -27,6 +27,8 @@ mv -T /opt/thin-ha/current.new /opt/thin-ha/current
 
 # 3. State directories.
 install -d -o thinha -g thinha -m 0750 /var/lib/thin-ha /var/lib/thin-ha/{db,z2m,backups,update}
+install -d -o thinha -g thinha -m 0700 /var/lib/thin-ha/tls
+ln -sfn /opt/thin-ha/current/bin/thin-ha /usr/local/bin/thin-ha # for reset-password
 
 # 4. systemd unit and journald drop-in.
 install -m 0644 "$dest/systemd/thin-ha.service" /etc/systemd/system/thin-ha.service
@@ -43,8 +45,24 @@ if [[ -f $cfg ]] && grep -q '^dtoverlay=vc4-kms-v3d$' "$cfg"; then
   reboot_needed=1
 fi
 
+# 5. The name (FR-71): avahi announces <hostname>.local. The hostname changes
+# only if it is still Raspberry Pi OS's default.
+if [[ $(hostname) == raspberrypi ]]; then
+  hostnamectl set-hostname thin-ha
+  sed -i 's/^\(127\.0\.1\.1[[:space:]]\+\)raspberrypi$/\1thin-ha/' /etc/hosts
+fi
+if ! systemctl cat avahi-daemon.service >/dev/null 2>&1; then
+  apt-get install -y avahi-daemon ||
+    echo "warning: avahi-daemon is not installed; use the IP address instead of the name" >&2
+fi
+if systemctl cat avahi-daemon.service >/dev/null 2>&1; then
+  systemctl enable --now avahi-daemon.service
+  systemctl restart avahi-daemon.service # announces a new hostname
+fi
+
 # 6. Start.
 systemctl daemon-reload
 systemctl enable --now thin-ha.service
-echo "thin-HA $version installed. Open http://$(hostname -I | awk '{print $1}'):8080"
+echo "thin-HA $version installed. Open https://$(hostname).local to finish setup"
+echo "(or https://$(hostname -I | awk '{print $1}') if the name doesn't open)"
 [[ -z $reboot_needed ]] || echo "The GPU memory reserve changed: reboot once to apply it."

@@ -87,7 +87,7 @@ Type=notify
 User=thinha
 Group=thinha
 SupplementaryGroups=dialout
-ExecStart=/opt/thin-ha/current/bin/thin-ha serve
+ExecStart=/opt/thin-ha/current/bin/thin-ha serve --https :443 --http :80
 WatchdogSec=30s
 Restart=always
 RestartSec=2s
@@ -101,6 +101,7 @@ DevicePolicy=closed
 DeviceAllow=char-ttyUSB rw
 DeviceAllow=char-ttyACM rw
 AmbientCapabilities=CAP_NET_BIND_SERVICE   # to bind :443/:80
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 ```
 
 ### 3.3 Filesystem layout
@@ -114,7 +115,8 @@ AmbientCapabilities=CAP_NET_BIND_SERVICE   # to bind :443/:80
   db/thin-ha.db (+ -wal, -shm)       # SQLite, single source of truth
   z2m/                               # Z2M data dir: configuration.yaml (generated),
                                      #   database.db, coordinator_backup.json, state.json
-  tls/cert.pem key.pem
+  tls/                               # mode 0700: ca-with-key.pem, hub-with-key.pem,
+                                     #   uploaded-with-key.pem (decision 0016)
   tailscale/                         # tailscaled state (node key, ts.net cert); only once remote access is used
   backups/thin-ha-<ts>.tar.gz        # scheduled + pre-update backups (keep N)
   update/                            # staging area for downloaded releases
@@ -125,7 +127,7 @@ Only `/var/lib/thin-ha` is writable by the service (G-07, NFR-06). At most 2 rel
 | Port | Bind | Purpose |
 |---|---|---|
 | 443 | 0.0.0.0 | HTTPS: UI, REST, WebSocket |
-| 80 | 0.0.0.0 | Redirects to 443 (can be turned off; also serves the UI over plain HTTP if the user explicitly allows it) |
+| 80 | 0.0.0.0 | Redirects to 443, and answers `/health`. Serves the UI over plain HTTP if an admin allows it (`network.http_enabled`, off by default) |
 | 1883 (configurable) | **127.0.0.1** | Embedded MQTT broker, only for Z2M |
 | 8443 (configurable) | **127.0.0.1** | Remote listener: plain HTTP, only for tailscaled, served with the remote policy (§10). Open only while remote access is on |
 
@@ -495,8 +497,8 @@ On SIGTERM (normal stop or update), the recorder flushes before exiting. On a po
 
 | Layer | Measure |
 |---|---|
-| Network | HTTPS on 443 with a self-signed ECDSA cert (FR-64); HTTP on 80 only redirects (unless the user opts in); broker on 127.0.0.1 only |
-| Authentication | First admin created at onboarding (no defaults, FR-60); argon2id hashes; login rate limit of 10 failures / 5 min / IP, then a 15 min lockout (FR-65) |
+| Network | HTTPS on 443 (TLS 1.2+) with a certificate signed by the hub's own CA, which can sign only for `.local` names and private addresses and which phones trust once; renewed by the hub; or an uploaded one (FR-64, [decision 0016](decisions/0016-m4-auth-details.md)); HTTP on 80 only redirects (unless the user opts in); broker on 127.0.0.1 only |
+| Authentication | First admin created at onboarding (no defaults, FR-60); a forgotten password is reset over SSH with `thin-ha reset-password`; argon2id hashes; login rate limit of 10 failures / 5 min / IP, then a 15 min lockout (FR-65) |
 | Sessions | Random 256-bit ID, only the hash is stored; `HttpOnly; Secure; SameSite=Strict` (over plain HTTP, a separate cookie without `Secure`, [decision 0016](decisions/0016-m4-auth-details.md)); 30-day idle expiry; list and revoke (FR-62). Last use is kept in memory and written at most once an hour (G-07). Ending a session or deleting a user closes their WebSocket connections |
 | API | Every route needs a session or a bearer token (FR-102) except the public list of [contracts.md §2.8](contracts.md#28-authentication--roles). `GET /health` returns status, version and uptime only. `nosniff`, no framing by other pages |
 | CSRF | Requests that change state over cookies must have a matching `Origin`, or `Sec-Fetch-Site: same-origin` |
