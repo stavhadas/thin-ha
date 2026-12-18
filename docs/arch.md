@@ -301,8 +301,8 @@ Each time `bridge/devices` arrives (always on connect, because it is retained):
 |---|---|---|
 | `schema_version` | `version`, `applied_at` | AC-05 |
 | `settings` | `key`, `value` (JSON) | Location, timezone, units, retention, backup schedule, Zigbee network identity, broker credentials |
-| `users` | `id`, `username`, `pw_hash`, `role` (`admin`/`user`), `created_at` | FR-60, FR-61 |
-| `sessions` | `id_hash`, `user_id`, `created_at`, `last_seen`, `user_agent`, `ip`, `origin` (`lan`/`remote`, MR) | FR-62, FR-67 |
+| `users` | `id`, `username`, `display_name`, `pw_hash`, `role` (`admin`/`user`), `created_at` | FR-60, FR-61 |
+| `sessions` | `id`, `id_hash`, `user_id`, `created_at`, `last_seen`, `user_agent`, `ip`, `origin` (`lan`/`remote`, MR) | FR-62, FR-67 |
 | `api_tokens` | `id`, `token_hash`, `user_id`, `name`, `created_at`, `last_used`, `remote_allowed` (MR) | FR-63, FR-67 |
 | `areas` | `id`, `name`, `sort` | |
 | `devices` | `id` (IEEE), `adapter`, `name`, `area_id`, `manufacturer`, `model`, `firmware`, `power_source`, `status` (`interviewing`/`ready`/`unsupported`/`removed`) | Matches the API's `Device` |
@@ -326,7 +326,7 @@ Automations, scenes and helper configs are stored as JSON with a `*_version` fie
 ### 6.3 Retention
 - `history_states` and `history_events`: purged every hour, in batches, older than `retention_days` (default 7, range 1–30, FR-50).
 - `notifications`: last 500.
-- `sessions`: expire after 30 days of inactivity.
+- `sessions`: expire after 30 days of inactivity. `last_seen` (and a token's `last_used`) is kept in memory and written once an hour and at shutdown, so using the hub doesn't wear the SD card (G-07).
 
 ---
 
