@@ -57,7 +57,7 @@ Coverage gate: **≥ 80 % of lines** across the core packages listed in G-15 (`a
 ## 4. Integration & end-to-end
 
 - **Test kit** (`internal/testkit`): starts a full core in-process on random ports with a temporary data dir, the embedded broker and an in-process simulator. It provides helpers: `PairDevice(fixture)`, `WaitState(entity, state)`, `Clock.Advance(d)`.
-- **End-to-end** (`web/e2e/`): Playwright starts the real `thin-ha` binary with `--sim scenario.json`. It runs at 390×844 (phone) and 1280×800 (desktop), with light and dark themes, in Chromium and WebKit (Safari is the main iOS engine). The setup creates an admin on each shared core, so specs start logged in; specs about users, login and HTTPS start a fresh core per test (`web/e2e/test.ts`). `E2E_PORT` moves the cores, so several runs can go side by side, e.g. one per `--project`.
+- **End-to-end** (`web/e2e/`): Playwright starts the real `thin-ha` binary with `--sim scenario.json`. It runs at 390×844 (phone) and 1280×800 (desktop), with light and dark themes, in Chromium and WebKit (Safari is the main iOS engine). The setup creates an admin on each shared core, so specs start logged in; specs about users, login and HTTPS start a fresh core per test (`web/e2e/test.ts`). `E2E_PORT` moves the cores, so several runs can go side by side, e.g. one per `--project` (two at a time on 4 cores; with more, tests time out).
 - **Smoke suite** (every PR, ≤ 3 min): onboarding → add device → toggle → create an automation with the editor → it fires.
 - **Full suite** (nightly): every screen and every state in the [UX mockups](ux.md#3-screen-inventory), and every rule-format type created **through the editor UI** (G-17).
 - Every API response in integration and e2e runs is checked against OpenAPI (CT-4).

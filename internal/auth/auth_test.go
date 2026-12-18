@@ -115,6 +115,18 @@ func TestPasswordHash(t *testing.T) {
 	}
 }
 
+// An unknown username must look like a wrong password: checked at the same
+// cost, refused without an error.
+func TestDecoyHash(t *testing.T) {
+	d := decoyHash(cheap)
+	if d == decoyHash(cheap) || len(d) != len(HashPassword(password, cheap)) {
+		t.Fatalf("decoy %s", d)
+	}
+	if ok, err := verifyPassword(password, d); ok || err != nil {
+		t.Fatalf("decoy: %v %v", ok, err)
+	}
+}
+
 // BenchmarkHash shows what a login costs: about 250 ms on a Pi 4.
 func BenchmarkHash(b *testing.B) {
 	for b.Loop() {

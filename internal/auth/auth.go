@@ -154,7 +154,7 @@ type Manager struct {
 	log    *slog.Logger
 	params Params
 	limit  *limiter
-	dummy  string // hash checked for unknown usernames, so they take as long
+	decoy  string // hash checked for unknown usernames, so they take as long
 
 	// edit serialises logins and changes. Only one password is hashed at a
 	// time, which bounds the memory logins use (32 MiB each).
@@ -176,7 +176,7 @@ func New(ctx context.Context, opts Options) (*Manager, error) {
 	if m.params == (Params{}) {
 		m.params = DefaultParams
 	}
-	m.dummy = HashPassword(rand.Text(), m.params)
+	m.decoy = decoyHash(m.params)
 	users, err := m.store.Users(ctx)
 	if err != nil {
 		return nil, err
@@ -347,7 +347,7 @@ func (m *Manager) Login(ctx context.Context, username, password string, c Client
 	if err != nil {
 		return "", User{}, err
 	}
-	id, hash := "", m.dummy
+	id, hash := "", m.decoy
 	for _, r := range rows {
 		if r.Username == strings.ToLower(username) {
 			id, hash = r.ID, r.PwHash

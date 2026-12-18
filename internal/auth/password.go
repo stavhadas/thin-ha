@@ -33,7 +33,19 @@ var errBadHash = errors.New("malformed password hash")
 func HashPassword(password string, p Params) string {
 	salt := make([]byte, saltLen)
 	_, _ = rand.Read(salt) // crypto/rand never fails (Go 1.24+)
-	key := argon2.IDKey([]byte(password), salt, p.Time, p.MemoryKiB, p.Threads, keyLen)
+	return phc(p, salt, argon2.IDKey([]byte(password), salt, p.Time, p.MemoryKiB, p.Threads, keyLen))
+}
+
+// decoyHash returns a hash that no password matches, but that takes as long
+// to check as a real one. It is random instead of hashed, because hashing at
+// startup would cost time and leave the core 32 MiB larger (G-01).
+func decoyHash(p Params) string {
+	b := make([]byte, saltLen+keyLen)
+	_, _ = rand.Read(b)
+	return phc(p, b[:saltLen], b[saltLen:])
+}
+
+func phc(p Params, salt, key []byte) string {
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, p.MemoryKiB, p.Time, p.Threads,
 		base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(key))
 }
