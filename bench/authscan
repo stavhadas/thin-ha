@@ -1,7 +1,178 @@
 #!/usr/bin/env bash
-# G-19: every route without auth answers 401, except the public list. Needs
-# auth (M4); until then it reports "na".
+# G-19: scans a hub over HTTPS without logging in. Every route outside the
+# public list must answer 401, also with a made-up cookie or token; there
+# are no default credentials; HTTPS works with the hub's CA; HTTP redirects;
+# another site can't use a session. Prints each finding on stderr.
+#
+# By default it starts a fresh core with the simulator. Against a running
+# hub (the rig): AUTHSCAN_HOST=192.168.1.5 bench/authscan. That run only
+# sends requests that a hub refuses, and skips the session checks.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source bench/lib.sh
-emit G-19 na findings 0 na
+
+host=${AUTHSCAN_HOST:-}
+https_port=${AUTHSCAN_HTTPS_PORT:-443}
+http_port=${AUTHSCAN_HTTP_PORT:-80}
+fresh=
+if [[ -z $host ]]; then
+  fresh=1
+  host=127.0.0.1
+  http_port=$(free_port)
+  https_port=$(free_port)
+  CORE_DATA=$(mktemp -d)
+  "$BIN" serve --http "127.0.0.1:$http_port" --https "127.0.0.1:$https_port" --mqtt 127.0.0.1:0 --data "$CORE_DATA" --sim "$SCENARIO" 2>/dev/null &
+  CORE_PID=$!
+  trap 'kill -TERM "$CORE_PID" 2>/dev/null; wait "$CORE_PID" 2>/dev/null; rm -rf "$CORE_DATA"' EXIT
+  wait_health "$http_port" 10 || { emit G-19 na findings 0 false; exit 1; }
+fi
+
+routes=$(mktemp)
+go run ./tools/routes >"$routes"
+findings=$(python3 -W ignore - "$routes" "$host" "$http_port" "$https_port" "$fresh" <<'PY'
+import http.client, json, re, ssl, sys
+
+routes_file, host, http_port, https_port, fresh = sys.argv[1:]
+routes = json.load(open(routes_file))
+found = []
+
+
+def finding(text):
+    found.append(text)
+    print("finding: " + text, file=sys.stderr)
+
+
+insecure = ssl.create_default_context()
+insecure.check_hostname = False
+insecure.verify_mode = ssl.CERT_NONE
+
+
+def call(method, path, headers=None, body=None, ctx=insecure, plain=False):
+    if plain:
+        c = http.client.HTTPConnection(host, int(http_port), timeout=10)
+    else:
+        c = http.client.HTTPSConnection(host, int(https_port), timeout=10, context=ctx)
+    try:
+        h = dict(headers or {})
+        if body is not None:
+            h["Content-Type"] = "application/json"
+            body = json.dumps(body)
+        c.request(method, path, body=body, headers=h)
+        r = c.getresponse()
+        return r.status, r.headers, r.read()
+    finally:
+        c.close()
+
+
+PUBLIC = {"GET /", "GET /health", "POST /api/v1/auth/login", "GET /api/v1/onboarding",
+          "POST /api/v1/onboarding/admin", "GET /api/v1/system/tls/ca.pem"}
+ANON = {"no login": {}, "a made-up cookie": {"Cookie": "thinha_session=nope; thinha_session_http=nope"},
+        "a made-up token": {"Authorization": "Bearer thha_nope"}}
+WS = {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13",
+      "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ=="}
+scanned = 0
+
+if not any(r["path"] == "/api/v1/ws" for r in routes) or len(routes) < 50:
+    finding("the route list is incomplete")
+for r in routes:
+    name = r["method"] + " " + r["path"]
+    if r["role"] == "public":
+        if name not in PUBLIC:
+            finding(name + " is public but not on the list")
+        continue
+    path = re.sub(r"[{}]", "", r["path"])
+    if r["path"] == "/api/v1/ws":
+        continue  # checked below
+    for what, headers in ANON.items():
+        status, _, _ = call(r["method"], path, headers)
+        scanned += 1
+        if status != 401:
+            finding("%s with %s answers %d" % (name, what, status))
+
+# The WebSocket opens and waits for a token, but says nothing before it.
+def ws_frame(headers):
+    c = http.client.HTTPSConnection(host, int(https_port), timeout=10, context=insecure)
+    try:
+        c.request("GET", "/api/v1/ws", headers={**WS, **headers})
+        s = c.sock
+        r = c.getresponse()
+        if r.status != 101:
+            return r.status, b""
+        return 101, r.fp.read1(512) if r.fp else s.recv(512)
+    finally:
+        c.close()
+
+
+status, _, _ = call("GET", "/api/v1/ws", {**WS, "Origin": "https://evil.example"})
+if status != 403:
+    finding("the WebSocket opens for another site (%d)" % status)
+status, frame = ws_frame({})
+# A close frame (0x88) with 4401 is the only thing it may send.
+if status != 101 or frame[:1] != b"\x88" or int.from_bytes(frame[2:4], "big") != 4401:
+    finding("the WebSocket without a login: %d %r" % (status, frame[:80]))
+
+for user, password in [("admin", "admin"), ("admin", "password"), ("thinha", "thinha")]:
+    status, _, _ = call("POST", "/api/v1/auth/login", body={"username": user, "password": password})
+    if status != 401:
+        finding("login as %s/%s answers %d" % (user, password, status))
+
+# HTTPS: the served CA vouches for the certificate, also for the name.
+status, headers, ca = call("GET", "/api/v1/system/tls/ca.pem")
+if status != 200 or b"PRIVATE" in ca:
+    finding("ca.pem answers %d" % status)
+else:
+    trusted = ssl.create_default_context(cadata=ca.decode())
+    try:
+        call("GET", "/health", ctx=trusted)
+    except ssl.SSLError as e:
+        finding("the certificate is not trusted with the hub's CA: %s" % e)
+old = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+old.check_hostname = False
+old.verify_mode = ssl.CERT_NONE
+try:
+    old.minimum_version = ssl.TLSVersion.TLSv1
+    old.maximum_version = ssl.TLSVersion.TLSv1_1
+    old.set_ciphers("ALL:@SECLEVEL=0")
+    call("GET", "/health", ctx=old)
+    finding("TLS 1.1 is accepted")
+except (ssl.SSLError, OSError, ValueError):
+    pass
+status, headers, _ = call("GET", "/api/v1/devices", plain=True)
+if status != 308 or not headers.get("Location", "").startswith("https://"):
+    finding("plain HTTP answers %d" % status)
+
+if fresh:
+    own = "https://%s:%s" % (host, https_port)
+    admin = {"username": "scan", "password": "authscan-password"}
+    status, _, _ = call("POST", "/api/v1/onboarding/admin", {"Origin": "https://evil.example"}, admin)
+    if status != 403:
+        finding("another site can create the admin (%d)" % status)
+    status, headers, _ = call("POST", "/api/v1/onboarding/admin", {"Origin": own}, admin)
+    cookie = headers.get("Set-Cookie", "")
+    if status != 201:
+        finding("creating the admin answers %d" % status)
+    for flag in ("Secure", "HttpOnly", "SameSite=Strict"):
+        if flag not in cookie:
+            finding("the session cookie lacks " + flag)
+    session = {"Cookie": cookie.split(";")[0]}
+    status, _, _ = call("GET", "/api/v1/auth/me", session)
+    if status != 200:
+        finding("the session doesn't work (%d)" % status)
+    for what, h in {"another site": {"Origin": "https://evil.example"}, "no origin": {},
+                    "a cross-site fetch": {"Sec-Fetch-Site": "cross-site"}}.items():
+        status, _, _ = call("POST", "/api/v1/areas", {**session, **h}, {"name": "x"})
+        if status != 403:
+            finding("a change with a session from %s answers %d" % (what, status))
+    status, _, _ = call("POST", "/api/v1/onboarding/admin", {"Origin": own}, {"username": "two", "password": "authscan-password"})
+    if status != 403:
+        finding("a second first admin: %d" % status)
+
+print("scanned %d requests on %d routes" % (scanned, len(routes)), file=sys.stderr)
+print(len(found))
+PY
+) || findings=na
+rm -f "$routes"
+pass=false
+[[ $findings == 0 ]] && pass=true
+emit G-19 "$findings" findings 0 "$pass"
+[[ $pass == true ]]
