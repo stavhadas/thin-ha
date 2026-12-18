@@ -25,6 +25,9 @@
     if (r) hub.automations.set(r.value.id, r.value);
   }
 
+  // Who can't edit an automation sees its last run instead.
+  const page = (id: string) => href({ name: hub.admin ? 'automation' : 'trace', id });
+
   function badge(a: Automation): string {
     if (a.problems.length > 0) return t('auto.badge_problem');
     if (a.running) return t('auto.running');
@@ -43,20 +46,22 @@
   <ul class="st-list">
     {#each list as a (a.id)}
       <li class="st-row">
-        <a class="st-grow au-link" href={href({ name: 'automation', id: a.id })}>
+        <a class="st-grow au-link" href={page(a.id)}>
           <b>{a.document.name}</b><br />
           <span class="st-muted">{summary(names, a.document)}</span><br />
           <span class="au-badge" class:au-bad={a.problems.length > 0 || failed(a.last_result)}>
             {badge(a)}
           </span>
         </a>
-        <input
-          type="checkbox"
-          role="switch"
-          aria-label={t('auto.enabled_named', { name: a.document.name })}
-          checked={a.document.enabled}
-          onchange={(ev) => void setEnabled(a, ev.currentTarget.checked)}
-        />
+        {#if hub.admin}
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label={t('auto.enabled_named', { name: a.document.name })}
+            checked={a.document.enabled}
+            onchange={(ev) => void setEnabled(a, ev.currentTarget.checked)}
+          />
+        {/if}
       </li>
     {/each}
   </ul>
@@ -67,9 +72,11 @@
     <div class="au-big" aria-hidden="true">⚡</div>
     <h2>{t('auto.empty_title')}</h2>
     <p class="st-muted">{t('auto.empty_body')}</p>
-    <a class="st-btn primary block" href={href({ name: 'automation', id: 'new' })}>
-      {t('auto.empty_action')}
-    </a>
+    {#if hub.admin}
+      <a class="st-btn primary block" href={href({ name: 'automation', id: 'new' })}>
+        {t('auto.empty_action')}
+      </a>
+    {/if}
   </div>
 {:else}
   {#if attention.length > 0}

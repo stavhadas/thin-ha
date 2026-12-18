@@ -2,7 +2,16 @@
 // server-side routing, e.g. #/entity/light.0x…_light.
 
 export type SettingsPage =
-  'index' | 'devices' | 'rooms' | 'history' | 'zigbee' | 'sensibo' | 'activity';
+  | 'index'
+  | 'devices'
+  | 'rooms'
+  | 'history'
+  | 'zigbee'
+  | 'sensibo'
+  | 'activity'
+  | 'place'
+  | 'access'
+  | 'https';
 
 /** The three lists of the Automations tab (ux automations mockup). */
 export type AutoView = 'automations' | 'scenes' | 'helpers';
@@ -26,6 +35,9 @@ const SETTINGS: readonly SettingsPage[] = [
   'zigbee',
   'sensibo',
   'activity',
+  'place',
+  'access',
+  'https',
 ];
 const VIEWS: readonly AutoView[] = ['scenes', 'helpers'];
 
@@ -95,6 +107,21 @@ export function href(r: Route): string {
       return '#/inbox';
     case 'settings':
       return r.page === 'index' ? '#/settings' : `#/settings/${r.page}`;
+  }
+}
+
+/** Whether only an admin can use a screen: it changes the hub (contracts.md §2.8). */
+export function adminOnly(r: Route): boolean {
+  switch (r.name) {
+    case 'add':
+    case 'device':
+    case 'automation':
+    case 'scene':
+      return true;
+    case 'settings':
+      return !['index', 'activity', 'access'].includes(r.page);
+    default:
+      return false;
   }
 }
 

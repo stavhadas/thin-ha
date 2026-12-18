@@ -120,14 +120,16 @@
               </button>
             {/if}
           {/if}
-          <button
-            type="button"
-            class="st-btn"
-            aria-label={t('helpers.delete_named', { name: h.document.name })}
-            onclick={() => (deleting = h.entity_id)}
-          >
-            🗑
-          </button>
+          {#if hub.admin}
+            <button
+              type="button"
+              class="st-btn"
+              aria-label={t('helpers.delete_named', { name: h.document.name })}
+              onclick={() => (deleting = h.entity_id)}
+            >
+              🗑
+            </button>
+          {/if}
         </div>
         {#if deleting === h.entity_id}
           <div class="st-confirm">
@@ -197,7 +199,7 @@
       </button>
     </div>
   </form>
-{:else}
+{:else if hub.admin}
   <button type="button" class="st-btn block" onclick={() => (adding = true)}>
     {t('helpers.add')}
   </button>

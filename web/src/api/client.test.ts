@@ -2,23 +2,43 @@ import { describe, expect, it } from 'vitest';
 import {
   ApiError,
   codeOf,
+  completeOnboarding,
   createArea,
+  createFirstAdmin,
+  createToken,
+  createUser,
   deleteArea,
+  deleteUser,
   getDevice,
   getHealth,
   getHistory,
+  getMe,
   getLogbook,
+  getOnboarding,
   getSettings,
+  getTls,
   getZigbee,
   listAreas,
   listDevices,
   listEntities,
+  listSessions,
+  listTokens,
+  listUsers,
+  login,
+  logout,
+  onUnauthenticated,
   removeDevice,
   renameArea,
+  resetTls,
+  revokeSession,
+  revokeToken,
   setAreaOrder,
+  setPassword,
   updateDevice,
   updateEntity,
   updateSettings,
+  updateUser,
+  uploadTls,
 } from './client';
 
 function fakeFetch(status: number, body: unknown): typeof fetch {
@@ -179,5 +199,115 @@ describe('client', () => {
     const r = recorder([json({ id: '0x a' })]);
     await getDevice('0x a', r.fn);
     expect(r.calls[0]?.url).toBe('/api/v1/devices/0x%20a');
+  });
+});
+
+describe('users and login', () => {
+  const answer = (status: number, body?: unknown, headers?: Record<string, string>) =>
+    new Response(body === undefined ? null : JSON.stringify(body), { status, headers });
+
+  it('sends what the API expects', async () => {
+    const u = { id: 'usr_1' };
+    const { fn, calls } = recorder([
+      answer(200, { user: u }),
+      answer(204),
+      answer(200, { user: u }),
+      answer(200, { sessions: [] }),
+      answer(204),
+      answer(200, { tokens: [] }),
+      answer(201, { secret: 'thha_x' }),
+      answer(204),
+      answer(200, { users: [u] }),
+      answer(201, u),
+      answer(200, u),
+      answer(204),
+      answer(204),
+      answer(204),
+      answer(200, { completed: false }),
+      answer(201, { user: u }),
+      answer(204),
+    ]);
+    const ana = { username: 'ana', display_name: 'Ana', password: '0123456789' };
+    expect(await login('ana', 'pw', fn)).toEqual(u);
+    await logout(fn);
+    expect(await getMe(fn)).toEqual(u);
+    expect(await listSessions(fn)).toEqual([]);
+    await revokeSession('ses_1', fn);
+    expect(await listTokens(fn)).toEqual([]);
+    expect((await createToken('x', fn)).secret).toBe('thha_x');
+    await revokeToken('tok_1', fn);
+    expect(await listUsers(fn)).toEqual([u]);
+    await createUser(ana, fn);
+    await updateUser('usr_1', { role: 'admin' }, fn);
+    await deleteUser('usr_1', fn);
+    await setPassword('usr_1', 'new', 'old', fn);
+    await setPassword('usr_2', 'new', undefined, fn);
+    expect((await getOnboarding(fn)).completed).toBe(false);
+    expect(await createFirstAdmin(ana, fn)).toEqual(u);
+    await completeOnboarding(fn);
+    expect(calls.map((c) => `${c.method} ${c.url.replace('/api/v1', '')}`)).toEqual([
+      'POST /auth/login',
+      'POST /auth/logout',
+      'GET /auth/me',
+      'GET /auth/sessions',
+      'DELETE /auth/sessions/ses_1',
+      'GET /tokens',
+      'POST /tokens',
+      'DELETE /tokens/tok_1',
+      'GET /users',
+      'POST /users',
+      'PATCH /users/usr_1',
+      'DELETE /users/usr_1',
+      'POST /users/usr_1/password',
+      'POST /users/usr_2/password',
+      'GET /onboarding',
+      'POST /onboarding/admin',
+      'POST /onboarding/complete',
+    ]);
+    expect(calls[12]?.body).toEqual({ new_password: 'new', current_password: 'old' });
+    expect(calls[13]?.body).toEqual({ new_password: 'new' });
+  });
+
+  it('uploads a certificate as a form', async () => {
+    let sent: RequestInit | undefined;
+    const fn: typeof fetch = (_, init) => {
+      sent = init;
+      return Promise.resolve(answer(200, { self_signed: false }));
+    };
+    expect((await uploadTls(new Blob(['c']), new Blob(['k']), fn)).self_signed).toBe(false);
+    const form = sent?.body as FormData;
+    expect([...form.keys()]).toEqual(['certificate', 'private_key']);
+    expect(sent?.headers).not.toHaveProperty('Content-Type'); // the browser adds the boundary
+    await getTls(fn);
+    await resetTls(fn);
+    expect(sent?.method).toBe('DELETE');
+  });
+
+  it('reports the end of a session, but not a refused login', async () => {
+    let ended = 0;
+    onUnauthenticated(() => ended++);
+    const refuse: typeof fetch = () => Promise.resolve(answer(401, { code: 'unauthenticated' }));
+    await expect(login('a', 'b', refuse)).rejects.toMatchObject({ status: 401 });
+    expect(ended).toBe(0);
+    await expect(listAreas(refuse)).rejects.toMatchObject({ code: 'unauthenticated' });
+    expect(ended).toBe(1);
+    onUnauthenticated(() => undefined);
+  });
+
+  it('keeps the waiting time and the refused field', async () => {
+    const locked: typeof fetch = () =>
+      Promise.resolve(answer(429, { code: 'rate_limited' }, { 'Retry-After': '840' }));
+    await expect(login('a', 'b', locked)).rejects.toMatchObject({ retryAfter: 840 });
+    const bad: typeof fetch = () =>
+      Promise.resolve(
+        answer(400, {
+          code: 'validation_failed',
+          errors: [{ path: '/private_key', code: 'mismatch', message: 'x' }],
+        }),
+      );
+    await expect(uploadTls(new Blob(), new Blob(), bad)).rejects.toMatchObject({
+      field: '/private_key',
+      reason: 'mismatch',
+    });
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { href, parse, tab, type Route } from './router';
+import { adminOnly, href, parse, tab, type Route } from './router';
 
 describe('router', () => {
   it('parses every route', () => {
@@ -28,6 +28,9 @@ describe('router', () => {
       { name: 'device', id: '0x1' },
       { name: 'settings', page: 'index' },
       { name: 'settings', page: 'activity' },
+      { name: 'settings', page: 'place' },
+      { name: 'settings', page: 'access' },
+      { name: 'settings', page: 'https' },
       { name: 'automations', view: 'automations' },
       { name: 'automations', view: 'scenes' },
       { name: 'automations', view: 'helpers' },
@@ -38,6 +41,17 @@ describe('router', () => {
       { name: 'inbox' },
     ];
     for (const r of routes) expect(parse(href(r))).toEqual(r);
+  });
+
+  it('knows what only admins open', () => {
+    const open = (hash: string) => !adminOnly(parse(hash));
+    for (const h of ['#/', '#/entity/x', '#/automations', '#/automation/a/trace', '#/inbox'])
+      expect(open(h), h).toBe(true);
+    for (const h of ['#/settings', '#/settings/activity', '#/settings/access'])
+      expect(open(h), h).toBe(true);
+    for (const h of ['#/add', '#/device/x', '#/automation/a', '#/scene/s', '#/settings/rooms'])
+      expect(open(h), h).toBe(false);
+    expect(open('#/settings/https')).toBe(false);
   });
 
   it('maps routes to tabs', () => {

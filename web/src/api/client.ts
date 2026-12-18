@@ -66,6 +66,13 @@ export type Scene = Omit<Schema['SceneRecord'], 'document'> & { document: SceneD
 export type HelperDoc = Schema['$defs-toggle'] | Schema['$defs-timer'];
 export type Helper = Omit<Schema['HelperRecord'], 'document'> & { document: HelperDoc };
 export type HelperPatch = Schema['HelperPatch'];
+export type User = Schema['User'];
+export type Role = User['role'];
+export type Session = Schema['Session'];
+export type Token = Schema['Token'];
+export type TokenCreated = Schema['TokenCreated'];
+export type TlsInfo = Schema['TlsInfo'];
+export type Onboarding = Schema['Onboarding'];
 export type Notification = Schema['Notification'];
 export type NotificationPage = Schema['NotificationPage'];
 
@@ -74,6 +81,11 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code = '',
+    /** Seconds to wait before trying again (rate_limited). */
+    readonly retryAfter = 0,
+    /** The first field the hub refused, as a JSON pointer, and why. */
+    readonly field = '',
+    readonly reason = '',
   ) {
     super(`HTTP ${String(status)}${code ? ` ${code}` : ''}`);
     this.name = 'ApiError';
@@ -82,6 +94,7 @@ export class ApiError extends Error {
 
 interface Req {
   method?: string;
+  form?: FormData;
   body?: unknown;
   ifMatch?: string;
 }
@@ -92,6 +105,13 @@ export interface Tagged<T> {
   etag: string;
 }
 
+let unauthenticated: () => void = () => undefined;
+
+/** Sets what happens when the hub says that nobody is logged in (any more). */
+export function onUnauthenticated(fn: () => void): void {
+  unauthenticated = fn;
+}
+
 async function call<T>(path: string, fetchFn: typeof fetch, req: Req = {}): Promise<Tagged<T>> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (req.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -99,16 +119,25 @@ async function call<T>(path: string, fetchFn: typeof fetch, req: Req = {}): Prom
   const res = await fetchFn(path, {
     method: req.method ?? 'GET',
     headers,
-    body: req.body === undefined ? undefined : JSON.stringify(req.body),
+    body: req.form ?? (req.body === undefined ? undefined : JSON.stringify(req.body)),
   });
   if (!res.ok) {
-    let code = '';
+    let problem: { code?: string; errors?: { path?: string; code?: string }[] } = {};
     try {
-      code = ((await res.json()) as { code?: string }).code ?? '';
+      problem = (await res.json()) as typeof problem;
     } catch {
       // not a problem document
     }
-    throw new ApiError(res.status, code);
+    // a refused login is an answer, not the end of a session
+    if (res.status === 401 && path !== LOGIN) unauthenticated();
+    const [first] = problem.errors ?? [];
+    throw new ApiError(
+      res.status,
+      problem.code,
+      Number(res.headers.get('Retry-After') ?? 0) || 0,
+      first?.path,
+      first?.code,
+    );
   }
   const etag = res.headers.get('ETag') ?? '';
   if (res.status === 204) return { value: undefined as T, etag };
@@ -120,6 +149,146 @@ async function getJSON<T>(path: string, fetchFn: typeof fetch): Promise<T> {
 }
 
 const enc = encodeURIComponent;
+const LOGIN = '/api/v1/auth/login';
+
+/** login: sets the session cookie. Wrong credentials reject with 401, too many tries with 429. */
+export async function login(
+  username: string,
+  password: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<User> {
+  const body = { username, password };
+  return (await call<{ user: User }>(LOGIN, fetchFn, { method: 'POST', body })).value.user;
+}
+
+/** logout. */
+export async function logout(fetchFn: typeof fetch = fetch): Promise<void> {
+  await call('/api/v1/auth/logout', fetchFn, { method: 'POST' });
+}
+
+/** getMe: the logged-in user. */
+export async function getMe(fetchFn: typeof fetch = fetch): Promise<User> {
+  return (await getJSON<{ user: User }>('/api/v1/auth/me', fetchFn)).user;
+}
+
+/** listSessions: the caller's own. */
+export async function listSessions(fetchFn: typeof fetch = fetch): Promise<Session[]> {
+  return (await getJSON<{ sessions: Session[] }>('/api/v1/auth/sessions', fetchFn)).sessions;
+}
+
+/** revokeSession. */
+export async function revokeSession(id: string, fetchFn: typeof fetch = fetch): Promise<void> {
+  await call(`/api/v1/auth/sessions/${enc(id)}`, fetchFn, { method: 'DELETE' });
+}
+
+/** listTokens. */
+export async function listTokens(fetchFn: typeof fetch = fetch): Promise<Token[]> {
+  return (await getJSON<{ tokens: Token[] }>('/api/v1/tokens', fetchFn)).tokens;
+}
+
+/** createToken: the only answer that has the secret. */
+export async function createToken(
+  name: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<TokenCreated> {
+  return (await call<TokenCreated>('/api/v1/tokens', fetchFn, { method: 'POST', body: { name } }))
+    .value;
+}
+
+/** revokeToken. */
+export async function revokeToken(id: string, fetchFn: typeof fetch = fetch): Promise<void> {
+  await call(`/api/v1/tokens/${enc(id)}`, fetchFn, { method: 'DELETE' });
+}
+
+/** listUsers. */
+export async function listUsers(fetchFn: typeof fetch = fetch): Promise<User[]> {
+  return (await getJSON<{ users: User[] }>('/api/v1/users', fetchFn)).users;
+}
+
+export interface NewUser {
+  username: string;
+  display_name: string;
+  password: string;
+  role?: Role;
+}
+
+/** createUser. */
+export async function createUser(user: NewUser, fetchFn: typeof fetch = fetch): Promise<User> {
+  return (await call<User>('/api/v1/users', fetchFn, { method: 'POST', body: user })).value;
+}
+
+/** updateUser. */
+export async function updateUser(
+  id: string,
+  patch: { display_name?: string; role?: Role },
+  fetchFn: typeof fetch = fetch,
+): Promise<User> {
+  return (await call<User>(`/api/v1/users/${enc(id)}`, fetchFn, { method: 'PATCH', body: patch }))
+    .value;
+}
+
+/** deleteUser. */
+export async function deleteUser(id: string, fetchFn: typeof fetch = fetch): Promise<void> {
+  await call(`/api/v1/users/${enc(id)}`, fetchFn, { method: 'DELETE' });
+}
+
+/** setPassword: your own needs the current one; an admin sets another user's without it. */
+export async function setPassword(
+  id: string,
+  next: string,
+  current?: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<void> {
+  await call(`/api/v1/users/${enc(id)}/password`, fetchFn, {
+    method: 'POST',
+    body: { new_password: next, ...(current === undefined ? {} : { current_password: current }) },
+  });
+}
+
+/** getOnboarding: which first-run steps are done. */
+export function getOnboarding(fetchFn: typeof fetch = fetch): Promise<Onboarding> {
+  return getJSON('/api/v1/onboarding', fetchFn);
+}
+
+/** onboardingCreateAdmin: creates the first admin and logs them in. */
+export async function createFirstAdmin(
+  user: NewUser,
+  fetchFn: typeof fetch = fetch,
+): Promise<User> {
+  return (
+    await call<{ user: User }>('/api/v1/onboarding/admin', fetchFn, { method: 'POST', body: user })
+  ).value.user;
+}
+
+/** onboardingComplete. */
+export async function completeOnboarding(fetchFn: typeof fetch = fetch): Promise<void> {
+  await call('/api/v1/onboarding/complete', fetchFn, { method: 'POST' });
+}
+
+/** Where phones download the hub's CA certificate (getTlsCa). */
+export const CA_URL = '/api/v1/system/tls/ca.pem';
+
+/** getTls: the HTTPS certificate in use. 404 when the hub runs without HTTPS. */
+export function getTls(fetchFn: typeof fetch = fetch): Promise<TlsInfo> {
+  return getJSON('/api/v1/system/tls', fetchFn);
+}
+
+/** uploadTls: a PEM certificate and its key. */
+export async function uploadTls(
+  certificate: Blob,
+  key: Blob,
+  fetchFn: typeof fetch = fetch,
+): Promise<TlsInfo> {
+  const form = new FormData();
+  form.set('certificate', certificate);
+  form.set('private_key', key);
+  return (await call<TlsInfo>('/api/v1/system/tls', fetchFn, { method: 'PUT', form })).value;
+}
+
+/** resetTls: back to the hub's own certificate. */
+export async function resetTls(fetchFn: typeof fetch = fetch): Promise<TlsInfo> {
+  return (await call<TlsInfo>('/api/v1/system/tls', fetchFn, { method: 'DELETE' })).value;
+}
 
 /** GET /health. */
 export function getHealth(fetchFn: typeof fetch = fetch): Promise<Health> {

@@ -69,7 +69,13 @@
 </script>
 
 <header class="st-top">
-  <a class="st-back" href={href({ name: 'automation', id })} aria-label={t('auto.trace.back')}>
+  <a
+    class="st-back"
+    href={href(
+      hub.admin ? { name: 'automation', id } : { name: 'automations', view: 'automations' },
+    )}
+    aria-label={t('auto.trace.back')}
+  >
     ‹
   </a>
   <h1>{t('auto.trace.title')}</h1>

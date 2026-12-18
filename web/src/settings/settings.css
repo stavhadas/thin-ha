@@ -374,3 +374,36 @@ a.st-row:focus-visible,
 .au-wrap > .st-grow {
   flex-basis: 12rem;
 }
+
+/* The pages before the app: login and onboarding; their forms are also used
+   in Settings. */
+.gate {
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem 2rem;
+}
+.gate h1 {
+  font-size: 1.6rem;
+  margin: 0 0 0.5rem;
+}
+.gate-head {
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+.gate-icon {
+  font-size: 3.5rem;
+}
+.gate-foot {
+  margin-top: 1.5rem;
+  text-align: center;
+}
+.gate-field {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.9rem 0;
+}
+.gate-error {
+  padding: 0.7rem 0.8rem;
+  border-radius: 8px;
+  background: var(--banner-err);
+}

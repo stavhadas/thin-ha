@@ -91,7 +91,7 @@ Every v1 MUST requirement is listed in **exactly one** milestone: the one where 
 ### M4: Users & security → `0.6.0`
 | | |
 |---|---|
-| **Scope** | Onboarding wizard, users and roles, login, sessions, API tokens, rate limiting, CSRF, TLS (self-signed + upload), mDNS name, auth on every route |
+| **Scope** | Onboarding wizard, users and roles, login, sessions, API tokens, rate limiting, CSRF, TLS (the hub's own CA + upload), mDNS name, auth on every route, `reset-password` ([decision 0016](decisions/0016-m4-auth-details.md)) |
 | **Completes** | FR-20 (PWA install check, needs HTTPS), FR-60, FR-61, FR-62, FR-63, FR-64, FR-65, FR-70, FR-71, FR-102 |
 | **Exit** | G-19 authscan passes (0 open routes outside the public list). Security checklist review done (with a 24 h wait, dev-guidelines §9.3). Onboarding e2e passes. |
 | **Estimate** | 4 wk |
@@ -158,7 +158,7 @@ Fill in as milestones finish. Keep the original estimates; don't overwrite them.
 | M2 Automations | 7 | | | | 0.3.0 | Moved after M3 (decision 0011) |
 | MY Yeelight | 2 | 2026-12-15 | | | 0.4.0 | Pulled forward from Later ([decision 0013](decisions/0013-yeelight-local-adapter.md)); S-5 passed 2026-12-15 |
 | MS Sensibo | 1 | 2026-12-16 | | | 0.5.0 | Pulled forward from Later ([decision 0014](decisions/0014-sensibo-cloud-adapter.md)); S-6 2026-12-16: no local route on the Sky, cloud API passes |
-| M4 Users & security | 4 | | | | 0.6.0 | |
+| M4 Users & security | 4 | 2026-12-18 | | | 0.6.0 | Code and UI done ([decision 0016](decisions/0016-m4-auth-details.md)). Left: Pi checks (onboarding from a phone, upgrade of the existing database, CA and PWA install on Android and iOS, authscan) and the second security review, at least 24 h after the commits |
 | MR Remote access | 3 | | | | 0.7.0 | Added after M4 ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)); starts with S-7 |
 | M5 Operations | 4 | | | | 0.8.0 | |
 | M6 Packaging & updates | 4 | | | | 0.9.0 | |

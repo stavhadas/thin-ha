@@ -2,11 +2,10 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { homePort, homeURL, pairingPort, pairingURL, port } from './e2e/servers';
+import { bin, homePort, homeURL, pairingPort, pairingURL, port } from './e2e/servers';
 
 // The e2e suite runs against the real core binary with the UI embedded:
-// `make web build` first. THIN_HA_BIN overrides the binary path.
-const bin = process.env.THIN_HA_BIN ?? '../bin/thin-ha';
+// `make web build` first.
 // A fresh data directory per run, so every run starts from an empty database.
 const data = mkdtempSync(join(tmpdir(), 'thin-ha-e2e-'));
 
@@ -15,6 +14,8 @@ const desktop = { viewport: { width: 1280, height: 800 } };
 
 export default defineConfig({
   testDir: 'e2e',
+  // Creates an admin on each shared core and keeps the login (e2e/test.ts).
+  globalSetup: './e2e/setup.ts',
   forbidOnly: !!process.env.CI,
   retries: 0,
   // Tests change the one simulated core's state, so they run one at a time.

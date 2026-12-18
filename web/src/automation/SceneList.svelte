@@ -28,17 +28,25 @@
     <div class="au-big" aria-hidden="true">🎬</div>
     <h2>{t('scenes.empty_title')}</h2>
     <p class="st-muted">{t('scenes.empty_body')}</p>
-    <a class="st-btn primary block" href={href({ name: 'scene', id: 'new' })}>{t('scenes.new')}</a>
+    {#if hub.admin}
+      <a class="st-btn primary block" href={href({ name: 'scene', id: 'new' })}>
+        {t('scenes.new')}
+      </a>
+    {/if}
   </div>
 {:else}
   <ul class="st-list">
     {#each hub.sceneList() as s (s.id)}
       <li>
         <div class="st-row">
-          <a class="st-grow au-link" href={href({ name: 'scene', id: s.id })}>
+          <svelte:element
+            this={hub.admin ? 'a' : 'span'}
+            class="st-grow au-link"
+            href={hub.admin ? href({ name: 'scene', id: s.id }) : undefined}
+          >
             <b>{s.document.name}</b><br />
             <span class="st-muted">{t('scenes.count', { n: s.document.targets.length })}</span>
-          </a>
+          </svelte:element>
           <button
             type="button"
             class="st-btn"

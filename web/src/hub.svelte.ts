@@ -12,6 +12,7 @@ import {
   type Helper,
   type Link,
   type Scene,
+  type User,
   type ZigbeeStatus,
 } from './api/client';
 import type { WsEvent } from './api/ws';
@@ -46,6 +47,9 @@ export class Hub {
   readonly automations = new SvelteMap<string, Automation>();
   readonly scenes = new SvelteMap<string, Scene>();
   readonly helpers = new SvelteMap<string, Helper>();
+  /** The logged-in user. Admin-only controls are hidden from others; the hub refuses them anyway. */
+  me = $state<User | null>(null);
+  readonly admin = $derived(this.me?.role === 'admin');
   unread = $state(0);
   /** Goes up on every notification event, for the inbox to reload. */
   notified = $state(0);

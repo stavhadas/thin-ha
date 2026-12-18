@@ -73,7 +73,7 @@
     </form>
   {:else}
     <h1>{e?.name ?? t('entity.not_found')}</h1>
-    {#if e}
+    {#if e && hub.admin}
       <button
         type="button"
         class="icon-btn"
@@ -357,33 +357,35 @@
       {/if}
     </fieldset>
 
-    <section class="opts" aria-label={t('entity.options')}>
-      <label class="row switch">
-        <span>{t('entity.favorite')}</span>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={e.favorite}
-          onchange={(ev) => void patch({ favorite: ev.currentTarget.checked })}
-        />
-      </label>
-      <label class="row switch">
-        <span>{t('entity.hide')}</span>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={e.hidden}
-          onchange={(ev) => void patch({ hidden: ev.currentTarget.checked })}
-        />
-      </label>
-      {#if e.device_id}
-        <a class="row link" href={href({ name: 'device', id: e.device_id })}>
-          <span>{t('entity.device')}</span><span aria-hidden="true">›</span>
-        </a>
-      {/if}
-    </section>
+    {#if hub.admin}
+      <section class="opts" aria-label={t('entity.options')}>
+        <label class="row switch">
+          <span>{t('entity.favorite')}</span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={e.favorite}
+            onchange={(ev) => void patch({ favorite: ev.currentTarget.checked })}
+          />
+        </label>
+        <label class="row switch">
+          <span>{t('entity.hide')}</span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={e.hidden}
+            onchange={(ev) => void patch({ hidden: ev.currentTarget.checked })}
+          />
+        </label>
+        {#if e.device_id}
+          <a class="row link" href={href({ name: 'device', id: e.device_id })}>
+            <span>{t('entity.device')}</span><span aria-hidden="true">›</span>
+          </a>
+        {/if}
+      </section>
+    {/if}
 
-    {#if LINKABLE.includes(e.domain) || e.domain === 'event'}
+    {#if hub.admin && (LINKABLE.includes(e.domain) || e.domain === 'event')}
       <LinkSection {hub} entity={e} />
     {/if}
 
@@ -394,7 +396,7 @@
       <ul class="opts used">
         {#each usedIn as a (a.id)}
           <li>
-            <a class="row link" href={href({ name: 'automation', id: a.id })}>
+            <a class="row link" href={href({ name: hub.admin ? 'automation' : 'trace', id: a.id })}>
               <span>{a.document.name}</span><span aria-hidden="true">›</span>
             </a>
           </li>

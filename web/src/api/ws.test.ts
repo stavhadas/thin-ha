@@ -4,7 +4,7 @@ import { Connection, PING_MS, WsError, defaultUrl, type Socket, type WsEvent } f
 class FakeSocket implements Socket {
   onopen: (() => void) | null = null;
   onmessage: ((ev: { data: unknown }) => void) | null = null;
-  onclose: (() => void) | null = null;
+  onclose: ((ev: { code: number }) => void) | null = null;
   sent: Record<string, unknown>[] = [];
   closed = false;
   send(data: string): void {
@@ -54,6 +54,8 @@ function setup() {
   const sockets: FakeSocket[] = [];
   const timers = new FakeTimers();
   const statuses: string[] = [];
+  const users: string[] = [];
+  const ended: number[] = [];
   const conn = new Connection({
     url: 'ws://hub/api/v1/ws',
     socket: () => {
@@ -64,13 +66,15 @@ function setup() {
     timers,
     random: () => 0.5,
     onStatus: (s) => statuses.push(s),
+    onUser: (u) => users.push(u.role),
+    onEnded: () => ended.push(1),
   });
   const sock = () => {
     const s = sockets.at(-1);
     if (!s) throw new Error('no socket');
     return s;
   };
-  return { conn, sockets, timers, statuses, sock };
+  return { conn, sockets, timers, statuses, users, ended, sock };
 }
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -154,7 +158,7 @@ describe('Connection', () => {
     sock().recv({ type: 'hello' });
     const pending = conn.request({ type: 'ping' });
     sock().recv({ type: 'shutdown', reason: 'restart' });
-    sock().onclose?.();
+    sock().onclose?.({ code: 1006 });
     await expect(pending).rejects.toMatchObject({ code: 'disconnected' });
     expect(conn.status).toBe('reconnecting');
 
@@ -162,7 +166,7 @@ describe('Connection', () => {
     expect(sockets).toHaveLength(1);
     timers.advance(1);
     expect(sockets).toHaveLength(2);
-    sock().onclose?.(); // second failure waits 2 s
+    sock().onclose?.({ code: 1006 }); // second failure waits 2 s
     timers.advance(1999);
     expect(sockets).toHaveLength(2);
     timers.advance(1);
@@ -174,7 +178,7 @@ describe('Connection', () => {
 
     // A stale socket's messages are ignored.
     sockets[0]?.recv({ type: 'hello' });
-    sockets[0]?.onclose?.();
+    sockets[0]?.onclose?.({ code: 1006 });
     expect(conn.status).toBe('open');
   });
 
@@ -186,9 +190,34 @@ describe('Connection', () => {
     expect(sock().last().type).toBe('ping');
     conn.stop();
     expect(sock().closed).toBe(true);
-    sock().onclose?.();
+    sock().onclose?.({ code: 1006 });
     timers.advance(60_000);
     expect(sockets).toHaveLength(1);
+  });
+
+  it('stays down when the session has ended', () => {
+    for (const code of [4401, 4403]) {
+      const { conn, sockets, timers, sock, ended } = setup();
+      conn.start();
+      sock().onclose?.({ code });
+      expect(ended).toEqual([1]);
+      timers.advance(60_000);
+      expect(sockets).toHaveLength(1);
+      conn.start(); // after logging in again
+      expect(sockets).toHaveLength(2);
+    }
+  });
+
+  it('tells who it acts for, again after a role change', () => {
+    const { conn, timers, sock, users, ended } = setup();
+    conn.start();
+    sock().recv({ type: 'hello', user: { id: 'usr_1', role: 'user' } });
+    sock().onclose?.({ code: 1012 });
+    timers.advance(1500);
+    sock().recv({ type: 'hello', user: { id: 'usr_1', role: 'admin' } });
+    expect(users).toEqual(['user', 'admin']);
+    expect(ended).toEqual([]);
+    conn.stop();
   });
 
   it('builds the URL from the page location', () => {

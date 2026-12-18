@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { pairingURL } from './servers';
 
 // pairing-demo: an empty network; a wall switch joins 10 s after

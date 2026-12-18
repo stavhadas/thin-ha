@@ -26,7 +26,9 @@
 
 <header class="st-top">
   <h1 class="st-grow">{t('auto.title')}</h1>
-  {#if view === 'automations'}
+  {#if !hub.admin}
+    <!-- only admins edit -->
+  {:else if view === 'automations'}
     <a class="st-btn primary" href={href({ name: 'automation', id: 'new' })}>{t('auto.new')}</a>
   {:else if view === 'scenes'}
     <a class="st-btn primary" href={href({ name: 'scene', id: 'new' })}>{t('scenes.new')}</a>

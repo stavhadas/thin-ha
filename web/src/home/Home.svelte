@@ -13,7 +13,7 @@
 
 <header class="top">
   <h1>{t('home.title')}</h1>
-  <a class="btn" href={href({ name: 'add' })}>{t('home.add')}</a>
+  {#if hub.admin}<a class="btn" href={href({ name: 'add' })}>{t('home.add')}</a>{/if}
 </header>
 <div class="content" class:stale={status !== 'open'}>
   {#if !model.loaded}
@@ -28,7 +28,7 @@
       <div class="big" aria-hidden="true">🏠</div>
       <h2>{t('home.empty_title')}</h2>
       <p class="muted">{t('home.empty_body')}</p>
-      <a class="btn primary" href="#/add">{t('home.add_first')}</a>
+      {#if hub.admin}<a class="btn primary" href="#/add">{t('home.add_first')}</a>{/if}
     </div>
   {:else}
     {#each sections as s (s.key)}

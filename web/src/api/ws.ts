@@ -14,7 +14,7 @@ export interface WsEvent {
 export interface Socket {
   onopen: (() => void) | null;
   onmessage: ((ev: { data: unknown }) => void) | null;
-  onclose: (() => void) | null;
+  onclose: ((ev: { code: number }) => void) | null;
   send(data: string): void;
   close(code?: number): void;
 }
@@ -30,7 +30,19 @@ export interface Options {
   timers?: Timers;
   random?: () => number;
   onStatus?: (status: WsStatus) => void;
+  /** Who the connection acts for, after every (re)connect. */
+  onUser?: (user: WsUser) => void;
+  /** The session is gone (close 4401 or 4403, §6); the connection stays down. */
+  onEnded?: () => void;
 }
+
+export interface WsUser {
+  id: string;
+  role: string;
+}
+
+const CLOSE_UNAUTHENTICATED = 4401;
+const CLOSE_REVOKED = 4403;
 
 /** An error result (§2.2), or `disconnected` when the connection dropped first. */
 export class WsError extends Error {
@@ -60,7 +72,7 @@ interface Subscription {
 }
 
 type Incoming =
-  | { type: 'hello' }
+  | { type: 'hello'; user?: WsUser }
   | {
       type: 'result';
       id: number;
@@ -76,8 +88,10 @@ export function defaultUrl(loc: Location = location): string {
   return `${loc.protocol === 'https:' ? 'wss' : 'ws'}://${loc.host}/api/v1/ws`;
 }
 
+type Callbacks = 'onStatus' | 'onUser' | 'onEnded';
+
 export class Connection {
-  private readonly opts: Required<Omit<Options, 'onStatus'>> & Pick<Options, 'onStatus'>;
+  private readonly opts: Required<Omit<Options, Callbacks>> & Pick<Options, Callbacks>;
   private sock: Socket | null = null;
   private ready = false;
   private stopped = true;
@@ -175,11 +189,17 @@ export class Connection {
     sock.onmessage = (ev) => {
       if (this.sock === sock) this.receive(ev.data);
     };
-    sock.onclose = () => {
+    sock.onclose = (ev) => {
       if (this.sock !== sock) return;
       this.sock = null;
       this.dropped();
-      if (!this.stopped) this.retry();
+      if (this.stopped) return;
+      if (ev.code === CLOSE_UNAUTHENTICATED || ev.code === CLOSE_REVOKED) {
+        this.stopped = true;
+        this.opts.onEnded?.();
+        return;
+      }
+      this.retry();
     };
   }
 
@@ -220,6 +240,7 @@ export class Connection {
         this.ready = true;
         this.attempt = 0;
         this.setStatus('open');
+        if (msg.user) this.opts.onUser?.(msg.user);
         this.ping();
         for (const s of this.subs) this.send(s);
         return;

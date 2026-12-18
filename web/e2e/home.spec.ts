@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 // The one-light scenario: one dimmable light, off, in no area.
 test('Home shows the light and a tap toggles it', async ({ page, request }) => {
