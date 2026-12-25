@@ -85,9 +85,42 @@ test('a thermostat target and mode', async ({ page, request }) => {
   await expect(hero(page)).toHaveText('Heat · 20 °C');
   await page.getByRole('button', { name: 'Warmer' }).click();
   await expect(hero(page)).toHaveText(/^Heat · 20\.5 °C$/);
+  // any temperature in one gesture, and quick presses add up
+  await page.getByRole('slider', { name: 'Target' }).fill('25');
+  await expect(hero(page)).toHaveText('Heat · 25 °C');
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Warmer' }).click();
+  await expect(hero(page)).toHaveText('Heat · 27 °C');
+  const target = async () =>
+    (await entities(request, 'climate')).find((e) => e.id === trv.id)?.attributes
+      .target_temperature;
+  await expect.poll(target).toBe(27);
+  await axe(page);
   await page.getByRole('button', { name: 'Off', exact: true }).click();
   await expect(hero(page)).toHaveText('Off');
   await axe(page);
+});
+
+test('a thermostat on Home: highlighted while on, with − and +', async ({ page, request }) => {
+  const trv = await first(request, 'climate');
+  await command(request, trv.id, 'set_mode', { mode: 'heat' });
+  await command(request, trv.id, 'set_temperature', { temperature: 20 });
+  await page.goto('/');
+  const tile = page.locator(`a.tile[href="#/entity/${trv.id}"]`);
+  await expect(tile).toContainText('Heat · 20 °C');
+  await expect(tile).toHaveClass(/\bon\b/);
+  // by its tile: devices can share a name
+  const warmer = page
+    .locator('.cell', { has: tile })
+    .getByRole('button', { name: `Warmer: ${trv.name}`, exact: true });
+  await warmer.click();
+  await warmer.click();
+  await expect(tile).toContainText('Heat · 21 °C');
+  await axe(page);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await axe(page);
+  await command(request, trv.id, 'set_mode', { mode: 'off' });
+  await expect(tile).not.toHaveClass(/\bon\b/);
+  await expect(warmer).toHaveCount(0);
 });
 
 test('a lock asks before unlocking', async ({ page, request }) => {

@@ -16,7 +16,7 @@ This document defines how thin-HA looks and behaves for its users. The clickable
 | # | Principle | In practice |
 |---|---|---|
 | U-1 | **Phone first** | Designed at 360 px wide first, then scaled up. Every action can be done with one thumb. |
-| U-2 | **One tap to control** | A tap on a tile toggles it (light, switch, plug, toggle helper). Details are one more tap away (⋯ or long-press). |
+| U-2 | **One tap to control** | A tap on a tile toggles it (light, switch, plug, toggle helper). Details are one more tap away (⋯ or long-press). The tile of an air conditioner or thermostat that is on is highlighted like a light and has − and + for its target temperature. |
 | U-3 | **Rooms, not devices** | Home is grouped by area. Devices and entities are technical details, kept in Settings. |
 | U-4 | **No jargon, no code** | No YAML, entity IDs, "exposes", "interview" or "coordinator" in user-facing text. Automations read like sentences. ("Zigbee stick" is fine.) |
 | U-5 | **Honest state** | "Unavailable" is always visible (dashed tile, ⚠). The UI never shows a stale value as if it were current. After a command, the change is shown right away and confirmed or rolled back within 5 s (arch §8.3). |
@@ -53,6 +53,7 @@ Each screen is listed with the requirements it covers and the API it uses ([cont
 | Home | [home](ux/home.html) | FR-05, FR-20–23 | WS `subscribe_states`, WS `command`, `listAreas` |
 | Add device | [add-device](ux/add-device.html) | FR-02, FR-03, FR-04 | `startPermitJoin`, `stopPermitJoin`, WS topic `zigbee`, `updateDevice`, `updateEntity`, `removeDevice` |
 | Light details | [entity-light](ux/entity-light.html) | FR-11, FR-22, FR-24, FR-51 | `getEntity`, WS `command`, `getHistory`, `getLogbook`, `updateEntity` |
+| Climate details: − and +, a slider that jumps to any temperature, mode, fan and swing. Changes in quick succession are shown at once and sent as one command | — | FR-11, FR-22, FR-24 | `getEntity`, WS `command`, `getLogbook`, `updateEntity` |
 | Sensor details | [entity-sensor](ux/entity-sensor.html) | FR-24, FR-51, FR-52 | `getEntity`, `getHistory`, `getLogbook` |
 | Linked devices (a section of the light, switch and button pages) | — | FR-30 ([rule-format §11](rule-format.md#11-links-linked-devices)) | `listLinks`, `createLink`, `replaceLink`, `deleteLink`, WS topic `link` |
 | Automations | [automations](ux/automations.html) | FR-30, FR-35 | `listAutomations`, `setAutomationEnabled`, WS topic `automation_run` |

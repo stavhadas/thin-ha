@@ -27,11 +27,12 @@ All notable changes to thin-HA are recorded here, in [Keep a Changelog](https://
 - `PUT`/`DELETE /api/v1/adapters/{adapter}/credential`: set (after checking it with the service) or remove an adapter's credential, such as the Sensibo API key. It is stored like the Zigbee network key (in the database and in backups), never returned and never logged. `GET /api/v1/adapters` reports `credential.set` for adapters that take one.
 - `climate`: the modes `dry` and `fan_only`; the attributes `fan_mode(s)`, `swing_mode(s)` and `swing_horizontal_mode(s)`; the commands `set_fan_mode`, `set_swing_mode` and `set_swing_horizontal_mode` (entity-model §4.7). Scene capture includes them. The entity page shows fan and swing choices.
 ### Changed
+- Air conditioner and thermostat controls: a slider jumps to any temperature, next to − and +; fan and swing are compact lists. On Home, the tile is highlighted while the device is on and has − and + of its own. Every change shows at once and is confirmed or rolled back.
 - A device adapter can give a new device a default name (Sensibo: the room name).
 - The core runs several device adapters side by side: commands, removal and availability follow each device's own adapter, and `POST /api/v1/zigbee/permit_join` opens pairing on every adapter, failing only if none could open it. A `503` names the adapter that isn't ready, and its title is now "Adapter unavailable".
 - Automations are saved in the database and edited through the API. The M1 rule file `automations.json` is imported once at startup and renamed `automations.json.imported` ([decision 0011](docs/decisions/0011-automations-next.md)).
 ### Fixed
-None.
+- Quick presses of − and + on an air conditioner or thermostat no longer get lost: they add up and are sent as one command.
 
 ## [0.2.0] — 2026-12-12
 ### Breaking changes

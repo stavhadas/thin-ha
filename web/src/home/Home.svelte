@@ -3,12 +3,21 @@
   import { t } from '../i18n';
   import type { Hub } from '../hub.svelte';
   import { href } from '../router';
-  import { icon, stateText } from './text';
+  import { climateInfo, nextTarget, setTarget } from '../entity/controls';
+  import type { Tile } from './model.svelte';
+  import { icon, isOn, stateText } from './text';
 
   let { hub, status }: { hub: Hub; status: WsStatus } = $props();
 
   const model = $derived(hub.home);
   const sections = $derived(model.sections(hub.areas));
+
+  /** The climate tile's − and +, or null when there is no target to change. */
+  function climate(tile: Tile) {
+    if (tile.entity.domain !== 'climate' || !isOn(tile)) return null;
+    const c = climateInfo(tile.entity);
+    return c.target === null ? null : { ...c, target: c.target };
+  }
 </script>
 
 <header class="top">
@@ -44,7 +53,7 @@
                 <button
                   type="button"
                   class="tile"
-                  class:on={tile.state === 'on'}
+                  class:on={isOn(tile)}
                   class:unavailable={!tile.entity.available}
                   class:pending={tile.pending}
                   aria-pressed={tile.state === 'on'}
@@ -67,7 +76,7 @@
                 </button>
                 <a
                   class="more"
-                  class:on={tile.state === 'on' && tile.entity.available}
+                  class:on={isOn(tile)}
                   href={detail}
                   aria-label={t('home.details', { name: tile.entity.name })}
                 >
@@ -75,24 +84,53 @@
                 </a>
               </div>
             {:else}
-              <a
-                class="tile"
-                class:on={tile.state === 'on' || tile.state === 'open' || tile.state === 'unlocked'}
-                class:unavailable={!tile.entity.available}
-                href={detail}
-              >
-                <span class="ico" aria-hidden="true">{icon(tile.entity)}</span>
-                <span class="name">
-                  {tile.entity.name}{#if hub.linked(tile.entity.id)}<span
-                      class="linked"
-                      role="img"
-                      aria-label={t('links.linked')}
+              {@const c = climate(tile)}
+              <div class="cell">
+                <a
+                  class="tile"
+                  class:on={isOn(tile)}
+                  class:unavailable={!tile.entity.available}
+                  class:pending={tile.pending}
+                  class:adjustable={c !== null}
+                  href={detail}
+                >
+                  <span class="ico" aria-hidden="true">{icon(tile.entity)}</span>
+                  <span class="name">
+                    {tile.entity.name}{#if hub.linked(tile.entity.id)}<span
+                        class="linked"
+                        role="img"
+                        aria-label={t('links.linked')}
+                      >
+                        🔗
+                      </span>{/if}
+                  </span>
+                  <span class="state">{stateText(tile)}</span>
+                </a>
+                {#if c}
+                  <div class="adjust">
+                    <button
+                      type="button"
+                      aria-label={t('entity.colder_named', { name: tile.entity.name })}
+                      disabled={c.target <= c.min}
+                      onclick={() => {
+                        setTarget(model, tile.entity.id, nextTarget(c, -1));
+                      }}
                     >
-                      🔗
-                    </span>{/if}
-                </span>
-                <span class="state">{stateText(tile)}</span>
-              </a>
+                      −
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t('entity.warmer_named', { name: tile.entity.name })}
+                      disabled={c.target >= c.max}
+                      onclick={() => {
+                        setTarget(model, tile.entity.id, nextTarget(c, 1));
+                      }}
+                    >
+                      ＋
+                    </button>
+                  </div>
+                {/if}
+              </div>
             {/if}
           {/each}
         </div>
@@ -112,6 +150,36 @@
   }
   .cell .tile {
     flex: 1;
+    min-width: 0;
+  }
+  /* Room for the − and + laid over the tile's link. */
+  .cell .tile.adjustable {
+    padding-bottom: 3.9rem;
+  }
+  .adjust {
+    position: absolute;
+    right: 0.6rem;
+    bottom: 0.6rem;
+    left: 0.6rem;
+    display: flex;
+    gap: 0.5rem;
+  }
+  .adjust button {
+    flex: 1;
+    min-width: 44px;
+    min-height: 44px;
+    border: 1px solid currentcolor;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--fg-on);
+    font: inherit;
+    font-size: 1.3rem;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .adjust button:disabled {
+    opacity: 0.4;
+    cursor: default;
   }
   .more {
     position: absolute;
@@ -131,6 +199,7 @@
     color: var(--fg-on);
   }
   .more:focus-visible,
+  .adjust button:focus-visible,
   a.tile:focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: 2px;

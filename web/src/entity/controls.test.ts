@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Entity } from '../home/model.svelte';
-import { climateInfo, coverPosition, css, lightCaps, nextTarget } from './controls';
+import { climateInfo, coverPosition, css, hasTarget, lightCaps, nextTarget } from './controls';
 import { columns, isBinary, value } from './history';
 import { optionWord } from '../home/text';
 
@@ -66,6 +66,13 @@ describe('controls', () => {
     const d = climateInfo(entity('climate', {}));
     expect(d).toMatchObject({ min: 5, max: 35, step: 0.5, modes: [], action: null, target: null });
     expect(d.options).toEqual([]);
+  });
+
+  it('knows when a mode has no target', () => {
+    const none = climateInfo(entity('climate', { target_temperature: null }));
+    for (const m of ['auto', 'dry', 'fan_only', 'off']) expect(hasTarget(none, m)).toBe(false);
+    expect(hasTarget(none, 'heat')).toBe(true);
+    expect(hasTarget(climateInfo(entity('climate', { target_temperature: 22 })), 'dry')).toBe(true);
   });
 
   it("lists an AC's fan and swing options", () => {

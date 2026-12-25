@@ -140,6 +140,15 @@ export function stateText(tile: Tile): string {
   return t(on ? 'state.on' : 'state.off');
 }
 
+const CLIMATE_ON = new Set(['heat', 'cool', 'auto', 'dry', 'fan_only']);
+
+/** Whether a tile is highlighted: on, open, unlocked, or a climate device in any mode but off. */
+export function isOn(tile: Tile): boolean {
+  if (!tile.entity.available || typeof tile.state !== 'string') return false;
+  if (tile.entity.domain === 'climate') return CLIMATE_ON.has(tile.state);
+  return tile.state === 'on' || tile.state === 'open' || tile.state === 'unlocked';
+}
+
 const ICONS: Record<string, string> = {
   light: '💡',
   switch: '🔌',

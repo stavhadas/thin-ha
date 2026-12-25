@@ -62,7 +62,8 @@ export class Hub {
 
   constructor(private readonly deps: HubDeps) {
     this.home = new HomeModel({
-      command: (id, command) => deps.request({ type: 'command', entity: id, command }),
+      command: (id, command, params) =>
+        deps.request({ type: 'command', entity: id, command, ...(params ? { params } : {}) }),
       onError: (code) => {
         this.fail(code);
       },

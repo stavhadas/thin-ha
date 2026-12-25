@@ -14,13 +14,15 @@ type StateFields = Pick<
 >;
 
 export const CONFIRM_MS = 5000;
+/** How long an adjusted temperature waits for the next press before it is sent. */
+export const ADJUST_MS = 600;
 
 /** Domains a tap toggles (U-2). */
 const TOGGLES = new Set(['light', 'switch']);
 
 export interface Tile {
   entity: Entity;
-  /** The state to show: the optimistic one while a toggle is pending. */
+  /** The state to show: the optimistic one while a command is pending. */
   state: Entity['state'];
   pending: boolean;
   toggles: boolean;
@@ -35,7 +37,7 @@ export interface Section {
 }
 
 export interface Deps {
-  command(entityId: string, command: string): Promise<unknown>;
+  command(entityId: string, command: string, params?: Record<string, unknown>): Promise<unknown>;
   onError(code: string): void;
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
@@ -46,9 +48,33 @@ interface Pending {
   timer: unknown;
 }
 
+/** One setting to change, and the reported field that confirms it. */
+export interface Change {
+  command: string;
+  param: string;
+  /** An attribute name, or 'state'. */
+  field: string;
+  value: string | number;
+  /** Wait this long for a newer value before sending; 0 sends at once. */
+  delay?: number;
+}
+
+interface Setting extends Change {
+  entity: string;
+  timer: unknown;
+  sent: boolean;
+  /** An earlier value was sent and may still arrive, so this one must be sent too. */
+  replaces: boolean;
+}
+
+const reported = (e: Entity, field: string): unknown =>
+  field === 'state' ? e.state : e.attributes[field];
+
 export class HomeModel {
   private readonly entities = new SvelteMap<string, Entity>();
   private readonly pending = new SvelteMap<string, Pending>();
+  /** Settings not confirmed yet, by entity and field. */
+  private readonly settings = new SvelteMap<string, Setting>();
   loaded = $state(false);
 
   constructor(private readonly deps: Deps) {}
@@ -61,6 +87,7 @@ export class HomeModel {
     for (const [id, p] of this.pending) {
       if (this.entities.get(id)?.state === p.want) this.settle(id);
     }
+    for (const s of [...this.settings.values()]) this.confirm(s.entity);
     this.loaded = true;
   }
 
@@ -74,6 +101,7 @@ export class HomeModel {
         this.entities.set(id, { ...e, ...(ev as unknown as StateFields) });
         const p = this.pending.get(id);
         if (p && (ev.state === p.want || ev.available === false)) this.settle(id);
+        this.confirm(id);
         break;
       }
       case 'entity_added':
@@ -85,6 +113,7 @@ export class HomeModel {
       case 'entity_removed':
         this.entities.delete(ev.entity_id as string);
         this.settle(ev.entity_id as string);
+        this.confirm(ev.entity_id as string);
         break;
     }
   }
@@ -105,6 +134,79 @@ export class HomeModel {
       this.settle(id);
       this.deps.onError((err as { code?: string }).code ?? 'internal');
     });
+  }
+
+  /**
+   * Changes a setting optimistically. A newer value replaces a waiting one,
+   * so quick presses add up and are sent as one command. The reported value
+   * confirms it.
+   */
+  set(id: string, change: Change): void {
+    const e = this.entities.get(id);
+    if (!e?.available) return;
+    const key = `${id}/${change.field}`;
+    const old = this.settings.get(key);
+    if (old) this.deps.clearTimeout(old.timer);
+    const s: Setting = {
+      ...change,
+      entity: id,
+      timer: null,
+      sent: false,
+      replaces: old !== undefined && (old.sent || old.replaces),
+    };
+    this.settings.set(key, s);
+    if (change.delay) {
+      s.timer = this.deps.setTimeout(() => {
+        this.send(key, s);
+      }, change.delay);
+      return;
+    }
+    // What still waits goes first: the new mode may not take a temperature.
+    for (const [k, w] of this.settings) {
+      if (w.entity === id && w !== s && !w.sent) this.send(k, w);
+    }
+    this.send(key, s);
+  }
+
+  private send(key: string, s: Setting): void {
+    const e = this.entities.get(s.entity);
+    if (!e || this.settings.get(key) !== s) return;
+    this.deps.clearTimeout(s.timer);
+    const before = reported(e, s.field);
+    if (before === s.value && !s.replaces) {
+      this.settings.delete(key); // back where it was
+      return;
+    }
+    s.sent = true;
+    this.deps.command(s.entity, s.command, { [s.param]: s.value }).then(
+      () => {
+        if (this.settings.get(key) !== s) return;
+        // From here, not from the press: a cloud device can take seconds to accept.
+        s.timer = this.deps.setTimeout(() => {
+          if (this.settings.get(key) !== s) return;
+          this.settings.delete(key);
+          // A device may round to a value it offers; that is an answer too.
+          const now = this.entities.get(s.entity);
+          if (now && reported(now, s.field) === before) this.deps.onError('not_confirmed');
+        }, CONFIRM_MS);
+      },
+      (err: unknown) => {
+        if (this.settings.get(key) !== s) return;
+        this.settings.delete(key);
+        this.deps.onError((err as { code?: string }).code ?? 'internal');
+      },
+    );
+  }
+
+  /** Drops an entity's settings that are confirmed, or can't be any more. */
+  private confirm(id: string): void {
+    const e = this.entities.get(id);
+    for (const [key, s] of this.settings) {
+      if (s.entity !== id) continue;
+      if (e?.available && !(s.sent && reported(e, s.field) === s.value)) continue;
+      this.deps.clearTimeout(s.timer);
+      this.settings.delete(key);
+    }
   }
 
   private settle(id: string): void {
@@ -128,14 +230,23 @@ export class HomeModel {
     return [...this.entities.values()];
   }
 
-  /** The state to show for an entity: the optimistic one while a toggle is pending. */
+  /** The state to show for an entity: the optimistic one while a command is pending. */
   tile(id: string): Tile | undefined {
     const e = this.entities.get(id);
     if (!e) return undefined;
+    let state = this.shown(e);
+    let entity = e;
+    let pending = this.pending.has(id);
+    for (const s of this.settings.values()) {
+      if (s.entity !== id) continue;
+      pending = true;
+      if (s.field === 'state') state = s.value;
+      else entity = { ...entity, attributes: { ...entity.attributes, [s.field]: s.value } };
+    }
     return {
-      entity: e,
-      state: this.shown(e),
-      pending: this.pending.has(id),
+      entity,
+      state,
+      pending,
       toggles: TOGGLES.has(e.domain),
     };
   }

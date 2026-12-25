@@ -3,10 +3,11 @@
   // device supports, rename, Favorite and Hide, history and recent activity.
   import { getLogbook, updateEntity, type EntityPatch, type LogbookItem } from '../api/client';
   import { t } from '../i18n';
-  import { icon, measurement, optionWord, stateText, when, word, eventWord } from '../home/text';
+  import { icon, stateText, when, eventWord } from '../home/text';
   import type { Hub } from '../hub.svelte';
   import { href } from '../router';
-  import { climateInfo, coverPosition, css, lightCaps, nextTarget, SWATCHES } from './controls';
+  import ClimateControls from './ClimateControls.svelte';
+  import { coverPosition, css, lightCaps, SWATCHES } from './controls';
   import HistoryChart from './HistoryChart.svelte';
   import LinkSection from './LinkSection.svelte';
   import { LINKABLE } from './links';
@@ -17,7 +18,6 @@
   const tile = $derived(hub.home.tile(id));
   const e = $derived(tile?.entity);
   const caps = $derived(e?.domain === 'light' ? lightCaps(e) : null);
-  const climate = $derived(e?.domain === 'climate' ? climateInfo(e) : null);
   const position = $derived(e?.domain === 'cover' ? coverPosition(e) : null);
   const device = $derived(e?.device_id ? hub.devices.get(e.device_id) : undefined);
   const graphed = $derived(
@@ -233,79 +233,8 @@
         {/if}
       {/if}
 
-      {#if climate}
-        <div class="row">
-          <span>{t('entity.current_temp')}</span>
-          <span>
-            {climate.current === null ? t('state.unknown') : measurement(climate.current, '°C')}
-          </span>
-        </div>
-        {#if climate.action}
-          <div class="row">
-            <span>{t('entity.hvac_action')}</span><span>{word(climate.action)}</span>
-          </div>
-        {/if}
-        <div class="stepper">
-          <button
-            type="button"
-            class="btn"
-            aria-label={t('entity.colder')}
-            onclick={() => {
-              cmd('set_temperature', { temperature: nextTarget(climate, -1) });
-            }}
-          >
-            −
-          </button>
-          <div class="target">
-            <div class="muted">{t('entity.target_temp')}</div>
-            <div class="big">
-              {climate.target === null ? t('state.unknown') : measurement(climate.target, '°C')}
-            </div>
-          </div>
-          <button
-            type="button"
-            class="btn"
-            aria-label={t('entity.warmer')}
-            onclick={() => {
-              cmd('set_temperature', { temperature: nextTarget(climate, 1) });
-            }}
-          >
-            ＋
-          </button>
-        </div>
-        {#if climate.modes.length > 0}
-          <div class="chips" role="group" aria-label={t('entity.mode')}>
-            {#each climate.modes as m (m)}
-              <button
-                type="button"
-                class="chip"
-                aria-pressed={e.state === m}
-                onclick={() => {
-                  cmd('set_mode', { mode: m });
-                }}
-              >
-                {word(m)}
-              </button>
-            {/each}
-          </div>
-        {/if}
-        {#each climate.options as o (o.attr)}
-          <div class="muted">{t(`entity.${o.attr}`)}</div>
-          <div class="chips" role="group" aria-label={t(`entity.${o.attr}`)}>
-            {#each o.choices as c (c)}
-              <button
-                type="button"
-                class="chip"
-                aria-pressed={o.current === c}
-                onclick={() => {
-                  cmd(o.command, { [o.attr]: c });
-                }}
-              >
-                {optionWord(c)}
-              </button>
-            {/each}
-          </div>
-        {/each}
+      {#if e.domain === 'climate'}
+        <ClimateControls home={hub.home} {tile} />
       {/if}
 
       {#if e.domain === 'lock'}
@@ -510,7 +439,6 @@
     accent-color: var(--focus);
   }
   .swatches,
-  .chips,
   .buttons {
     display: flex;
     flex-wrap: wrap;
@@ -525,34 +453,6 @@
     border-radius: 50%;
     border: 2px solid var(--muted);
     cursor: pointer;
-  }
-  .stepper {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-  .stepper .btn {
-    min-width: 64px;
-    font-size: 1.4rem;
-  }
-  .target {
-    text-align: center;
-  }
-  .chip {
-    min-height: 44px;
-    padding: 0 1rem;
-    border: 1px solid var(--muted);
-    border-radius: 999px;
-    background: transparent;
-    color: var(--fg);
-    font: inherit;
-    cursor: pointer;
-  }
-  .chip[aria-pressed='true'] {
-    background: var(--focus);
-    border-color: var(--focus);
-    color: var(--bg);
   }
   .confirm {
     padding: 0.9rem;

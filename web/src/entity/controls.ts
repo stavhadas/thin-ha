@@ -1,7 +1,7 @@
 // What an entity page can control, from the entity's attributes
 // (entity-model.md §4). The page shows only the controls a device supports.
 import type { Key } from '../i18n';
-import type { Entity } from '../home/model.svelte';
+import { ADJUST_MS, type Entity, type HomeModel } from '../home/model.svelte';
 
 export interface LightCaps {
   brightness: boolean;
@@ -98,6 +98,25 @@ export function nextTarget(c: ClimateInfo, steps: number): number {
   const from = c.target ?? c.current ?? (c.min + c.max) / 2;
   const v = Math.round((from + steps * c.step) / c.step) * c.step;
   return Math.min(c.max, Math.max(c.min, Math.round(v * 10) / 10));
+}
+
+/**
+ * Whether a target temperature can be set. An AC has none in some modes; a
+ * thermostat that heats or cools has one even before it reports it.
+ */
+export function hasTarget(c: ClimateInfo, state: unknown): boolean {
+  return c.target !== null || state === 'heat' || state === 'cool';
+}
+
+/** Sets the target temperature; changes in quick succession are sent as one. */
+export function setTarget(home: HomeModel, id: string, temperature: number): void {
+  home.set(id, {
+    command: 'set_temperature',
+    param: 'temperature',
+    field: 'target_temperature',
+    value: temperature,
+    delay: ADJUST_MS,
+  });
 }
 
 /** The cover's position, or null if it doesn't report one. */

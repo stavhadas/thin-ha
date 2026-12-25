@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CONFIRM_MS, HomeModel, type Entity } from './model.svelte';
-import { eventWord, icon, stateText, when, word, zigbeeBanner } from './text';
+import { ADJUST_MS, CONFIRM_MS, HomeModel, type Change, type Entity } from './model.svelte';
+import { eventWord, icon, isOn, stateText, when, word, zigbeeBanner } from './text';
 
 function entity(over: Partial<Entity>): Entity {
   return {
@@ -156,6 +156,164 @@ describe('HomeModel', () => {
   });
 });
 
+describe('settings', () => {
+  const id = 'climate.ac';
+  const ac = (state = 'cool', target: number | null = 22) =>
+    entity({ id, domain: 'climate', state, attributes: { target_temperature: target } });
+  const temp = (value: number): Change => ({
+    command: 'set_temperature',
+    param: 'temperature',
+    field: 'target_temperature',
+    value,
+    delay: ADJUST_MS,
+  });
+  const mode = (value: string): Change => ({
+    command: 'set_mode',
+    param: 'mode',
+    field: 'state',
+    value,
+  });
+
+  function start(e = ac()) {
+    const sent: [string, unknown][] = [];
+    const errors: string[] = [];
+    const replies: { ok: () => void; fail: (code: string) => void }[] = [];
+    const timers = new Map<number, { fn: () => void; ms: number }>();
+    let next = 1;
+    const model = new HomeModel({
+      command: (_id, cmd, params) => {
+        sent.push([cmd, Object.values(params ?? {})[0]]);
+        return new Promise((resolve, reject) => {
+          replies.push({
+            ok: () => {
+              resolve({});
+            },
+            fail: (code) => {
+              reject(Object.assign(new Error(), { code }));
+            },
+          });
+        });
+      },
+      onError: (c) => errors.push(c),
+      setTimeout: (fn, ms) => {
+        timers.set(next, { fn, ms });
+        return next++;
+      },
+      clearTimeout: (h) => timers.delete(h as number),
+    });
+    model.snapshot({ entities: [e] });
+    const fire = (ms: number) => {
+      for (const [h, x] of [...timers]) {
+        if (x.ms !== ms) continue;
+        timers.delete(h);
+        x.fn();
+      }
+    };
+    const report = (r: Entity) => {
+      model.event({ type: 'state_changed', entity_id: id, ...r });
+    };
+    const target = () => model.tile(id)?.entity.attributes.target_temperature;
+    return { model, sent, errors, replies, timers, fire, report, target };
+  }
+
+  it('adds up quick presses, sends one command and settles on the report', async () => {
+    const s = start();
+    for (const v of [23, 24, 25, 26, 27]) s.model.set(id, temp(v));
+    expect(s.target()).toBe(27);
+    expect(s.model.get(id)?.attributes.target_temperature).toBe(22);
+    expect(s.sent).toEqual([]);
+    s.fire(ADJUST_MS);
+    expect(s.sent).toEqual([['set_temperature', 27]]);
+    s.replies[0]?.ok();
+    await flush();
+    s.report(ac('cool', 22)); // an old report
+    expect(s.target()).toBe(27);
+    expect(s.model.tile(id)?.pending).toBe(true);
+    s.report(ac('cool', 27));
+    expect(s.model.tile(id)?.pending).toBe(false);
+    expect(s.timers.size).toBe(0);
+    expect(s.errors).toEqual([]);
+  });
+
+  it('sends nothing when the value is back where it was, unless one is on its way', () => {
+    const s = start();
+    s.model.set(id, temp(23));
+    s.model.set(id, temp(22));
+    s.fire(ADJUST_MS);
+    expect(s.sent).toEqual([]);
+    expect(s.model.tile(id)?.pending).toBe(false);
+    s.model.set(id, temp(23));
+    s.fire(ADJUST_MS);
+    s.model.set(id, temp(22));
+    s.fire(ADJUST_MS);
+    expect(s.sent.map((x) => x[1])).toEqual([23, 22]);
+  });
+
+  it('rolls back when nothing is reported, and accepts a rounded value', async () => {
+    const s = start();
+    s.model.set(id, temp(25));
+    s.fire(ADJUST_MS);
+    s.fire(CONFIRM_MS); // not accepted yet: no timeout is running
+    expect(s.target()).toBe(25);
+    s.replies[0]?.ok();
+    await flush();
+    s.fire(CONFIRM_MS);
+    expect(s.target()).toBe(22);
+    expect(s.errors).toEqual(['not_confirmed']);
+
+    s.model.set(id, temp(25.5));
+    s.fire(ADJUST_MS);
+    s.replies[1]?.ok();
+    await flush();
+    s.report(ac('cool', 25));
+    s.fire(CONFIRM_MS);
+    expect(s.target()).toBe(25);
+    expect(s.errors).toHaveLength(1);
+  });
+
+  it('rolls back a failed command, but not one that was replaced', async () => {
+    const s = start();
+    s.model.set(id, temp(25));
+    s.fire(ADJUST_MS);
+    s.model.set(id, temp(26));
+    s.replies[0]?.fail('adapter_unavailable');
+    await flush();
+    expect(s.target()).toBe(26);
+    expect(s.errors).toEqual([]);
+    s.fire(ADJUST_MS);
+    s.replies[1]?.fail('adapter_unavailable');
+    await flush();
+    expect(s.target()).toBe(22);
+    expect(s.errors).toEqual(['adapter_unavailable']);
+  });
+
+  it('sends a waiting temperature before a mode', () => {
+    const s = start();
+    s.model.set(id, temp(25));
+    s.model.set(id, mode('fan_only'));
+    expect(s.sent).toEqual([
+      ['set_temperature', 25],
+      ['set_mode', 'fan_only'],
+    ]);
+    expect(s.model.tile(id)?.state).toBe('fan_only');
+    s.model.snapshot({ entities: [ac('fan_only', 25)] });
+    expect(s.model.tile(id)?.pending).toBe(false);
+  });
+
+  it('drops settings of an unavailable or removed entity', () => {
+    const s = start();
+    s.model.set(id, temp(25));
+    s.report({ ...ac(), available: false });
+    expect(s.timers.size).toBe(0);
+    s.model.set(id, temp(25)); // ignored
+    expect(s.model.tile(id)?.pending).toBe(false);
+    s.report(ac());
+    s.model.set(id, temp(25));
+    s.model.event({ type: 'entity_removed', entity_id: id });
+    expect(s.timers.size).toBe(0);
+  });
+});
+
 describe('tile text', () => {
   const tile = (
     e: Partial<Entity>,
@@ -194,6 +352,21 @@ describe('tile text', () => {
     expect(stateText(tile({ domain: 'binary_sensor', device_class: null, state: 'off' }))).toBe(
       'Off',
     );
+  });
+
+  it('highlights what is on', () => {
+    for (const state of ['heat', 'cool', 'auto', 'dry', 'fan_only']) {
+      expect(isOn(tile({ domain: 'climate', state }))).toBe(true);
+    }
+    expect(isOn(tile({ domain: 'climate', state: 'off' }))).toBe(false);
+    expect(isOn(tile({ domain: 'climate', state: 'unknown' }))).toBe(false);
+    expect(isOn(tile({ domain: 'climate', state: 'cool', available: false }))).toBe(false);
+    expect(isOn(tile({ state: 'on' }))).toBe(true);
+    expect(isOn(tile({ state: 'off' }))).toBe(false);
+    expect(isOn(tile({ domain: 'cover', state: 'open' }))).toBe(true);
+    expect(isOn(tile({ domain: 'lock', state: 'unlocked' }))).toBe(true);
+    expect(isOn(tile({ domain: 'lock', state: 'locked' }))).toBe(false);
+    expect(isOn(tile({ domain: 'sensor', state: 21 }))).toBe(false);
   });
 
   it('picks an icon', () => {
