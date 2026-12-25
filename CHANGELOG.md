@@ -26,6 +26,7 @@ All notable changes to thin-HA are recorded here, in [Keep a Changelog](https://
 - Air conditioners through Sensibo's cloud API ([decision 0014](docs/decisions/0014-sensibo-cloud-adapter.md)), the hub's only cloud integration: the owner's Sensibo Sky pods have no local interface ([S-6](docs/spikes/S-6.md)). Set the API key in Settings › Sensibo; while pairing is open, the pods on the account are added, named after their room. Each gives a `climate` entity, temperature and humidity sensors and, if the remote has one, a `switch` for the AC's display light. Every pod is polled once a minute in one request; commands to one AC within a second are sent as one change, and Sensibo's rate limit is respected. Without internet only the ACs are unavailable. `serve -sensibo=false` turns the adapter off; with `-sim`, a scenario's `sensibos` are simulated (`sim/scenarios/sensibo-demo.json`).
 - `PUT`/`DELETE /api/v1/adapters/{adapter}/credential`: set (after checking it with the service) or remove an adapter's credential, such as the Sensibo API key. It is stored like the Zigbee network key (in the database and in backups), never returned and never logged. `GET /api/v1/adapters` reports `credential.set` for adapters that take one.
 - `climate`: the modes `dry` and `fan_only`; the attributes `fan_mode(s)`, `swing_mode(s)` and `swing_horizontal_mode(s)`; the commands `set_fan_mode`, `set_swing_mode` and `set_swing_horizontal_mode` (entity-model §4.7). Scene capture includes them. The entity page shows fan and swing choices.
+- Turn on a light or switch with a door: a section on the page of the light and of the door sensor. The light is on while the door is open and for a chosen time after it closes (up to 12 h), optionally only when dark. A light that was already on is left on. It is saved as an ordinary automation, which the automation editor can open.
 ### Changed
 - Air conditioner and thermostat controls: a slider jumps to any temperature, next to − and +; fan and swing are compact lists. On Home, the tile is highlighted while the device is on and has − and + of its own. Every change shows at once and is confirmed or rolled back.
 - A device adapter can give a new device a default name (Sensibo: the room name).
@@ -33,6 +34,7 @@ All notable changes to thin-HA are recorded here, in [Keep a Changelog](https://
 - Automations are saved in the database and edited through the API. The M1 rule file `automations.json` is imported once at startup and renamed `automations.json.imported` ([decision 0011](docs/decisions/0011-automations-next.md)).
 ### Fixed
 - Quick presses of − and + on an air conditioner or thermostat no longer get lost: they add up and are sent as one command.
+- A `wait` action until a state has held `for` a time now ends when that time is up. Before, it ended only at the next state change of any device, or at its timeout.
 
 ## [0.2.0] — 2026-12-12
 ### Breaking changes

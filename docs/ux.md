@@ -56,6 +56,7 @@ Each screen is listed with the requirements it covers and the API it uses ([cont
 | Climate details: − and +, a slider that jumps to any temperature, mode, fan and swing. Changes in quick succession are shown at once and sent as one command | — | FR-11, FR-22, FR-24 | `getEntity`, WS `command`, `getLogbook`, `updateEntity` |
 | Sensor details | [entity-sensor](ux/entity-sensor.html) | FR-24, FR-51, FR-52 | `getEntity`, `getHistory`, `getLogbook` |
 | Linked devices (a section of the light, switch and button pages) | — | FR-30 ([rule-format §11](rule-format.md#11-links-linked-devices)) | `listLinks`, `createLink`, `replaceLink`, `deleteLink`, WS topic `link` |
+| Turn on with a door (a section of the light, switch and door sensor pages): on while the door is open, then for a chosen time after it closes, optionally only when dark. Saved as an ordinary automation; a light has one door, and one that was already on is left on | — | FR-30 | `listAutomations`, `getAutomation`, `createAutomation`, `replaceAutomation`, `deleteAutomation`, `getSettings` |
 | Automations | [automations](ux/automations.html) | FR-30, FR-35 | `listAutomations`, `setAutomationEnabled`, WS topic `automation_run` |
 | Automation editor | [automation-editor](ux/automation-editor.html) | FR-30–35 | `validateAutomation`, `createAutomation`, `replaceAutomation`, `runAutomation`, `deleteAutomation` |
 | Last run | [automation-trace](ux/automation-trace.html) | FR-35 | `getAutomationTrace` |

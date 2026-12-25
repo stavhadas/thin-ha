@@ -452,26 +452,54 @@ func (r *run) wait(deadline time.Time, until *rules.Condition) string {
 	}
 	for {
 		var changed <-chan struct{}
+		var held chan struct{}
+		stop := func() bool { return false }
 		if until != nil {
 			r.e.mu.Lock()
 			changed = r.e.changed
-			ok, _ := r.e.condLocked(*until, r.e.opts.Clock.Now())
+			now := r.e.opts.Clock.Now()
+			ok, _ := r.e.condLocked(*until, now)
+			left := r.e.holdLocked(*until, now)
 			r.e.mu.Unlock()
 			if ok {
 				return ""
 			}
+			if left > 0 {
+				// No state changes when a "for" is up, so check again then.
+				held = make(chan struct{})
+				stop = r.e.opts.Clock.AfterFunc(left, func() { close(held) }).Stop
+			}
 		}
 		select {
 		case <-r.ctx.Done():
+			stop()
 			return r.stopped()
 		case <-timeout:
+			stop()
 			if until != nil {
 				return ResultWaitTimeout
 			}
 			return ""
 		case <-changed:
+			stop()
+		case <-held:
 		}
 	}
+}
+
+// holdLocked is the time left until the next "for" in c is up, or 0 when
+// none is running. The caller holds e.mu.
+func (e *Engine) holdLocked(c rules.Condition, now time.Time) time.Duration {
+	var next time.Duration
+	if st, ok := e.last[c.Entity]; ok && c.Type == "state" && c.For > 0 && c.Is.Match(valueOf(st, c.Attribute)) {
+		next = max(0, c.For-now.Sub(st.LastChanged))
+	}
+	for _, sub := range c.Conditions {
+		if d := e.holdLocked(sub, now); d > 0 && (next == 0 || d < next) {
+			next = d
+		}
+	}
+	return next
 }
 
 // fill replaces the notify placeholders (§5).

@@ -91,3 +91,51 @@ func TestAutomationAToB(t *testing.T) {
 		t.Fatalf("trace after delete = %d", code)
 	}
 }
+
+// TestAutomationDoorLight: the document the entity page saves for "keep on 0
+// minutes after closing", from a simulated contact sensor to a switch. The
+// stay-on time is tested on a fake clock in internal/automation.
+func TestAutomationDoorLight(t *testing.T) {
+	const (
+		door  = "0x00158d0000000001"
+		light = "0xa4c1380000000001"
+		ed    = "binary_sensor." + door + "_contact"
+		el    = "switch." + light + "_switch"
+	)
+	k := testkit.StartScenario(t, "scenarios/rig-like.json")
+	k.Ready(7)
+	k.WaitState(ed, "off")
+	k.WaitState(el, "off")
+	k.CreateAutomation(`{"version":1,"name":"Door light","enabled":true,"mode":"restart",
+	 "triggers":[{"type":"state","entity":"` + ed + `","to":"on"}],
+	 "conditions":[{"type":"state","entity":"` + el + `","is":"off"}],
+	 "actions":[{"type":"command","entity":"` + el + `","command":"turn_on"},
+	  {"type":"wait","until":{"type":"state","entity":"` + ed + `","is":"off"},"timeout":"24h","on_timeout":"continue"},
+	  {"type":"command","entity":"` + el + `","command":"turn_off"}]}`)
+	contact := func(closed bool) {
+		t.Helper()
+		if err := k.Sim.Report(door, map[string]any{"contact": closed}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	contact(false)
+	k.WaitState(el, "on")
+	contact(true)
+	if tr := k.Trace(); tr.Result != automation.ResultCompleted {
+		t.Fatalf("trace = %+v", tr)
+	}
+	k.WaitState(el, "off")
+
+	// Turned on by hand first: the door leaves it on.
+	if err := k.Sim.Report(light, map[string]any{"state": "ON"}); err != nil {
+		t.Fatal(err)
+	}
+	k.WaitState(el, "on")
+	contact(false)
+	if tr := k.Trace(); tr.Result != automation.ResultConditionsFailed {
+		t.Fatalf("already on = %+v", tr)
+	}
+	contact(true)
+	k.WaitState(ed, "off")
+	k.WaitState(el, "on")
+}

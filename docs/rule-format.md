@@ -143,7 +143,7 @@ Actions run in order. Each one starts when the previous one has finished. Every 
 | `command` | `entity`, `command`, `params`?, `continue_on_error`? | Sends a domain command ([entity-model.md §4](entity-model.md#4-domains-v1)). Done once the command has been dispatched to the device (no wait for confirmation). Also used for helpers: `toggle.*` → `turn_on`/`turn_off`/`toggle`; `timer.*` → `start`/`pause`/`cancel`. |
 | `scene` | `scene`, `continue_on_error`? | Applies the scene (§7). Done once all its commands are dispatched. |
 | `delay` | `duration` (≤ 24h) | Waits. Survives restarts (§6.2). |
-| `wait` | `until` (one condition), `timeout` (≤ 24h), `on_timeout` (`stop` default \| `continue`) | Waits until `until` becomes true. Continues immediately if it is already true. On timeout, the run stops or continues. Survives restarts. |
+| `wait` | `until` (one condition), `timeout` (≤ 24h), `on_timeout` (`stop` default \| `continue`) | Waits until `until` becomes true. Continues immediately if it is already true, and as soon as a `for` inside `until` is fulfilled. On timeout, the run stops or continues. Survives restarts. |
 | `notify` | `title` (1–100), `message`? (≤ 1000), `continue_on_error`? | Adds an in-app notification (FR-26). See placeholders below. |
 | `if` | `conditions` (1–20, AND), `then` (1–50), `else`? (1–50) | Evaluates the conditions at that moment and runs one branch. |
 

@@ -563,3 +563,150 @@ func TestRestartResume(t *testing.T) {
 	r.clk.Advance(30 * time.Minute)
 	r.noTrace()
 }
+
+// armed waits until n timers are pending on the fake clock, so that a run
+// has seen the last report before the clock moves.
+func (r *rig) armed(n int) {
+	r.t.Helper()
+	r.waitFor(func() bool { return r.clk.Pending() == n })
+}
+
+// TestWaitFor: a wait whose condition has a "for" ends when the time is up,
+// though no state changes then (§5).
+func TestWaitFor(t *testing.T) {
+	closed := `{"type":"state","entity":"` + door + `","is":"off","for":"5m"}`
+	for name, until := range map[string]string{
+		"state":  closed,
+		"nested": `{"type":"and","conditions":[{"type":"or","conditions":[` + closed + `]},{"type":"state","entity":"` + door + `","is":"off","for":"1m"}]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := start(t)
+			r.report(devDoor, "contact", "off", nil)
+			idle := r.clk.Pending()
+			r.create(`{"version":1,"name":"Door light","mode":"restart","triggers":[{"type":"state","entity":"` + door + `","to":"on"}],
+				"actions":[{"type":"wait","until":` + until + `,"timeout":"24h","on_timeout":"continue"},
+				{"type":"command","entity":"` + swA + `","command":"turn_off"}]}`)
+			r.report(devDoor, "contact", "on", nil)
+			r.waiting()
+			r.armed(idle + 1) // the timeout
+			r.clk.Advance(time.Hour)
+			r.noTrace() // still open
+
+			r.report(devDoor, "contact", "off", nil)
+			r.armed(idle + 2)
+			r.clk.Advance(5*time.Minute - time.Second)
+			r.noTrace()
+			r.clk.Advance(time.Second)
+			if tr := r.trace(); tr.Result != ResultCompleted || tr.Steps[0].Result != "ok" {
+				t.Fatalf("trace = %+v", tr)
+			}
+			if got := r.commands(); !slices.Equal(got, []string{cmd(devA, "turn_off")}) {
+				t.Fatalf("commands = %v", got)
+			}
+
+			// Restart of the core: the wait and its "for" go on.
+			r.report(devDoor, "contact", "on", nil)
+			r.waiting()
+			r.report(devDoor, "contact", "off", nil)
+			r.clk.Advance(2 * time.Minute)
+			r.stopEng()
+			r.noTrace()
+			idle = r.clk.Pending()
+			r.startEngine()
+			r.waiting()
+			r.armed(idle + 3) // the engine's own, the timeout and the "for"
+			r.clk.Advance(2 * time.Minute)
+			r.noTrace()
+			r.clk.Advance(2 * time.Minute)
+			if tr := r.trace(); tr.Result != ResultCompleted || !slices.Equal(tr.Notes, []string{"resumed_after_restart"}) {
+				t.Fatalf("resumed = %+v", tr)
+			}
+
+			// Never closed: the timeout ends it.
+			r.report(devDoor, "contact", "on", nil)
+			r.waiting()
+			r.clk.Advance(24 * time.Hour)
+			if tr := r.trace(); tr.Result != ResultCompleted || tr.Steps[0].Result != "timeout" {
+				t.Fatalf("timed out = %+v", tr)
+			}
+		})
+	}
+}
+
+// TestDoorLight is the document the entity page saves for a door that
+// controls a light (web/src/entity/door.ts).
+func TestDoorLight(t *testing.T) {
+	r := start(t)
+	r.report(devDoor, "contact", "off", nil)
+	r.report(devA, "switch", "off", nil)
+	idle := r.clk.Pending()
+	r.create(`{"version":1,"name":"Door light","mode":"restart",
+		"triggers":[{"type":"state","entity":"` + door + `","to":"on"}],
+		"conditions":[{"type":"state","entity":"` + swA + `","is":"off"}],
+		"actions":[{"type":"command","entity":"` + swA + `","command":"turn_on"},
+		{"type":"wait","until":{"type":"state","entity":"` + door + `","is":"off","for":"5m"},"timeout":"24h","on_timeout":"continue"},
+		{"type":"command","entity":"` + swA + `","command":"turn_off"}]}`)
+	expect := func(want ...string) {
+		t.Helper()
+		if got := r.commands(); !slices.Equal(got, want) {
+			t.Fatalf("commands = %v, want %v", got, want)
+		}
+	}
+	r.report(devDoor, "contact", "on", nil)
+	r.waiting()
+	r.report(devA, "switch", "on", nil)
+	expect(cmd(devA, "turn_on"))
+
+	// Reopened while the light stays on: the run goes on and the time restarts.
+	r.report(devDoor, "contact", "off", nil)
+	r.armed(idle + 2)
+	r.clk.Advance(4 * time.Minute)
+	r.report(devDoor, "contact", "on", nil)
+	if tr := r.trace(); tr.Result != ResultConditionsFailed {
+		t.Fatalf("reopened = %+v", tr)
+	}
+	r.armed(idle + 1)
+	r.clk.Advance(10 * time.Minute)
+	r.noTrace()
+	r.report(devDoor, "contact", "off", nil)
+	r.armed(idle + 2)
+	r.clk.Advance(4 * time.Minute)
+	r.noTrace()
+	expect()
+	r.clk.Advance(time.Minute)
+	if tr := r.trace(); tr.Result != ResultCompleted {
+		t.Fatalf("closed = %+v", tr)
+	}
+	expect(cmd(devA, "turn_off"))
+	r.report(devA, "switch", "off", nil)
+
+	// Turned off by hand, then reopened: it turns on again.
+	r.report(devDoor, "contact", "on", nil)
+	r.waiting()
+	r.report(devA, "switch", "on", nil)
+	r.report(devA, "switch", "off", nil)
+	r.report(devDoor, "contact", "off", nil)
+	r.report(devDoor, "contact", "on", nil)
+	if tr := r.trace(); tr.Result != ResultCancelled {
+		t.Fatalf("restarted = %+v", tr)
+	}
+	r.waiting()
+	expect(cmd(devA, "turn_on"), cmd(devA, "turn_on"))
+	r.report(devA, "switch", "on", nil)
+	idle = r.clk.Pending() // timeouts of ended runs stay on the fake clock
+	r.report(devDoor, "contact", "off", nil)
+	r.armed(idle + 1)
+	r.clk.Advance(5 * time.Minute)
+	r.trace()
+	expect(cmd(devA, "turn_off"))
+
+	// Already on when the door opens (its off report never came): left alone.
+	r.report(devDoor, "contact", "on", nil)
+	if tr := r.trace(); tr.Result != ResultConditionsFailed {
+		t.Fatalf("already on = %+v", tr)
+	}
+	r.report(devDoor, "contact", "off", nil)
+	r.clk.Advance(time.Hour)
+	r.noTrace()
+	expect()
+}

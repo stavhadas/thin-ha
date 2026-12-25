@@ -9,6 +9,8 @@
   import ClimateControls from './ClimateControls.svelte';
   import { coverPosition, css, lightCaps, SWATCHES } from './controls';
   import HistoryChart from './HistoryChart.svelte';
+  import DoorSection from './DoorSection.svelte';
+  import { DOOR_LIGHTS, isDoor } from './door';
   import LinkSection from './LinkSection.svelte';
   import { LINKABLE } from './links';
   import { usesEntity } from '../automation/model';
@@ -316,6 +318,12 @@
 
     {#if hub.admin && (LINKABLE.includes(e.domain) || e.domain === 'event')}
       <LinkSection {hub} entity={e} />
+    {/if}
+
+    {#if hub.admin && (DOOR_LIGHTS.includes(e.domain) || isDoor(e))}
+      {#key e.id}
+        <DoorSection {hub} entity={e} />
+      {/key}
     {/if}
 
     <h2>{t('auto.used_in')}</h2>
