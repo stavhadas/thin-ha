@@ -11,6 +11,7 @@ import {
   type Device,
   type Helper,
   type Link,
+  type Remote,
   type Scene,
   type User,
   type ZigbeeStatus,
@@ -36,6 +37,7 @@ export interface HubDeps {
   /** How many notifications are unread. */
   countUnread(): Promise<number>;
   getZigbee(): Promise<ZigbeeStatus>;
+  getRemote(): Promise<Remote>;
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
 }
@@ -50,6 +52,8 @@ export class Hub {
   /** The logged-in user. Admin-only controls are hidden from others; the hub refuses them anyway. */
   me = $state<User | null>(null);
   readonly admin = $derived(this.me?.role === 'admin');
+  /** Connected through remote access. */
+  away = $state(false);
   unread = $state(0);
   /** Goes up on every notification event, for the inbox to reload. */
   notified = $state(0);
@@ -133,6 +137,21 @@ export class Hub {
           void this.reloadUnread();
         },
       ),
+    );
+  }
+
+  /** Follows remote access (admins only) until the returned function is called. */
+  watchRemote(onChange: (r: Remote) => void): () => void {
+    return this.deps.subscribe(
+      { type: 'subscribe_events', topics: ['remote'] },
+      () => {
+        this.deps.getRemote().then(onChange, (err: unknown) => {
+          this.fail(codeOf(err));
+        });
+      },
+      (ev) => {
+        if (ev.type === 'remote') onChange(ev.remote as Remote);
+      },
     );
   }
 

@@ -58,6 +58,8 @@ function setup(
     listScenes: () => Promise.resolve([]),
     listHelpers: () => Promise.resolve([]),
     countUnread: () => Promise.resolve(opts.unread ?? 0),
+    getRemote: () =>
+      Promise.resolve({ available: true, mode: 'off', status: 'off', signed_in: false }),
     getZigbee: () =>
       Promise.resolve({ adapter_status: 'ready', permit_join: { open: false } } as never),
     setTimeout: (fn) => {

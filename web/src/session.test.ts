@@ -45,11 +45,14 @@ describe('Session', () => {
     ['offline', new TypeError('fetch failed'), done],
     ['offline', new ApiError(500, 'internal'), done],
     ['offline', ana, new TypeError('fetch failed')],
+    ['ready', ana, new ApiError(404, 'not_found')],
+    ['login', nobody, new ApiError(404, 'not_found')],
   ] as const)('shows %s', async (phase, user, progress) => {
     const { session } = setup(user, progress);
     expect(session.phase).toBe('loading');
     await session.load();
     expect(session.phase).toBe(phase);
+    expect(session.away).toBe(progress instanceof ApiError);
   });
 
   it('goes to the login page when the session ends, asking once', async () => {

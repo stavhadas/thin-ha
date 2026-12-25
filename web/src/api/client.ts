@@ -9,6 +9,8 @@ export type AdapterInfo = Schema['AdapterList']['adapters'][number];
 export type Device = Schema['Device'];
 export type ApiEntity = Schema['Entity'];
 export type Settings = Schema['Settings'];
+export type Remote = Schema['Remote'];
+export type RemoteMode = Schema['RemoteMode'];
 export type HistoryPage = Schema['HistoryPage'];
 export type LogbookPage = Schema['LogbookPage'];
 export type LogbookItem = LogbookPage['items'][number];
@@ -189,10 +191,11 @@ export async function listTokens(fetchFn: typeof fetch = fetch): Promise<Token[]
 /** createToken: the only answer that has the secret. */
 export async function createToken(
   name: string,
+  remoteAllowed = false,
   fetchFn: typeof fetch = fetch,
 ): Promise<TokenCreated> {
-  return (await call<TokenCreated>('/api/v1/tokens', fetchFn, { method: 'POST', body: { name } }))
-    .value;
+  const body = { name, remote_allowed: remoteAllowed };
+  return (await call<TokenCreated>('/api/v1/tokens', fetchFn, { method: 'POST', body })).value;
 }
 
 /** revokeToken. */
@@ -288,6 +291,24 @@ export async function uploadTls(
 /** resetTls: back to the hub's own certificate. */
 export async function resetTls(fetchFn: typeof fetch = fetch): Promise<TlsInfo> {
   return (await call<TlsInfo>('/api/v1/system/tls', fetchFn, { method: 'DELETE' })).value;
+}
+
+/** getRemote: remote access and how it is doing. */
+export function getRemote(fetchFn: typeof fetch = fetch): Promise<Remote> {
+  return getJSON('/api/v1/remote', fetchFn);
+}
+
+/** updateRemote: who can reach the hub from outside. */
+export async function setRemoteMode(
+  mode: RemoteMode,
+  fetchFn: typeof fetch = fetch,
+): Promise<Remote> {
+  return (await call<Remote>('/api/v1/remote', fetchFn, { method: 'PATCH', body: { mode } })).value;
+}
+
+/** logoutRemote: remote access off, and the hub forgets its Tailscale sign-in. */
+export async function logoutRemote(fetchFn: typeof fetch = fetch): Promise<Remote> {
+  return (await call<Remote>('/api/v1/remote/logout', fetchFn, { method: 'POST' })).value;
 }
 
 /** GET /health. */

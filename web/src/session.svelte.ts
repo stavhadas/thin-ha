@@ -14,6 +14,8 @@ export class Session {
   phase = $state<Phase>('loading');
   user = $state<User | null>(null);
   progress = $state<Onboarding | null>(null);
+  /** Connected through remote access: the hub hides the setup there (FR-67). */
+  away = $state(false);
   private loading: Promise<void> | null = null;
 
   constructor(private readonly deps: SessionDeps) {}
@@ -36,9 +38,15 @@ export class Session {
     }
     try {
       this.progress = await this.deps.getOnboarding();
-    } catch {
-      this.phase = 'offline';
-      return;
+      this.away = false;
+    } catch (err) {
+      if (!(err instanceof ApiError && err.status === 404)) {
+        this.phase = 'offline';
+        return;
+      }
+      // remote access can't be on before the setup is done
+      this.progress = { admin_created: true, location_set: true, completed: true };
+      this.away = true;
     }
     this.user = user;
     if (!this.progress.admin_created) this.phase = 'onboarding';

@@ -31,7 +31,9 @@
         <span class="st-muted">
           {s.current
             ? t('access.this_device')
-            : t('access.last_seen', { time: when(s.last_seen_at) })}{s.ip ? ` · ${s.ip}` : ''}
+            : t('access.last_seen', { time: when(s.last_seen_at) })}{s.ip
+            ? ` · ${s.ip}`
+            : ''}{s.origin === 'remote' ? ` · ${t('access.remote')}` : ''}
         </span>
       </span>
       {#if !s.current}

@@ -31,6 +31,7 @@ describe('router', () => {
       { name: 'settings', page: 'place' },
       { name: 'settings', page: 'access' },
       { name: 'settings', page: 'https' },
+      { name: 'settings', page: 'remote' },
       { name: 'automations', view: 'automations' },
       { name: 'automations', view: 'scenes' },
       { name: 'automations', view: 'helpers' },

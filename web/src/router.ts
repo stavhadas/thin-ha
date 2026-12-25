@@ -11,7 +11,8 @@ export type SettingsPage =
   | 'activity'
   | 'place'
   | 'access'
-  | 'https';
+  | 'https'
+  | 'remote';
 
 /** The three lists of the Automations tab (ux automations mockup). */
 export type AutoView = 'automations' | 'scenes' | 'helpers';
@@ -38,6 +39,7 @@ const SETTINGS: readonly SettingsPage[] = [
   'place',
   'access',
   'https',
+  'remote',
 ];
 const VIEWS: readonly AutoView[] = ['scenes', 'helpers'];
 

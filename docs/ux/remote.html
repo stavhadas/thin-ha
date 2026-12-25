@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remote access — thin-HA mock</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="stage">
+  <div class="annot">
+    <b>Remote access</b> (Settings, admins only)
+    Off by default. The page follows the status live, so the user comes back from Tailscale and sees the next step. A change that can cut off an admin who is connected remotely asks first.
+    <div class="state-switch" style="margin-top:6px">
+      <button data-s="off">Off</button><button data-s="login">Sign in</button><button data-s="approve">Allow</button><button data-s="online">Online</button><button data-s="down">No internet</button>
+    </div>
+  </div>
+
+  <div class="frame">
+    <div>
+      <div class="top"><a class="back" href="settings.html#general">‹</a><h1>Remote access</h1></div>
+      <div class="content">
+        <p class="small muted">Reach the hub from anywhere through Tailscale. Without the internet, only this stops working.</p>
+        <h2>Who can reach the hub</h2>
+        <div class="list">
+          <div><span class="grow">Off<br><span class="small muted">Only at home</span></span></div>
+          <div><span class="grow">Public link<br><span class="small muted">Works on any phone, without another app. Anyone who has the address sees the login page.</span></span></div>
+          <div><span class="grow">Private<br><span class="small muted">Only devices with the Tailscale app, signed in to your account.</span></span></div>
+        </div>
+
+        <div data-state="off"></div>
+        <div data-state="login">
+          <h2>Status</h2>
+          <p>Connect the hub to your Tailscale account, then come back here.</p>
+          <a class="btn primary block" href="#approve">Sign in to Tailscale</a>
+        </div>
+        <div data-state="approve">
+          <h2>Status</h2>
+          <p>Tailscale asks you to allow public links once.</p>
+          <a class="btn primary block" href="#online">Open Tailscale</a>
+        </div>
+        <div data-state="online">
+          <h2>Status</h2>
+          <div class="banner ok">The hub is reachable from anywhere.</div>
+          <p>https://home.example.ts.net <a class="btn small" href="#online">Copy address</a></p>
+          <p class="center">[ QR code ]</p>
+          <p class="small muted">Scan the code with the phone. The first time, it can take up to 10 minutes until the address answers.</p>
+          <p class="small muted">The Tailscale sign-in ends on 23 June. How to keep it on.</p>
+        </div>
+        <div data-state="down">
+          <h2>Status</h2>
+          <div class="banner">The hub has no connection to Tailscale. It reconnects by itself; everything at home works as usual.</div>
+        </div>
+
+        <h2>Rules</h2>
+        <div class="list">
+          <div><span class="grow">Admins can change the hub remotely</span><span class="toggle on"></span></div>
+        </div>
+        <div class="spacer"></div>
+        <a class="btn block" href="#off">Sign the hub out of Tailscale</a>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="mock.js"></script>
+</body>
+</html>

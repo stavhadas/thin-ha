@@ -3,6 +3,7 @@
   // the screens.
   import { onDestroy } from 'svelte';
   import {
+    getRemote,
     getZigbee,
     listAreas,
     listAutomations,
@@ -33,6 +34,7 @@
   import HistorySettings from './settings/HistorySettings.svelte';
   import HttpsSettings from './settings/HttpsSettings.svelte';
   import PlaceSettings from './settings/PlaceSettings.svelte';
+  import RemoteSettings from './settings/RemoteSettings.svelte';
   import Rooms from './settings/Rooms.svelte';
   import SensiboSettings from './settings/SensiboSettings.svelte';
   import SettingsIndex from './settings/SettingsIndex.svelte';
@@ -62,6 +64,7 @@
     listHelpers: () => listHelpers(),
     countUnread: async () => (await listNotifications({ unread: true, limit: 1 })).unread_count,
     getZigbee: () => getZigbee(),
+    getRemote: () => getRemote(),
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (h) => {
       clearTimeout(h as ReturnType<typeof setTimeout>);
@@ -69,6 +72,7 @@
   });
   $effect.pre(() => {
     hub.me = session.user;
+    hub.away = session.away;
   });
   conn.start();
   hub.start();
@@ -171,6 +175,8 @@
         <Access {hub} />
       {:else if route.page === 'https'}
         <HttpsSettings {hub} />
+      {:else if route.page === 'remote'}
+        <RemoteSettings {hub} />
       {:else}
         <SettingsIndex {hub} onlogout={() => void hub.run(() => session.logout())} />
       {/if}

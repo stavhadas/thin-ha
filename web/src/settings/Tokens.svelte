@@ -16,6 +16,7 @@
 
   let tokens = $state<Token[]>([]);
   let name = $state('');
+  let remote = $state(false);
   let created = $state<TokenCreated | null>(null);
   let copied = $state(false);
   let revoking = $state<string | null>(null);
@@ -31,8 +32,11 @@
     const n = name.trim();
     if (!n) return;
     copied = false;
-    created = (await hub.run(() => createToken(n))) ?? null;
-    if (created) name = '';
+    created = (await hub.run(() => createToken(n, remote))) ?? null;
+    if (created) {
+      name = '';
+      remote = false;
+    }
     await load();
   }
 
@@ -77,7 +81,7 @@
             <span class="st-muted">
               {k.last_used_at
                 ? t('access.last_used', { time: when(k.last_used_at) })
-                : t('access.never_used')}
+                : t('access.never_used')}{k.remote_allowed ? ` · ${t('access.token_remote')}` : ''}
             </span>
           </span>
           <button
@@ -115,9 +119,16 @@
   <button type="submit" class="st-btn primary" disabled={!name.trim()}>
     {t('access.token_create')}
   </button>
+  <label class="au-check wide">
+    <input type="checkbox" bind:checked={remote} />
+    <span>{t('access.token_allow_remote')}</span>
+  </label>
 </form>
 
 <style>
+  .wide {
+    flex-basis: 100%;
+  }
   .secret {
     overflow-wrap: anywhere;
     user-select: all;

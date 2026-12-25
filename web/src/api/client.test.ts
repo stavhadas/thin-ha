@@ -234,7 +234,7 @@ describe('users and login', () => {
     expect(await listSessions(fn)).toEqual([]);
     await revokeSession('ses_1', fn);
     expect(await listTokens(fn)).toEqual([]);
-    expect((await createToken('x', fn)).secret).toBe('thha_x');
+    expect((await createToken('x', false, fn)).secret).toBe('thha_x');
     await revokeToken('tok_1', fn);
     expect(await listUsers(fn)).toEqual([u]);
     await createUser(ana, fn);

@@ -52,6 +52,7 @@ async function withCore(https: boolean, use: (c: Core) => Promise<void>): Promis
   const data = mkdtempSync(join(tmpdir(), 'thin-ha-e2e-'));
   const args = ['serve', '--http', `127.0.0.1:${String(port)}`, '--mqtt', '127.0.0.1:0'];
   args.push('--data', data, '--sim', '../sim/scenarios/one-light.json');
+  args.push('--remote', '127.0.0.1:0');
   if (https) args.push('--https', `127.0.0.1:${String(tls)}`);
   const proc = spawn(bin, args, { stdio: 'ignore' });
   const exited = new Promise((resolve) => proc.once('exit', resolve));

@@ -114,7 +114,8 @@
       <code class="print">{print(info.fingerprint_sha256)}</code>
     </details>
 
-    {#if info.self_signed}
+    <!-- the certificate is for the address at home; the download works only there -->
+    {#if info.self_signed && !hub.away}
       <h2>{t('https.trust')}</h2>
       <p class="st-muted">{t('https.trust_body')}</p>
       <a class="st-btn primary block" href={CA_URL}>{t('https.download')}</a>

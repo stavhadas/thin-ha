@@ -15,6 +15,7 @@
     { page: 'zigbee', icon: '📡', title: 'settings.zigbee', hint: 'settings.zigbee_hint' },
     { page: 'sensibo', icon: '❄️', title: 'settings.sensibo', hint: 'settings.sensibo_hint' },
     { page: 'https', icon: '🔐', title: 'settings.https', hint: 'settings.https_hint' },
+    { page: 'remote', icon: '🌍', title: 'settings.remote', hint: 'settings.remote_hint' },
   ];
   const pages = $derived(
     hub.admin
