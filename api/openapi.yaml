@@ -196,6 +196,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Onboarding" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /onboarding/admin:
     post:
       tags: [onboarding]
@@ -217,6 +218,7 @@ paths:
               schema: { $ref: "#/components/schemas/Me" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /onboarding/location:
     post:
       tags: [onboarding]
@@ -233,6 +235,7 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /onboarding/complete:
     post:
       tags: [onboarding]
@@ -244,6 +247,7 @@ paths:
         "204": { description: Done. }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
   # ───────────────────────────── users ─────────────────────────────
@@ -2011,7 +2015,7 @@ components:
       additionalProperties: false
     Session:
       type: object
-      required: [id, user_id, created_at, last_seen_at, current]
+      required: [id, user_id, created_at, last_seen_at, current, origin]
       properties:
         id: { $ref: "../schemas/common.json#/$defs/session_id" }
         user_id: { $ref: "../schemas/common.json#/$defs/user_id" }
@@ -2019,22 +2023,25 @@ components:
         last_seen_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
         user_agent: { type: string }
         ip: { type: string }
+        origin: { type: string, enum: [lan, remote], description: "Where it was started (FR-67). It works only there; a remote session ends after 7 days without use." }
         current: { type: boolean }
     Token:
       type: object
-      required: [id, name, user_id, created_at]
+      required: [id, name, user_id, created_at, remote_allowed]
       properties:
         id: { $ref: "../schemas/common.json#/$defs/token_id" }
         name: { type: string }
         user_id: { $ref: "../schemas/common.json#/$defs/user_id" }
         created_at: { $ref: "../schemas/common.json#/$defs/timestamp" }
         last_used_at: { oneOf: [{ $ref: "../schemas/common.json#/$defs/timestamp" }, { type: "null" }] }
+        remote_allowed: { type: boolean, description: Whether it also works through remote access (FR-67). }
     TokenCreate:
       type: object
       required: [name]
       properties:
         name: { $ref: "../schemas/common.json#/$defs/name" }
         user_id: { $ref: "../schemas/common.json#/$defs/user_id", description: Defaults to the caller. }
+        remote_allowed: { type: boolean, default: false, description: Let it work through remote access too. }
       additionalProperties: false
     TokenCreated:
       allOf:
@@ -2405,7 +2412,7 @@ components:
 
     Settings:
       type: object
-      required: [location, timezone, units, history, backup, update, network, zigbee]
+      required: [location, timezone, units, history, backup, update, network, zigbee, remote]
       properties:
         location:
           type: object
@@ -2440,6 +2447,12 @@ components:
           required: [http_enabled]
           properties:
             http_enabled: { type: boolean, description: "Serve the UI over plain HTTP too, instead of redirecting to HTTPS. Off by default." }
+        remote:
+          type: object
+          description: Rules for remote access (FR-67). It is turned on and off with `updateRemote`, not here.
+          required: [allow_admin]
+          properties:
+            allow_admin: { type: boolean, description: "Whether admins keep their role when they come in through remote access. If not, they act with the user role there. On by default." }
         zigbee:
           type: object
           required: [availability]

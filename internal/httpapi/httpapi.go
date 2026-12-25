@@ -37,6 +37,8 @@ type Route struct {
 	// OwnAuth marks a handler that authenticates by itself: the WebSocket,
 	// which also takes an API token in its first message.
 	OwnAuth bool
+	// LANOnly routes answer 404 through remote access (FR-67).
+	LANOnly bool
 }
 
 // Options configures the HTTP handler.

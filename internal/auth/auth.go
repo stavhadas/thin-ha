@@ -32,6 +32,8 @@ const (
 const (
 	// SessionIdle is how long a session lives without being used (FR-62).
 	SessionIdle = 30 * 24 * time.Hour
+	// RemoteSessionIdle is the same for a remote session (FR-67).
+	RemoteSessionIdle = 7 * 24 * time.Hour
 	// TokenPrefix starts every API token secret.
 	TokenPrefix = "thha_"
 
@@ -65,6 +67,7 @@ type Session struct {
 	ID, UserID          string
 	CreatedAt, LastSeen time.Time
 	UserAgent, IP       string
+	Remote              bool // started through remote access; works only there
 }
 
 // Token is an API token, without its secret.
@@ -72,10 +75,14 @@ type Token struct {
 	ID, UserID, Name string
 	CreatedAt        time.Time
 	LastUsed         time.Time // zero: never
+	RemoteAllowed    bool      // also works through remote access
 }
 
 // Client is where a login comes from.
-type Client struct{ IP, UserAgent string }
+type Client struct {
+	IP, UserAgent string
+	Remote        bool // came in on the remote listener
+}
 
 // Principal is who a request acts for: a user, through a session or a token.
 type Principal struct {
@@ -83,6 +90,7 @@ type Principal struct {
 	Role      Role
 	SessionID string
 	TokenID   string
+	Remote    bool // came in on the remote listener
 	watch     *watch
 }
 
@@ -153,17 +161,20 @@ type Manager struct {
 	clk    clock.Clock
 	log    *slog.Logger
 	params Params
-	limit  *limiter
+	limit  limits
 	decoy  string // hash checked for unknown usernames, so they take as long
 
 	// edit serialises logins and changes. Only one password is hashed at a
 	// time, which bounds the memory logins use (32 MiB each).
 	edit sync.Mutex
 
-	mu       sync.Mutex // guards the maps and their entries
-	users    map[string]User
-	sessions map[string]*entry[Session] // by secret hash
-	tokens   map[string]*entry[Token]   // by secret hash
+	mu sync.Mutex // guards the fields below and the entries
+	// remoteAdmin lets admins act as admins remotely. It is off until
+	// SetRemoteAdmin says otherwise.
+	remoteAdmin bool
+	users       map[string]User
+	sessions    map[string]*entry[Session] // by secret hash
+	tokens      map[string]*entry[Token]   // by secret hash
 }
 
 // New loads the users, sessions and tokens.
@@ -171,7 +182,7 @@ func New(ctx context.Context, opts Options) (*Manager, error) {
 	if opts.Logger == nil {
 		opts.Logger = slog.New(slog.DiscardHandler)
 	}
-	m := &Manager{store: opts.Store, clk: opts.Clock, log: opts.Logger, params: opts.Params, limit: newLimiter(opts.Clock),
+	m := &Manager{store: opts.Store, clk: opts.Clock, log: opts.Logger, params: opts.Params, limit: newLimits(opts.Clock),
 		users: map[string]User{}, sessions: map[string]*entry[Session]{}, tokens: map[string]*entry[Token]{}}
 	if m.params == (Params{}) {
 		m.params = DefaultParams
@@ -191,7 +202,7 @@ func New(ctx context.Context, opts Options) (*Manager, error) {
 	for _, s := range sessions {
 		seen := time.UnixMilli(s.LastSeen)
 		m.sessions[s.IDHash] = &entry[Session]{hash: s.IDHash, used: seen, written: seen, watch: newWatch(),
-			v: Session{ID: s.ID, UserID: s.UserID, CreatedAt: time.UnixMilli(s.CreatedAt), UserAgent: s.UserAgent, IP: s.IP}}
+			v: Session{ID: s.ID, UserID: s.UserID, CreatedAt: time.UnixMilli(s.CreatedAt), UserAgent: s.UserAgent, IP: s.IP, Remote: s.Remote}}
 	}
 	tokens, err := m.store.Tokens(ctx)
 	if err != nil {
@@ -199,7 +210,7 @@ func New(ctx context.Context, opts Options) (*Manager, error) {
 	}
 	for _, k := range tokens {
 		e := &entry[Token]{hash: k.TokenHash, watch: newWatch(),
-			v: Token{ID: k.ID, UserID: k.UserID, Name: k.Name, CreatedAt: time.UnixMilli(k.CreatedAt)}}
+			v: Token{ID: k.ID, UserID: k.UserID, Name: k.Name, CreatedAt: time.UnixMilli(k.CreatedAt), RemoteAllowed: k.RemoteAllowed}}
 		if k.LastUsed != 0 {
 			e.used = time.UnixMilli(k.LastUsed)
 			e.written = e.used
@@ -279,7 +290,50 @@ func (m *Manager) sync(ctx context.Context) error {
 	return nil
 }
 
-func (m *Manager) idle(e *entry[Session]) bool { return m.clk.Now().Sub(e.used) >= SessionIdle }
+func (m *Manager) idle(e *entry[Session]) bool {
+	limit := SessionIdle
+	if e.v.Remote {
+		limit = RemoteSessionIdle
+	}
+	return m.clk.Now().Sub(e.used) >= limit
+}
+
+// role returns the role a user acts with. The caller holds m.mu.
+func (m *Manager) role(userID string, remote bool) Role {
+	r := m.users[userID].Role
+	if remote && r == RoleAdmin && !m.remoteAdmin {
+		return RoleUser
+	}
+	return r
+}
+
+// SetRemoteAdmin says whether admins keep their role when they come in
+// through remote access (FR-67). A change ends the open connections it
+// concerns, which then come back with the new role.
+func (m *Manager) SetRemoteAdmin(on bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.remoteAdmin == on {
+		return
+	}
+	m.remoteAdmin = on
+	for _, e := range m.sessions {
+		if e.v.Remote && m.users[e.v.UserID].Role == RoleAdmin {
+			e.renew()
+		}
+	}
+	for _, e := range m.tokens {
+		if e.v.RemoteAllowed && m.users[e.v.UserID].Role == RoleAdmin {
+			e.renew()
+		}
+	}
+}
+
+// renew ends the connections of e, which may connect again.
+func (e *entry[T]) renew() {
+	e.watch.end(false)
+	e.watch = newWatch()
+}
 
 // revoke deletes the sessions matching cond. The caller holds m.edit.
 func (m *Manager) revoke(ctx context.Context, cond func(*entry[Session]) bool) error {
@@ -338,7 +392,8 @@ func (m *Manager) Login(ctx context.Context, username, password string, c Client
 	m.edit.Lock()
 	defer m.edit.Unlock()
 	// Checked under the lock, so parallel guesses can't get past the limit.
-	if d := m.limit.wait(c.IP); d > 0 {
+	try := m.limit.attempt(c, username)
+	if d := try.wait(); d > 0 {
 		return "", User{}, &LockedError{RetryAfter: d}
 	}
 	// Read from the database, so `thin-ha reset-password` works while the
@@ -359,13 +414,16 @@ func (m *Manager) Login(ctx context.Context, username, password string, c Client
 	}
 	u, known := m.User(id)
 	if !ok || !known {
-		m.limit.fail(c.IP)
+		try.fail()
 		return "", User{}, ErrBadCredentials
 	}
 	if err := m.sync(ctx); err != nil {
 		return "", User{}, err
 	}
 	secret, err := m.startSession(ctx, u.ID, c)
+	m.mu.Lock()
+	u.Role = m.role(u.ID, c.Remote)
+	m.mu.Unlock()
 	return secret, u, err
 }
 
@@ -373,10 +431,10 @@ func (m *Manager) Login(ctx context.Context, username, password string, c Client
 func (m *Manager) startSession(ctx context.Context, userID string, c Client) (string, error) {
 	now := m.clk.Now()
 	secret := newSecret()
-	s := Session{ID: ids.New("ses_", now), UserID: userID, CreatedAt: now, UserAgent: truncate(c.UserAgent, maxUserAgent), IP: c.IP}
+	s := Session{ID: ids.New("ses_", now), UserID: userID, CreatedAt: now, UserAgent: truncate(c.UserAgent, maxUserAgent), IP: c.IP, Remote: c.Remote}
 	e := &entry[Session]{v: s, hash: hashSecret(secret), used: now, written: now, watch: newWatch()}
 	if err := m.store.InsertSession(ctx, store.SessionRow{ID: s.ID, IDHash: e.hash, UserID: s.UserID,
-		CreatedAt: now.UnixMilli(), LastSeen: now.UnixMilli(), UserAgent: s.UserAgent, IP: s.IP}); err != nil {
+		CreatedAt: now.UnixMilli(), LastSeen: now.UnixMilli(), UserAgent: s.UserAgent, IP: s.IP, Remote: s.Remote}); err != nil {
 		return "", err
 	}
 	m.mu.Lock()
@@ -393,21 +451,23 @@ func truncate(s string, n int) string {
 	return strings.ToValidUTF8(s[:n], "")
 }
 
-// Session authenticates a session cookie and marks the session used.
-func (m *Manager) Session(secret string) (Principal, bool) {
+// Session authenticates a session cookie and marks the session used. A
+// session works only on the side it was started on: the LAN, or remote.
+func (m *Manager) Session(secret string, remote bool) (Principal, bool) {
 	h := hashSecret(secret)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	e, ok := m.sessions[h]
-	if !ok || m.idle(e) {
+	if !ok || m.idle(e) || e.v.Remote != remote {
 		return Principal{}, false
 	}
 	e.used = m.clk.Now()
-	return Principal{UserID: e.v.UserID, Role: m.users[e.v.UserID].Role, SessionID: e.v.ID, watch: e.watch}, true
+	return Principal{UserID: e.v.UserID, Role: m.role(e.v.UserID, remote), SessionID: e.v.ID, Remote: remote, watch: e.watch}, true
 }
 
-// Token authenticates an API token and marks it used.
-func (m *Manager) Token(secret string) (Principal, bool) {
+// Token authenticates an API token and marks it used. Remotely, only the
+// tokens an admin allowed there work.
+func (m *Manager) Token(secret string, remote bool) (Principal, bool) {
 	if !strings.HasPrefix(secret, TokenPrefix) {
 		return Principal{}, false
 	}
@@ -415,11 +475,11 @@ func (m *Manager) Token(secret string) (Principal, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	e, ok := m.tokens[h]
-	if !ok {
+	if !ok || remote && !e.v.RemoteAllowed {
 		return Principal{}, false
 	}
 	e.used = m.clk.Now()
-	return Principal{UserID: e.v.UserID, Role: m.users[e.v.UserID].Role, TokenID: e.v.ID, watch: e.watch}, true
+	return Principal{UserID: e.v.UserID, Role: m.role(e.v.UserID, remote), TokenID: e.v.ID, Remote: remote, watch: e.watch}, true
 }
 
 // Touch marks a principal's session or token used: a WebSocket that is
@@ -589,14 +649,12 @@ func (m *Manager) UpdateUser(ctx context.Context, id string, displayName *string
 	if u.Role != before {
 		for _, e := range m.sessions {
 			if e.v.UserID == id {
-				e.watch.end(false)
-				e.watch = newWatch()
+				e.renew()
 			}
 		}
 		for _, e := range m.tokens {
 			if e.v.UserID == id {
-				e.watch.end(false)
-				e.watch = newWatch()
+				e.renew()
 			}
 		}
 	}
@@ -627,10 +685,12 @@ func (m *Manager) DeleteUser(ctx context.Context, id string) error {
 
 // CheckPassword checks a user's current password under the same limit as a
 // login, so a stolen session can't be used to guess it.
-func (m *Manager) CheckPassword(ctx context.Context, id, password, ip string) error {
+func (m *Manager) CheckPassword(ctx context.Context, id, password string, c Client) error {
 	m.edit.Lock()
 	defer m.edit.Unlock()
-	if d := m.limit.wait(ip); d > 0 {
+	u, _ := m.User(id)
+	try := m.limit.attempt(c, u.Username)
+	if d := try.wait(); d > 0 {
 		return &LockedError{RetryAfter: d}
 	}
 	rows, err := m.store.Users(ctx)
@@ -646,7 +706,7 @@ func (m *Manager) CheckPassword(ctx context.Context, id, password, ip string) er
 			return fmt.Errorf("user %s: %w", id, err)
 		}
 		if !ok {
-			m.limit.fail(ip)
+			try.fail()
 			return ErrBadCredentials
 		}
 		return nil
@@ -685,9 +745,10 @@ func (m *Manager) Tokens() []Token {
 	return out
 }
 
-// CreateToken makes an API token that acts as a user. It returns the
-// secret, which can't be read again. Errors: ErrNotFound.
-func (m *Manager) CreateToken(ctx context.Context, userID, name string) (string, Token, error) {
+// CreateToken makes an API token that acts as a user, on the LAN and, if
+// remoteAllowed, through remote access. It returns the secret, which can't
+// be read again. Errors: ErrNotFound.
+func (m *Manager) CreateToken(ctx context.Context, userID, name string, remoteAllowed bool) (string, Token, error) {
 	m.edit.Lock()
 	defer m.edit.Unlock()
 	if _, ok := m.User(userID); !ok {
@@ -695,8 +756,8 @@ func (m *Manager) CreateToken(ctx context.Context, userID, name string) (string,
 	}
 	now := m.clk.Now()
 	secret := TokenPrefix + newSecret()
-	e := &entry[Token]{hash: hashSecret(secret), watch: newWatch(), v: Token{ID: ids.New("tok_", now), UserID: userID, Name: name, CreatedAt: now}}
-	if err := m.store.InsertToken(ctx, store.TokenRow{ID: e.v.ID, TokenHash: e.hash, UserID: userID, Name: name, CreatedAt: now.UnixMilli()}); err != nil {
+	e := &entry[Token]{hash: hashSecret(secret), watch: newWatch(), v: Token{ID: ids.New("tok_", now), UserID: userID, Name: name, CreatedAt: now, RemoteAllowed: remoteAllowed}}
+	if err := m.store.InsertToken(ctx, store.TokenRow{ID: e.v.ID, TokenHash: e.hash, UserID: userID, Name: name, CreatedAt: now.UnixMilli(), RemoteAllowed: remoteAllowed}); err != nil {
 		return "", Token{}, err
 	}
 	m.mu.Lock()

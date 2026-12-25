@@ -113,6 +113,12 @@ Automations, scenes, areas and settings return an `ETag` header. Writes accept `
 | Session cookie `thinha_session` | The UI | Set by `login` / `onboardingCreateAdmin`. `HttpOnly; Secure; SameSite=Strict`. Over plain HTTP, if it is turned on, the cookie is `thinha_session_http` without `Secure` ([decision 0016](decisions/0016-m4-auth-details.md)). Writes also need a same-origin `Origin` or `Sec-Fetch-Site: same-origin` header (CSRF, arch §10). |
 | Bearer token | Scripts, integrations | `Authorization: Bearer thha_…` from `createToken` (FR-63) |
 
+Through remote access (FR-67, [decision 0017](decisions/0017-remote-access-details.md)):
+- A session works only on the side where it was started (`Session.origin`), and a token only if it has `remote_allowed`; otherwise the answer is `401`.
+- The onboarding operations and `getTlsCa` answer `404`.
+- A request for a host name other than the hub's public one gets `421` with no body, on any path.
+- With `Settings.remote.allow_admin` off, admins act with the `user` role.
+
 Every operation in OpenAPI has `x-role`:
 | Role | Can |
 |---|---|
@@ -129,6 +135,7 @@ The role is checked in the core's `service` layer, never only in the UI (arch §
 | Upload (backup restore, release package) | 150 MB |
 | Entity commands | 50/s per client (REST and WS combined per session) |
 | Login failures | 10 per 5 min per IP, then 15 min lockout (FR-65) |
+| Remote login failures (FR-67) | 10 per 5 min per IP and per account, then 15 min lockout; 30 per 5 min in total, then 5 min. They never affect logins on the LAN |
 | History query | ≤ 20 entities, ≤ 31 days per request |
 
 Lowering any limit is a breaking change. Raising one is not.
@@ -261,7 +268,7 @@ Tools such as `oasdiff`, the OpenAPI validator and the JSON Schema validator are
 | FR-63 tokens | `listTokens`, `createToken`, `revokeToken` |
 | FR-64 HTTPS | `getTls`, `uploadTls`, `resetTls`, `getTlsCa`; `Settings.network.http_enabled` |
 | FR-65 rate limit | `login` → `429 rate_limited` |
-| FR-67 remote policy | Planned for MR, added to `api/openapi.yaml` when MR starts: `Session.origin` (`lan` \| `remote`), `Token.remote_allowed`, `Settings.remote.allow_admin` ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)) |
+| FR-67 remote policy | `Session.origin` (`lan` \| `remote`), `Token.remote_allowed`, `Settings.remote.allow_admin`; §2.8, §2.9 ([decision 0017](decisions/0017-remote-access-details.md)) |
 | FR-70 onboarding | `getOnboarding`, `onboardingCreateAdmin`, `onboardingSetLocation`, `onboardingComplete` |
 | FR-72 settings | `getSettings`, `updateSettings` |
 | FR-73 remote access | Planned for MR, added to `api/openapi.yaml` when MR starts: `getRemote` (status, mode, URL, login URL), `updateRemote` (`mode`: `off` \| `public` \| `tailnet`), `logoutRemote`; WS topic `remote` |

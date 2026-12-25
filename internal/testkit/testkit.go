@@ -103,6 +103,9 @@ type Kit struct {
 
 	contract *Contract
 	subID    atomic.Int64
+
+	// RemoteURL is the remote listener (FR-67), which RemoteDo uses.
+	RemoteURL string
 }
 
 // subscribedBus tells when the adapter has subscribed.
@@ -172,10 +175,14 @@ func StartFresh(t testing.TB, scenario string) *Kit {
 	k.Sim = sim.New(b, k.Clock, sc, nil)
 	adapterBus := &subscribedBus{Broker: b, done: make(chan struct{})}
 	k.Adapter = z2m.New(z2m.Options{Bus: adapterBus, Clock: k.Clock})
-	settings := system.NewManager(db, func(section string) {
+	var settings *system.Manager
+	settings = system.NewManager(db, func(section string) {
 		k.settingsMu.Lock()
 		k.settingsChanged = append(k.settingsChanged, section)
 		k.settingsMu.Unlock()
+		if section == "remote" {
+			k.loadRemote(settings)
+		}
 	})
 	var more []adapter.Adapter
 	if len(sc.Yeelights) > 0 {
@@ -213,6 +220,7 @@ func StartFresh(t testing.TB, scenario string) *Kit {
 	if k.Auth, err = auth.New(ctx, auth.Options{Store: db, Clock: k.Clock, Params: cheapHash}); err != nil {
 		t.Fatal(err)
 	}
+	k.loadRemote(settings)
 	if k.Certs, err = system.NewCerts(system.CertOptions{Files: store.NewFiles(filepath.Join(t.TempDir(), "tls")), Clock: k.Clock}); err != nil {
 		t.Fatal(err)
 	}
@@ -265,7 +273,10 @@ func StartFresh(t testing.TB, scenario string) *Kit {
 	k.API = httpapi.New(httpapi.Options{Clock: k.Clock, Started: k.Clock.Now(), Service: k.Service})
 	srv := httptest.NewServer(k.API)
 	k.URL = srv.URL
+	remote := httptest.NewServer(httpapi.Remote(k.API, func() string { return RemoteHost }))
+	k.RemoteURL = remote.URL
 	t.Cleanup(func() {
+		remote.Close()
 		srv.Close()
 		cancel()
 		wg.Wait()
@@ -277,6 +288,15 @@ func StartFresh(t testing.TB, scenario string) *Kit {
 		}
 	})
 	return k
+}
+
+func (k *Kit) loadRemote(settings *system.Manager) {
+	st, err := settings.Get(context.Background())
+	if err != nil {
+		k.t.Errorf("testkit: %v", err)
+		return
+	}
+	k.Auth.SetRemoteAdmin(st.Remote.AllowAdmin)
 }
 
 // Get requests path from the core and returns the status code and body.
@@ -304,25 +324,51 @@ var Anonymous = map[string]string{"Cookie": "", "Origin": ""}
 // sends by itself; it also returns the response headers.
 func (k *Kit) DoWith(method, path, body string, header map[string]string) (int, []byte, http.Header) {
 	k.t.Helper()
+	return k.do(method, k.URL, path, body, map[string]string{"Cookie": SessionCookie + "=" + k.Cookie, "Origin": k.URL}, header)
+}
+
+// RemoteHost is the hub's public name in the kit, and RemoteCookie the name
+// of the session cookie there.
+const (
+	RemoteHost   = "home.example.ts.net"
+	RemoteCookie = "thinha_session"
+)
+
+// RemoteDo sends a request through the remote listener, as tailscaled passes
+// it on, with the session cookie secret ("" sends none).
+func (k *Kit) RemoteDo(method, path, body, secret string, header map[string]string) (int, []byte, http.Header) {
+	k.t.Helper()
+	base := map[string]string{"Host": RemoteHost, "Origin": "https://" + RemoteHost, "X-Forwarded-For": "203.0.113.9"}
+	if secret != "" {
+		base["Cookie"] = RemoteCookie + "=" + secret
+	}
+	return k.do(method, k.RemoteURL, path, body, base, header)
+}
+
+func (k *Kit) do(method, url, path, body string, base, header map[string]string) (int, []byte, http.Header) {
+	k.t.Helper()
 	var rd io.Reader
 	if body != "" {
 		rd = strings.NewReader(body)
 	}
-	req, err := http.NewRequestWithContext(context.Background(), method, k.URL+path, rd)
+	req, err := http.NewRequestWithContext(context.Background(), method, url+path, rd)
 	if err != nil {
 		k.t.Fatal(err)
 	}
-	req.Header.Set("Cookie", SessionCookie+"="+k.Cookie)
-	req.Header.Set("Origin", k.URL)
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	for name, v := range header {
-		if v == "" {
-			req.Header.Del(name)
-			continue
+	for _, h := range []map[string]string{base, header} {
+		for name, v := range h {
+			switch {
+			case v == "":
+				req.Header.Del(name)
+			case name == "Host":
+				req.Host = v
+			default:
+				req.Header.Set(name, v)
+			}
 		}
-		req.Header.Set(name, v)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -332,6 +378,9 @@ func (k *Kit) DoWith(method, path, body string, header map[string]string) (int, 
 	out, err := io.ReadAll(resp.Body)
 	if err != nil {
 		k.t.Fatal(err)
+	}
+	if resp.StatusCode == http.StatusMisdirectedRequest {
+		return resp.StatusCode, out, resp.Header // from the remote listener, not the API
 	}
 	if err := k.contract.Validate(method, path, resp.StatusCode, resp.Header.Get("Content-Type"), out); err != nil {
 		k.t.Errorf("%v\nbody: %s", err, out)

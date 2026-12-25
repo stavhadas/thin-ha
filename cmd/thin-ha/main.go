@@ -232,12 +232,16 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	// restart Z2M; it starts in step 6.
 	var sup *supervisor.Supervisor
 	var eng *automation.Engine
+	var users *auth.Manager
 	places := &placeCache{}
 	var plain atomic.Bool // settings.network.http_enabled
 	var settings *system.Manager
 	onSettings := func(section string) {
 		if section == "network" {
 			loadPlainHTTP(ctx, settings, &plain, logger)
+		}
+		if section == "remote" {
+			loadRemoteAdmin(ctx, settings, users, logger)
 		}
 		if section == "location" || section == "timezone" {
 			places.clear()
@@ -300,13 +304,14 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 		sad = sensibo.New(sopts)
 		more = append(more, sad)
 	}
-	users, err := auth.New(ctx, auth.Options{Store: db, Clock: clk, Logger: logger.With("component", "auth")})
+	users, err = auth.New(ctx, auth.Options{Store: db, Clock: clk, Logger: logger.With("component", "auth")})
 	if err != nil {
 		return err
 	}
 	states := state.New(clk, state.NewBus())
 	settings = system.NewManager(db, onSettings)
 	loadPlainHTTP(ctx, settings, &plain, logger)
+	loadRemoteAdmin(ctx, settings, users, logger)
 	var certs *system.Certs
 	if cfg.https != nil {
 		if certs, err = system.NewCerts(system.CertOptions{Files: store.NewFiles(filepath.Join(cfg.dataDir, "tls")), Clock: clk,
@@ -438,6 +443,18 @@ func loadPlainHTTP(ctx context.Context, settings *system.Manager, plain *atomic.
 		return
 	}
 	plain.Store(st.Network.HTTPEnabled)
+}
+
+// loadRemoteAdmin applies whether admins keep their role through remote
+// access. If the settings can't be read, it keeps the last answer (at first:
+// no).
+func loadRemoteAdmin(ctx context.Context, settings *system.Manager, users *auth.Manager, logger *slog.Logger) {
+	st, err := settings.Get(ctx)
+	if err != nil {
+		logger.Warn("remote settings not read", "err", err)
+		return
+	}
+	users.SetRemoteAdmin(st.Remote.AllowAdmin)
 }
 
 // legacyAutomations is the M1 rule file, imported once (decision 0011).

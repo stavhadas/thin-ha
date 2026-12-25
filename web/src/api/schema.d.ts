@@ -1231,6 +1231,11 @@ export interface components {
             last_seen_at: components["schemas"]["timestamp"];
             user_agent?: string;
             ip?: string;
+            /**
+             * @description Where it was started (FR-67). It works only there; a remote session ends after 7 days without use.
+             * @enum {string}
+             */
+            origin: "lan" | "remote";
             current: boolean;
         };
         Token: {
@@ -1239,11 +1244,18 @@ export interface components {
             user_id: components["schemas"]["user_id"];
             created_at: components["schemas"]["timestamp"];
             last_used_at?: components["schemas"]["timestamp"] | null;
+            /** @description Whether it also works through remote access (FR-67). */
+            remote_allowed: boolean;
         };
         TokenCreate: {
             name: components["schemas"]["name"];
             /** @description Defaults to the caller. */
             user_id?: components["schemas"]["user_id"];
+            /**
+             * @description Let it work through remote access too.
+             * @default false
+             */
+            remote_allowed: boolean;
         };
         TokenCreated: components["schemas"]["Token"] & {
             /** @description Shown once. Format: thha_<base64url> */
@@ -1543,6 +1555,11 @@ export interface components {
             network: {
                 /** @description Serve the UI over plain HTTP too, instead of redirecting to HTTPS. Off by default. */
                 http_enabled: boolean;
+            };
+            /** @description Rules for remote access (FR-67). It is turned on and off with `updateRemote`, not here. */
+            remote: {
+                /** @description Whether admins keep their role when they come in through remote access. If not, they act with the user role there. On by default. */
+                allow_admin: boolean;
             };
             zigbee: {
                 /** @description When a silent device is marked unavailable (FR-05). Changing it restarts Zigbee2MQTT with the new configuration; devices are unavailable for a few seconds. */
@@ -2506,6 +2523,7 @@ export interface operations {
                     "application/json": components["schemas"]["Onboarding"];
                 };
             };
+            404: components["responses"]["NotFound"];
         };
     };
     onboardingCreateAdmin: {
@@ -2532,6 +2550,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     onboardingSetLocation: {
@@ -2557,6 +2576,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     onboardingComplete: {
@@ -2577,6 +2597,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
         };
     };

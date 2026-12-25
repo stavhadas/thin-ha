@@ -20,7 +20,7 @@ func (s *Server) addTLS() {
 		{http.MethodDelete, "/system/tls", RoleAdmin, s.resetTLS},
 		{http.MethodGet, "/system/tls/ca.pem", RolePublic, s.getTLSCA},
 	} {
-		s.add(Route{Method: r.method, Path: API + r.path, Role: r.role, API: true, Handler: r.h})
+		s.add(Route{Method: r.method, Path: API + r.path, Role: r.role, API: true, LANOnly: r.role == RolePublic, Handler: r.h})
 	}
 }
 

@@ -39,8 +39,8 @@ func TestOpenAppliesMigrationsOnce(t *testing.T) {
 
 	db := open(t, path, nil)
 	v, err := db.SchemaVersion(ctx)
-	if err != nil || v != 4 {
-		t.Fatalf("version = %d, %v; want 4", v, err)
+	if err != nil || v != 5 {
+		t.Fatalf("version = %d, %v; want 5", v, err)
 	}
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
@@ -49,8 +49,8 @@ func TestOpenAppliesMigrationsOnce(t *testing.T) {
 	// Reopening applies nothing new and keeps the data.
 	db = open(t, path, nil)
 	var rows int
-	if err := db.sql.QueryRowContext(ctx, `SELECT count(*) FROM schema_version`).Scan(&rows); err != nil || rows != 4 {
-		t.Fatalf("schema_version rows = %d, %v; want 4", rows, err)
+	if err := db.sql.QueryRowContext(ctx, `SELECT count(*) FROM schema_version`).Scan(&rows); err != nil || rows != 5 {
+		t.Fatalf("schema_version rows = %d, %v; want 5", rows, err)
 	}
 }
 

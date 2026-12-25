@@ -80,7 +80,7 @@ func (r *rig) login(name string) (string, Principal) {
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	p, ok := r.Session(secret)
+	p, ok := r.Session(secret, false)
 	if !ok {
 		r.t.Fatal("a new session must work")
 	}
@@ -143,7 +143,7 @@ func TestFirstAdminAndLogin(t *testing.T) {
 	if u.Role != RoleAdmin || u.DisplayName != "ana" {
 		t.Fatalf("admin = %+v", u)
 	}
-	if p, ok := r.Session(secret); !ok || p.UserID != u.ID || p.Role != RoleAdmin || p.SessionID == "" {
+	if p, ok := r.Session(secret, false); !ok || p.UserID != u.ID || p.Role != RoleAdmin || p.SessionID == "" {
 		t.Fatalf("session = %+v %v", p, ok)
 	}
 	if _, _, err := r.CreateFirstAdmin(ctx, NewUser{Username: "eve", Password: password}, phone); !errors.Is(err, ErrUsersExist) {
@@ -155,7 +155,7 @@ func TestFirstAdminAndLogin(t *testing.T) {
 	if _, _, err := r.Login(ctx, "ana", "nope", phone); !errors.Is(err, ErrBadCredentials) {
 		t.Fatalf("wrong password: %v", err)
 	}
-	if _, ok := r.Session("nope"); ok {
+	if _, ok := r.Session("nope", false); ok {
 		t.Fatal("unknown cookie accepted")
 	}
 	// Neither the password nor the cookie is stored.
@@ -166,7 +166,7 @@ func TestFirstAdminAndLogin(t *testing.T) {
 	}
 	// Everything survives a restart.
 	r.reload()
-	if p, ok := r.Session(secret); !ok || p.UserID != u.ID {
+	if p, ok := r.Session(secret, false); !ok || p.UserID != u.ID {
 		t.Fatal("the session is gone after a restart")
 	}
 }
@@ -177,14 +177,14 @@ func TestSessionExpiresWhenIdle(t *testing.T) {
 	used, _ := r.login("ana")
 	idle, idleP := r.login("ana")
 	r.clk.Advance(SessionIdle - time.Hour)
-	if _, ok := r.Session(used); !ok {
+	if _, ok := r.Session(used, false); !ok {
 		t.Fatal("expired too early")
 	}
 	r.clk.Advance(time.Hour)
-	if _, ok := r.Session(idle); ok {
+	if _, ok := r.Session(idle, false); ok {
 		t.Fatal("an idle session must expire")
 	}
-	if _, ok := r.Session(used); !ok {
+	if _, ok := r.Session(used, false); !ok {
 		t.Fatal("using a session keeps it alive")
 	}
 	if err := r.expire(ctx); err != nil {
@@ -198,7 +198,7 @@ func TestSessionExpiresWhenIdle(t *testing.T) {
 func TestLastUseIsWrittenHourly(t *testing.T) {
 	r := newRig(t)
 	secret, u := r.admin()
-	tok, _, err := r.CreateToken(ctx, u.ID, "script")
+	tok, _, err := r.CreateToken(ctx, u.ID, "script", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,8 +215,8 @@ func TestLastUseIsWrittenHourly(t *testing.T) {
 
 	waiting()
 	r.clk.Advance(30 * time.Minute)
-	p, _ := r.Session(secret)
-	r.Token(tok)
+	p, _ := r.Session(secret, false)
+	r.Token(tok, false)
 	if got := lastSeen(); got != start.UnixMilli() {
 		t.Fatalf("written right away: %d", got)
 	}
@@ -281,8 +281,8 @@ func TestLoginLockout(t *testing.T) {
 	}
 	r.clk.Advance(time.Hour)
 	r.limit.purge()
-	if len(r.limit.by) != 0 {
-		t.Fatalf("purge left %d", len(r.limit.by))
+	if len(r.limit.lan.by) != 0 {
+		t.Fatalf("purge left %d", len(r.limit.lan.by))
 	}
 }
 
@@ -328,18 +328,18 @@ func TestUsers(t *testing.T) {
 
 	// A role change ends open connections, but not the session.
 	secret, p := r.login("ben")
-	tok, _, err := r.CreateToken(ctx, ben.ID, "script")
+	tok, _, err := r.CreateToken(ctx, ben.ID, "script", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tp, _ := r.Token(tok)
+	tp, _ := r.Token(tok, false)
 	if _, err := r.UpdateUser(ctx, ben.ID, nil, &admin); err != nil {
 		t.Fatal(err)
 	}
 	if !ended(p) || p.Revoked() || !ended(tp) || tp.Revoked() {
 		t.Fatal("a role change must end connections without revoking")
 	}
-	p, ok := r.Session(secret)
+	p, ok := r.Session(secret, false)
 	if !ok || p.Role != RoleAdmin || ended(p) {
 		t.Fatalf("after the role change: %+v %v", p, ok)
 	}
@@ -349,7 +349,7 @@ func TestUsers(t *testing.T) {
 	if err := r.DeleteUser(ctx, ana.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := r.Session(anaSecret); ok || !ended(anaP) || !anaP.Revoked() {
+	if _, ok := r.Session(anaSecret, false); ok || !ended(anaP) || !anaP.Revoked() {
 		t.Fatal("a deleted user's session still works")
 	}
 	if _, _, err := r.Login(ctx, "ana", password, phone); !errors.Is(err, ErrBadCredentials) {
@@ -358,9 +358,9 @@ func TestUsers(t *testing.T) {
 	for _, err := range []error{
 		r.DeleteUser(ctx, ana.ID),
 		r.SetPassword(ctx, ana.ID, password, ""),
-		r.CheckPassword(ctx, ana.ID, password, "x"),
+		r.CheckPassword(ctx, ana.ID, password, Client{IP: "x"}),
 		func() error { _, err := r.UpdateUser(ctx, ana.ID, &name, nil); return err }(),
-		func() error { _, _, err := r.CreateToken(ctx, ana.ID, "x"); return err }(),
+		func() error { _, _, err := r.CreateToken(ctx, ana.ID, "x", false); return err }(),
 	} {
 		if !errors.Is(err, ErrNotFound) {
 			t.Errorf("unknown user: %v", err)
@@ -380,19 +380,19 @@ func TestSessionsAndPassword(t *testing.T) {
 	if len(list) != 3 || list[0].ID != otherP.SessionID || list[0].UserAgent != "Phone" || list[0].IP != phone.IP {
 		t.Fatalf("sessions = %+v", list)
 	}
-	if err := r.CheckPassword(ctx, ana.ID, "wrong", "10.0.0.9"); !errors.Is(err, ErrBadCredentials) {
+	if err := r.CheckPassword(ctx, ana.ID, "wrong", Client{IP: "10.0.0.9"}); !errors.Is(err, ErrBadCredentials) {
 		t.Fatal(err)
 	}
-	if err := r.CheckPassword(ctx, ana.ID, password, "10.0.0.9"); err != nil {
+	if err := r.CheckPassword(ctx, ana.ID, password, Client{IP: "10.0.0.9"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.SetPassword(ctx, ana.ID, "a new password", keepP.SessionID); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := r.Session(other); ok || !ended(otherP) {
+	if _, ok := r.Session(other, false); ok || !ended(otherP) {
 		t.Fatal("a new password must end the other sessions")
 	}
-	if _, ok := r.Session(keep); !ok || ended(keepP) {
+	if _, ok := r.Session(keep, false); !ok || ended(keepP) {
 		t.Fatal("the session that changed the password must stay")
 	}
 	if _, _, err := r.Login(ctx, "ana", password, phone); !errors.Is(err, ErrBadCredentials) {
@@ -410,10 +410,10 @@ func TestSessionsAndPassword(t *testing.T) {
 	}
 	// Guessing the current password is limited like a login.
 	for range maxFailures {
-		_ = r.CheckPassword(ctx, ana.ID, "wrong", "10.0.0.9")
+		_ = r.CheckPassword(ctx, ana.ID, "wrong", Client{IP: "10.0.0.9"})
 	}
 	var locked *LockedError
-	if err := r.CheckPassword(ctx, ana.ID, "a new password", "10.0.0.9"); !errors.As(err, &locked) || locked.Error() == "" {
+	if err := r.CheckPassword(ctx, ana.ID, "a new password", Client{IP: "10.0.0.9"}); !errors.As(err, &locked) || locked.Error() == "" {
 		t.Fatalf("no lockout: %v", err)
 	}
 }
@@ -438,10 +438,10 @@ func TestPasswordResetWhileRunning(t *testing.T) {
 	if _, _, err := r.Login(ctx, "ana", pw, phone); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := r.Session(stolen); ok {
+	if _, ok := r.Session(stolen, false); ok {
 		t.Error("the session from before the reset still works")
 	}
-	if _, ok := r.Session(ben); !ok {
+	if _, ok := r.Session(ben, false); !ok {
 		t.Error("another user's session ended")
 	}
 }
@@ -449,14 +449,14 @@ func TestPasswordResetWhileRunning(t *testing.T) {
 func TestTokens(t *testing.T) {
 	r := newRig(t)
 	_, ana := r.admin()
-	secret, tok, err := r.CreateToken(ctx, ana.ID, "Node-RED")
+	secret, tok, err := r.CreateToken(ctx, ana.ID, "Node-RED", false)
 	if err != nil || !strings.HasPrefix(secret, "thha_") {
 		t.Fatalf("%q %v", secret, err)
 	}
 	if list := r.Tokens(); len(list) != 1 || !list[0].LastUsed.IsZero() {
 		t.Fatalf("tokens = %+v", list)
 	}
-	p, ok := r.Token(secret)
+	p, ok := r.Token(secret, false)
 	if !ok || p.TokenID != tok.ID || p.SessionID != "" || p.Role != RoleAdmin {
 		t.Fatalf("principal = %+v %v", p, ok)
 	}
@@ -466,7 +466,7 @@ func TestTokens(t *testing.T) {
 		t.Fatalf("last used = %v", list[0].LastUsed)
 	}
 	for _, bad := range []string{"", "thha_x", strings.TrimPrefix(secret, "thha_")} {
-		if _, ok := r.Token(bad); ok {
+		if _, ok := r.Token(bad, false); ok {
 			t.Errorf("%q accepted", bad)
 		}
 	}
@@ -474,13 +474,13 @@ func TestTokens(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.reload()
-	if p, ok = r.Token(secret); !ok {
+	if p, ok = r.Token(secret, false); !ok {
 		t.Fatal("the token is gone after a restart")
 	}
 	if err := r.RevokeToken(ctx, tok.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := r.Token(secret); ok || !ended(p) || !p.Revoked() {
+	if _, ok := r.Token(secret, false); ok || !ended(p) || !p.Revoked() {
 		t.Fatal("a revoked token works")
 	}
 	if err := r.RevokeToken(ctx, tok.ID); !errors.Is(err, ErrNotFound) {
@@ -494,9 +494,9 @@ func TestTokens(t *testing.T) {
 func TestStoreErrors(t *testing.T) {
 	r := newRig(t)
 	secret, ana := r.admin()
-	tok, _, _ := r.CreateToken(ctx, ana.ID, "x")
-	p, _ := r.Session(secret)
-	k, _ := r.Token(tok)
+	tok, _, _ := r.CreateToken(ctx, ana.ID, "x", false)
+	p, _ := r.Session(secret, false)
+	k, _ := r.Token(tok, false)
 	if err := r.db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -507,16 +507,16 @@ func TestStoreErrors(t *testing.T) {
 	_, _, loginErr := r.Login(ctx, "ana", password, phone)
 	_, createErr := r.CreateUser(ctx, NewUser{Username: "z", Password: password, Role: RoleUser})
 	_, updateErr := r.UpdateUser(ctx, ana.ID, &name, nil)
-	_, _, tokenErr := r.CreateToken(ctx, ana.ID, "y")
+	_, _, tokenErr := r.CreateToken(ctx, ana.ID, "y", false)
 	for what, err := range map[string]error{"new": newErr, "login": loginErr, "create": createErr, "update": updateErr, "token": tokenErr,
 		"flush": r.flush(ctx), "revoke": r.RevokeSession(ctx, p.SessionID), "revoke token": r.RevokeToken(ctx, k.TokenID),
-		"password": r.SetPassword(ctx, ana.ID, password, ""), "check": r.CheckPassword(ctx, ana.ID, password, "")} {
+		"password": r.SetPassword(ctx, ana.ID, password, ""), "check": r.CheckPassword(ctx, ana.ID, password, Client{IP: ""})} {
 		if err == nil {
 			t.Errorf("%s: no error from a closed database", what)
 		}
 	}
 	// A failed change changes nothing.
-	if _, ok := r.Session(secret); !ok || len(r.Users()) != 1 || len(r.Tokens()) != 1 {
+	if _, ok := r.Session(secret, false); !ok || len(r.Users()) != 1 || len(r.Tokens()) != 1 {
 		t.Fatal("memory and disk disagree")
 	}
 }

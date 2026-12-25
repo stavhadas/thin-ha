@@ -29,24 +29,24 @@ func TestAuthRows(t *testing.T) {
 	for _, s := range []SessionRow{
 		{ID: "ses_1", IDHash: "s1", UserID: "usr_a", CreatedAt: 1, LastSeen: 1, UserAgent: "ua", IP: "10.0.0.2"},
 		{ID: "ses_2", IDHash: "s2", UserID: "usr_a", CreatedAt: 2, LastSeen: 2},
-		{ID: "ses_3", IDHash: "s3", UserID: "usr_b", CreatedAt: 3, LastSeen: 3},
+		{ID: "ses_3", IDHash: "s3", UserID: "usr_b", CreatedAt: 3, LastSeen: 3, Remote: true},
 	} {
 		check(db.InsertSession(ctx, s))
 	}
 	if err := db.InsertSession(ctx, SessionRow{ID: "ses_4", IDHash: "s4", UserID: "usr_nobody"}); err == nil {
 		t.Fatal("a session needs a user")
 	}
-	check(db.InsertToken(ctx, TokenRow{ID: "tok_1", TokenHash: "t1", UserID: "usr_b", Name: "script", CreatedAt: 4}))
+	check(db.InsertToken(ctx, TokenRow{ID: "tok_1", TokenHash: "t1", UserID: "usr_b", Name: "script", CreatedAt: 4, RemoteAllowed: true}))
 	check(db.TouchAuth(ctx, map[string]int64{"ses_1": 50}, map[string]int64{"tok_1": 60}))
 
 	sessions, err := db.Sessions(ctx)
 	check(err)
-	if len(sessions) != 3 || sessions[0].LastSeen != 50 || sessions[0].UserAgent != "ua" || sessions[0].IP != "10.0.0.2" {
+	if len(sessions) != 3 || sessions[0].LastSeen != 50 || sessions[0].UserAgent != "ua" || sessions[0].IP != "10.0.0.2" || sessions[0].Remote || !sessions[2].Remote {
 		t.Fatalf("sessions = %+v", sessions)
 	}
 	tokens, err := db.Tokens(ctx)
 	check(err)
-	if len(tokens) != 1 || tokens[0].LastUsed != 60 {
+	if len(tokens) != 1 || tokens[0].LastUsed != 60 || !tokens[0].RemoteAllowed {
 		t.Fatalf("tokens = %+v", tokens)
 	}
 

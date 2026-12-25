@@ -36,6 +36,7 @@ type Settings struct {
 	Update   UpdateSettings  `json:"update"`
 	Network  NetworkSettings `json:"network"`
 	Zigbee   ZigbeeSettings  `json:"zigbee"`
+	Remote   RemoteSettings  `json:"remote"`
 }
 
 // Location is where the home is, for sun times.
@@ -74,6 +75,12 @@ type ZigbeeSettings struct {
 	Availability Availability `json:"availability"`
 }
 
+// RemoteSettings are the rules for remote access (FR-67). Whether it is on
+// isn't here: that changes only through its own API (decision 0017).
+type RemoteSettings struct {
+	AllowAdmin bool `json:"allow_admin"`
+}
+
 // Availability is when a silent device is marked offline (FR-05).
 type Availability struct {
 	MainsTimeoutMin int `json:"mains_timeout_min"`
@@ -90,6 +97,7 @@ func DefaultSettings() Settings {
 		Update:   UpdateSettings{Channel: "stable", CheckEnabled: true},
 		Network:  NetworkSettings{HTTPEnabled: false},
 		Zigbee:   ZigbeeSettings{Availability: Availability{MainsTimeoutMin: 10, BatteryTimeoutH: 25}},
+		Remote:   RemoteSettings{AllowAdmin: true},
 	}
 }
 

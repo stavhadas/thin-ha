@@ -51,6 +51,7 @@ type wsConn struct {
 	cancel context.CancelFunc
 	out    chan []byte
 	touch  chan struct{}
+	remote bool // came in on the remote listener
 	wg     sync.WaitGroup
 
 	// p and act are set once, before the hello, by the reader.
@@ -74,9 +75,9 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 	stop := context.AfterFunc(s.wsCtx, cancel) //nolint:contextcheck // server shutdown is separate from the request
 	defer stop()
 	conn := &wsConn{s: s, c: c, req: r.Context(), ctx: ctx, cancel: cancel, out: make(chan []byte, wsQueue+wsMaxSubs+8),
-		touch: make(chan struct{}, 1), subs: map[int64]*state.Sub{}}
+		touch: make(chan struct{}, 1), remote: isRemote(r), subs: map[int64]*state.Sub{}}
 	if cookie := sessionCookie(r); cookie != "" {
-		p, ok := s.opts.Service.AuthenticateSession(cookie)
+		p, ok := s.opts.Service.AuthenticateSession(cookie, isRemote(r))
 		if !ok {
 			cancel()
 			_ = c.Close(closeUnauthenticated, "the session has ended")
@@ -155,7 +156,7 @@ func (w *wsConn) authenticate(m wsMessage) bool {
 	if m.Type != "auth" {
 		return w.write(fail())
 	}
-	p, ok := w.s.opts.Service.AuthenticateToken(m.Token)
+	p, ok := w.s.opts.Service.AuthenticateToken(m.Token, w.remote)
 	if !ok {
 		w.write(fail())
 		_ = w.c.Close(closeUnauthenticated, "unknown token")

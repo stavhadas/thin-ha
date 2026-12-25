@@ -66,27 +66,41 @@ func (s *Service) Login(ctx context.Context, username, password string, c Client
 	secret, u, err := s.auth.Login(ctx, username, password, c)
 	switch {
 	case err == nil:
-		s.log.Info("user logged in", "user", u.ID, "ip", c.IP)
+		s.log.Info("user logged in", "user", u.ID, "ip", c.IP, "remote", c.Remote)
+		if c.Remote {
+			s.notifyRemoteLogin(ctx, u)
+		}
 	case errors.Is(err, auth.ErrBadCredentials):
-		s.log.Warn("login failed", "ip", c.IP)
+		s.log.Warn("login failed", "ip", c.IP, "remote", c.Remote)
 	}
 	return secret, u, wrapAuth(err, "session")
 }
 
-// AuthenticateSession returns who a session cookie belongs to.
-func (s *Service) AuthenticateSession(secret string) (Principal, bool) {
+// notifyRemoteLogin tells the household about a new remote login (FR-67). A
+// failure is only logged: it must not keep the user out.
+func (s *Service) notifyRemoteLogin(ctx context.Context, u User) {
+	ctx = WithSource(ctx, Source{Kind: "system", ID: "remote"})
+	if _, err := s.Notify(ctx, "New remote login",
+		u.DisplayName+" logged in from outside the home. If this wasn't expected, end the login in Settings › Users & access and change the password."); err != nil {
+		s.log.Warn("remote login not notified", "err", err)
+	}
+}
+
+// AuthenticateSession returns who a session cookie belongs to. remote says
+// that the request came in on the remote listener.
+func (s *Service) AuthenticateSession(secret string, remote bool) (Principal, bool) {
 	if s.auth == nil || secret == "" {
 		return Principal{}, false
 	}
-	return s.auth.Session(secret)
+	return s.auth.Session(secret, remote)
 }
 
 // AuthenticateToken returns who an API token acts for.
-func (s *Service) AuthenticateToken(secret string) (Principal, bool) {
+func (s *Service) AuthenticateToken(secret string, remote bool) (Principal, bool) {
 	if s.auth == nil {
 		return Principal{}, false
 	}
-	return s.auth.Token(secret)
+	return s.auth.Token(secret, remote)
 }
 
 // Touch keeps the session or token of an open connection alive.
@@ -108,11 +122,15 @@ func (s *Service) Logout(ctx context.Context) error {
 	return nil
 }
 
-// Me returns the calling user.
+// Me returns the calling user, with the role they act with.
 func (s *Service) Me(ctx context.Context) (User, error) {
-	u, ok := s.user(PrincipalOf(ctx).UserID)
+	p := PrincipalOf(ctx)
+	u, ok := s.user(p.UserID)
 	if !ok {
 		return User{}, errorf(CodeUnauthenticated, "log in first")
+	}
+	if p.Remote {
+		u.Role = p.Role
 	}
 	return u, nil
 }
@@ -271,7 +289,7 @@ func (s *Service) DeleteUser(ctx context.Context, id string) error {
 
 // SetPassword changes a password: one's own with the current one, or for
 // admins another user's without it. The user's other sessions end.
-func (s *Service) SetPassword(ctx context.Context, id, current, password, ip string) error {
+func (s *Service) SetPassword(ctx context.Context, id, current, password string, c Client) error {
 	p := PrincipalOf(ctx)
 	own := id == p.UserID
 	if !own {
@@ -288,7 +306,7 @@ func (s *Service) SetPassword(ctx context.Context, id, current, password, ip str
 	keep := ""
 	if own {
 		keep = p.SessionID
-		switch err := s.auth.CheckPassword(ctx, id, current, ip); {
+		switch err := s.auth.CheckPassword(ctx, id, current, c); {
 		case errors.Is(err, auth.ErrBadCredentials):
 			// Not 401: the session is fine, only the field is wrong.
 			return invalid("/current_password", "refused", "the current password is wrong")
@@ -311,8 +329,9 @@ func (s *Service) Tokens(ctx context.Context) ([]Token, error) {
 }
 
 // CreateToken makes an API token acting as userID, or as the caller if it
-// is empty. The returned secret can't be read again.
-func (s *Service) CreateToken(ctx context.Context, name, userID string) (string, Token, error) {
+// is empty. It works through remote access only if remoteAllowed. The
+// returned secret can't be read again.
+func (s *Service) CreateToken(ctx context.Context, name, userID string, remoteAllowed bool) (string, Token, error) {
 	if err := requireAdmin(ctx); err != nil {
 		return "", Token{}, err
 	}
@@ -329,9 +348,9 @@ func (s *Service) CreateToken(ctx context.Context, name, userID string) (string,
 	if _, ok := s.auth.User(userID); !ok {
 		return "", Token{}, invalid("/user_id", CodeNotFound, "no such user")
 	}
-	secret, k, err := s.auth.CreateToken(ctx, userID, name)
+	secret, k, err := s.auth.CreateToken(ctx, userID, name, remoteAllowed)
 	if err == nil {
-		s.log.Info("api token created", "token_id", k.ID, "user", userID)
+		s.log.Info("api token created", "token_id", k.ID, "user", userID, "remote_allowed", remoteAllowed)
 	}
 	return secret, k, wrapAuth(err, "token")
 }

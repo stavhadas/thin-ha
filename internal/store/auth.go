@@ -17,12 +17,14 @@ type SessionRow struct {
 	ID, IDHash, UserID  string
 	CreatedAt, LastSeen int64
 	UserAgent, IP       string
+	Remote              bool // started through remote access (FR-67)
 }
 
 // TokenRow is a row of api_tokens. LastUsed is 0 for a token never used.
 type TokenRow struct {
 	ID, TokenHash, UserID, Name string
 	CreatedAt, LastUsed         int64
+	RemoteAllowed               bool // also works through remote access (FR-67)
 }
 
 // Users returns every user, oldest first.
@@ -37,18 +39,18 @@ func (db *DB) Users(ctx context.Context) ([]UserRow, error) {
 // Sessions returns every session, oldest first.
 func (db *DB) Sessions(ctx context.Context) ([]SessionRow, error) {
 	return queryAll(ctx, db, "sessions",
-		`SELECT id, id_hash, user_id, created_at, last_seen, user_agent, ip FROM sessions ORDER BY created_at, id`,
+		`SELECT id, id_hash, user_id, created_at, last_seen, user_agent, ip, origin = 'remote' FROM sessions ORDER BY created_at, id`,
 		func(r *sql.Rows, s *SessionRow) error {
-			return r.Scan(&s.ID, &s.IDHash, &s.UserID, &s.CreatedAt, &s.LastSeen, &s.UserAgent, &s.IP)
+			return r.Scan(&s.ID, &s.IDHash, &s.UserID, &s.CreatedAt, &s.LastSeen, &s.UserAgent, &s.IP, &s.Remote)
 		})
 }
 
 // Tokens returns every API token, oldest first.
 func (db *DB) Tokens(ctx context.Context) ([]TokenRow, error) {
 	return queryAll(ctx, db, "tokens",
-		`SELECT id, token_hash, user_id, name, created_at, coalesce(last_used, 0) FROM api_tokens ORDER BY created_at, id`,
+		`SELECT id, token_hash, user_id, name, created_at, coalesce(last_used, 0), remote_allowed FROM api_tokens ORDER BY created_at, id`,
 		func(r *sql.Rows, t *TokenRow) error {
-			return r.Scan(&t.ID, &t.TokenHash, &t.UserID, &t.Name, &t.CreatedAt, &t.LastUsed)
+			return r.Scan(&t.ID, &t.TokenHash, &t.UserID, &t.Name, &t.CreatedAt, &t.LastUsed, &t.RemoteAllowed)
 		})
 }
 
@@ -85,9 +87,13 @@ func (db *DB) SetPassword(ctx context.Context, userID, pwHash, keepSession strin
 
 // InsertSession adds a session.
 func (db *DB) InsertSession(ctx context.Context, s SessionRow) error {
+	origin := "lan"
+	if s.Remote {
+		origin = "remote"
+	}
 	return db.exec(ctx, "adding session "+s.ID,
-		`INSERT INTO sessions (id, id_hash, user_id, created_at, last_seen, user_agent, ip) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		s.ID, s.IDHash, s.UserID, s.CreatedAt, s.LastSeen, s.UserAgent, s.IP)
+		`INSERT INTO sessions (id, id_hash, user_id, created_at, last_seen, user_agent, ip, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		s.ID, s.IDHash, s.UserID, s.CreatedAt, s.LastSeen, s.UserAgent, s.IP, origin)
 }
 
 // DeleteSessions deletes sessions by ID in one transaction.
@@ -105,8 +111,8 @@ func (db *DB) DeleteSessions(ctx context.Context, ids ...string) error {
 // InsertToken adds an API token.
 func (db *DB) InsertToken(ctx context.Context, k TokenRow) error {
 	return db.exec(ctx, "adding token "+k.ID,
-		`INSERT INTO api_tokens (id, token_hash, user_id, name, created_at) VALUES (?, ?, ?, ?, ?)`,
-		k.ID, k.TokenHash, k.UserID, k.Name, k.CreatedAt)
+		`INSERT INTO api_tokens (id, token_hash, user_id, name, created_at, remote_allowed) VALUES (?, ?, ?, ?, ?, ?)`,
+		k.ID, k.TokenHash, k.UserID, k.Name, k.CreatedAt, k.RemoteAllowed)
 }
 
 // DeleteToken deletes an API token.

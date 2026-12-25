@@ -21,8 +21,12 @@ const (
 	cookieMaxAge = 400 * 24 * 60 * 60
 )
 
+// secure reports whether the browser uses HTTPS. For remote requests
+// tailscaled ends TLS and passes them on over loopback.
+func secure(r *http.Request) bool { return r.TLS != nil || isRemote(r) }
+
 func cookieNameFor(r *http.Request) string {
-	if r.TLS == nil {
+	if !secure(r) {
 		return cookieNameHTTP
 	}
 	return cookieName
@@ -44,11 +48,14 @@ func setSession(w http.ResponseWriter, r *http.Request, value string) {
 		age = -1
 	}
 	http.SetCookie(w, &http.Cookie{Name: cookieNameFor(r), Value: value, Path: "/", MaxAge: age,
-		HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode}) // #nosec G124 -- plain HTTP is opt-in (FR-64)
+		HttpOnly: true, Secure: secure(r), SameSite: http.SameSiteStrictMode}) // #nosec G124 -- plain HTTP is opt-in (FR-64)
 }
 
 // clientOf says where a request comes from.
 func clientOf(r *http.Request) service.Client {
+	if from, ok := remoteOf(r); ok {
+		return service.Client{IP: from.ip, UserAgent: r.UserAgent(), Remote: true}
+	}
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		ip = r.RemoteAddr
@@ -62,6 +69,17 @@ var errUnauthenticated = &service.Error{Code: service.CodeUnauthenticated, Detai
 // needs (FR-102). The service checks roles again for every change, so a
 // route with the wrong role here can't open a hole.
 func (s *Server) guard(rt Route) http.Handler {
+	if rt.LANOnly {
+		rt.LANOnly = false
+		next := s.guard(rt)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if isRemote(r) {
+				writeError(w, &service.Error{Code: service.CodeNotFound, Detail: "not available through remote access"})
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 	if rt.OwnAuth {
 		return rt.Handler
 	}
@@ -96,12 +114,12 @@ func (s *Server) authenticate(r *http.Request) (service.Principal, error) {
 	}
 	if h := r.Header.Get("Authorization"); h != "" {
 		scheme, token, _ := strings.Cut(h, " ")
-		if p, ok := s.opts.Service.AuthenticateToken(strings.TrimSpace(token)); ok && strings.EqualFold(scheme, "Bearer") {
+		if p, ok := s.opts.Service.AuthenticateToken(strings.TrimSpace(token), isRemote(r)); ok && strings.EqualFold(scheme, "Bearer") {
 			return p, nil
 		}
 		return service.Principal{}, errUnauthenticated
 	}
-	p, ok := s.opts.Service.AuthenticateSession(sessionCookie(r))
+	p, ok := s.opts.Service.AuthenticateSession(sessionCookie(r), isRemote(r))
 	if !ok {
 		return service.Principal{}, errUnauthenticated
 	}
@@ -218,9 +236,16 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 	out := []map[string]any{}
 	for _, v := range list {
 		out = append(out, map[string]any{"id": v.ID, "user_id": v.UserID, "created_at": ts(v.CreatedAt),
-			"last_seen_at": ts(v.LastSeen), "user_agent": v.UserAgent, "ip": v.IP, "current": v.ID == current})
+			"last_seen_at": ts(v.LastSeen), "user_agent": v.UserAgent, "ip": v.IP, "origin": originName(v.Remote), "current": v.ID == current})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"sessions": out})
+}
+
+func originName(remote bool) string {
+	if remote {
+		return "remote"
+	}
+	return "lan"
 }
 
 func (s *Server) revokeSession(w http.ResponseWriter, r *http.Request) {
@@ -241,7 +266,8 @@ func tokenJSON(k service.Token) map[string]any {
 	if !k.LastUsed.IsZero() {
 		used = ts(k.LastUsed)
 	}
-	return map[string]any{"id": k.ID, "name": k.Name, "user_id": k.UserID, "created_at": ts(k.CreatedAt), "last_used_at": used}
+	return map[string]any{"id": k.ID, "name": k.Name, "user_id": k.UserID, "created_at": ts(k.CreatedAt), "last_used_at": used,
+		"remote_allowed": k.RemoteAllowed}
 }
 
 func (s *Server) listTokens(w http.ResponseWriter, r *http.Request) {
@@ -259,14 +285,15 @@ func (s *Server) listTokens(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) createToken(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Name   string `json:"name"`
-		UserID string `json:"user_id"`
+		Name          string `json:"name"`
+		UserID        string `json:"user_id"`
+		RemoteAllowed bool   `json:"remote_allowed"`
 	}
 	if err := decode(r, &body); err != nil {
-		writeError(w, bodyError("/name", "the body must be {name, user_id?}"))
+		writeError(w, bodyError("/name", "the body must be {name, user_id?, remote_allowed?}"))
 		return
 	}
-	secret, k, err := s.opts.Service.CreateToken(r.Context(), body.Name, body.UserID)
+	secret, k, err := s.opts.Service.CreateToken(r.Context(), body.Name, body.UserID, body.RemoteAllowed)
 	if err != nil {
 		writeError(w, err)
 		return

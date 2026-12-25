@@ -97,5 +97,5 @@ func (s *Server) setPassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, bodyError("/new_password", "the body must be {current_password?, new_password}"))
 		return
 	}
-	noContent(w, s.opts.Service.SetPassword(r.Context(), r.PathValue("user_id"), body.Current, body.New, clientOf(r).IP))
+	noContent(w, s.opts.Service.SetPassword(r.Context(), r.PathValue("user_id"), body.Current, body.New, clientOf(r)))
 }

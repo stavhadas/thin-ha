@@ -17,7 +17,7 @@ func (s *Server) addOnboarding() {
 		{http.MethodPost, "/onboarding/location", RoleAdmin, s.onboardingLocation},
 		{http.MethodPost, "/onboarding/complete", RoleAdmin, s.onboardingComplete},
 	} {
-		s.add(Route{Method: r.method, Path: API + r.path, Role: r.role, API: true, Handler: r.h})
+		s.add(Route{Method: r.method, Path: API + r.path, Role: r.role, API: true, LANOnly: true, Handler: r.h})
 	}
 }
 

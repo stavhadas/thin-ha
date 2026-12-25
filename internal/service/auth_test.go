@@ -37,11 +37,11 @@ func TestNoPrincipalNoAdmin(t *testing.T) {
 		_, create := r.svc.CreateUser(ctx, NewUser{})
 		_, update := r.svc.UpdateUser(ctx, "usr_2", &name1, nil)
 		_, tokens := r.svc.Tokens(ctx)
-		_, _, token := r.svc.CreateToken(ctx, "x", "")
+		_, _, token := r.svc.CreateToken(ctx, "x", "", false)
 		_, sessions := r.svc.Sessions(ctx, "usr_2")
 		_, settings := r.svc.UpdateSettings(ctx, []byte(`{}`), "")
 		for what, err := range map[string]error{"users": users, "create": create, "update": update, "delete": r.svc.DeleteUser(ctx, "usr_2"),
-			"password": r.svc.SetPassword(ctx, "usr_2", "", "0123456789", ""), "tokens": tokens, "token": token, "revoke token": r.svc.RevokeToken(ctx, "x"),
+			"password": r.svc.SetPassword(ctx, "usr_2", "", "0123456789", here), "tokens": tokens, "token": token, "revoke token": r.svc.RevokeToken(ctx, "x"),
 			"sessions": sessions, "revoke session": r.svc.RevokeSession(ctx, "ses_x"), "settings": settings,
 			"location": r.svc.SetOnboardingLocation(ctx, system.Location{}, "UTC", ""), "complete": r.svc.CompleteOnboarding(ctx),
 			"credential": r.svc.SetAdapterCredential(ctx, "sensibo", "x"), "remove credential": r.svc.RemoveAdapterCredential(ctx, "sensibo")} {
@@ -66,7 +66,7 @@ func TestFirstAdminThenLogin(t *testing.T) {
 	if err != nil || u.Role != RoleAdmin || u.DisplayName != "Ana" {
 		t.Fatalf("admin = %+v %v", u, err)
 	}
-	p, ok := r.svc.AuthenticateSession(secret)
+	p, ok := r.svc.AuthenticateSession(secret, false)
 	if !ok {
 		t.Fatal("no session")
 	}
@@ -131,10 +131,10 @@ func TestLocationSetBeforeOnboardingExisted(t *testing.T) {
 func TestWithoutAuth(t *testing.T) {
 	r := start(t)
 	ctx := WithSystem(context.Background())
-	if _, ok := r.svc.AuthenticateSession("x"); ok {
+	if _, ok := r.svc.AuthenticateSession("x", false); ok {
 		t.Fatal("session accepted")
 	}
-	if _, ok := r.svc.AuthenticateToken("x"); ok {
+	if _, ok := r.svc.AuthenticateToken("x", false); ok {
 		t.Fatal("token accepted")
 	}
 	r.svc.Touch(Principal{})
@@ -146,10 +146,10 @@ func TestWithoutAuth(t *testing.T) {
 	_, create := r.svc.CreateUser(ctx, NewUser{})
 	_, update := r.svc.UpdateUser(ctx, "x", nil, nil)
 	_, tokens := r.svc.Tokens(ctx)
-	_, _, token := r.svc.CreateToken(ctx, "x", "")
+	_, _, token := r.svc.CreateToken(ctx, "x", "", false)
 	for what, err := range map[string]error{"login": login, "onboarding": onboarding, "first": first, "sessions": sessions, "users": users,
 		"create": create, "update": update, "tokens": tokens, "token": token, "revoke": r.svc.RevokeSession(ctx, "x"),
-		"delete": r.svc.DeleteUser(ctx, "x"), "revoke token": r.svc.RevokeToken(ctx, "x"), "password": r.svc.SetPassword(ctx, "x", "", "0123456789", "")} {
+		"delete": r.svc.DeleteUser(ctx, "x"), "revoke token": r.svc.RevokeToken(ctx, "x"), "password": r.svc.SetPassword(ctx, "x", "", "0123456789", here)} {
 		if CodeOf(err) != CodeInternal {
 			t.Errorf("%s: %v", what, err)
 		}
