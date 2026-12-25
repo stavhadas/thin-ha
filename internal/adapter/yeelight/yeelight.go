@@ -403,11 +403,12 @@ func (a *Adapter) add(id string) {
 	a.update(d, ad)
 	a.devices[id] = d
 	a.order = append(a.order, id)
+	supported := d.dev.Supported // an advert may change d.dev from here on
 	a.mu.Unlock()
 	a.opts.Logger.Info("yeelight added", "device", id, "model", ad.Model)
 	a.emit(adapter.Event{Kind: adapter.EventJoined, DeviceID: id})
 	a.emit(adapter.Event{Kind: adapter.EventDevices})
-	a.emit(adapter.Event{Kind: adapter.EventInterview, DeviceID: id, Interview: adapter.InterviewSuccessful, Supported: d.dev.Supported})
+	a.emit(adapter.Event{Kind: adapter.EventInterview, DeviceID: id, Interview: adapter.InterviewSuccessful, Supported: supported})
 	a.wg.Go(func() { a.connLoop(d) })
 }
 
