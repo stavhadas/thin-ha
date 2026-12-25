@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S-7 trial</title>
+<link rel="manifest" href="/app.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<style>
+  body { font: 18px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 30rem; padding: 0 1rem; }
+  button { font: inherit; padding: .7rem 1.2rem; }
+  .big { font-size: 2.2rem; font-weight: 700; margin: .5rem 0; }
+  .ok { color: #15803d; } .bad { color: #b91c1c; }
+</style>
+<h1>Connection trial</h1>
+<p>1. Is the test login kept? <b id="cookie">{{COOKIE}}</b></p>
+<form method="post" action="/login"><button>Test login</button></form>
+<p>2. Keep this page open with the screen on for 10 minutes:</p>
+<p class="big" id="time">connecting…</p>
+<p id="note"></p>
+<p>3. Then use the browser menu to install this page as an app, and open the app once.</p>
+<p>Opened as an app: <b id="app"></b></p>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  $('app').textContent = standalone ? 'yes' : 'no';
+  navigator.serviceWorker?.register('/sw.js');
+  const awake = () => navigator.wakeLock?.request('screen').catch(() => {});
+  awake();
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && awake());
+  let done = false, drops = 0;
+  function connect() {
+    const ws = new WebSocket(`wss://${location.host}/ws`);
+    ws.onopen = () => ws.send(JSON.stringify({ standalone }));
+    ws.onmessage = (m) => {
+      const s = JSON.parse(m.data).seconds;
+      done ||= s >= 600;
+      $('time').className = done ? 'big ok' : 'big';
+      $('time').textContent = done ? 'Passed: 10 minutes' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    };
+    ws.onclose = () => {
+      if (!done) {
+        drops++;
+        $('note').className = 'bad';
+        $('note').textContent = `The connection dropped ${drops}×; the timer started again.`;
+      }
+      setTimeout(connect, 2000);
+    };
+  }
+  connect();
+</script>
+</html>
