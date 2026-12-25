@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Accepted, subject to spike [S-7](../spikes/S-7.md) |
+| Status | Accepted; spike [S-7](../spikes/S-7.md) passed. Points 3, 4, 6 and 9 are refined by [0017](0017-remote-access-details.md) |
 | Date | 2026-12-16 |
 | Changes | [requirements.md](../requirements.md#311-remote-access--ecosystems) §3.8, §3.11, new FR-67 and FR-73, NFR-11, NFR-12, **AC-01** (tailscaled as a second, optional helper); [arch.md](../arch.md#2-system-context) §1–§4, §6.1, §8.5, §10–§13, §15; [contracts.md §7](../contracts.md#7-traceability-v1-must-frs-with-an-api-surface); [roadmap.md](../roadmap.md) (milestone MR; M5–M7 releases move up one minor); [ux.md](../ux.md#3-screen-inventory) U-7, §3; [package.md §3, §9](../package.md#3-archive-layout) |
 | Related | principle 3 (local first) · principle 7 · G-01 · G-03 · G-07 · G-18 · G-19 · NFR-06 · NFR-11 · [0007](0007-future-device-support.md) · [0014](0014-sensibo-cloud-adapter.md) |

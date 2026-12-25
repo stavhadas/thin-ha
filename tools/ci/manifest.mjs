@@ -1,7 +1,7 @@
 // Writes manifest.json for a staged package tree (package.md §4).
 // Usage: node manifest.mjs <stage-dir> <version> <commit> <source-date-epoch> [ci-run-url]
 // Node.js and Z2M entries come from NODE_VERSION and Z2M_VERSION in the
-// environment; a core-only dev package leaves them out.
+// environment; a core-only dev package leaves them out. TAILSCALE_VERSION too.
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -58,6 +58,7 @@ const manifest = {
     core: { version, commit },
     ...(process.env.Z2M_VERSION ? { z2m: { version: process.env.Z2M_VERSION } } : {}),
     ...(process.env.NODE_VERSION ? { node: { version: process.env.NODE_VERSION } } : {}),
+    ...(process.env.TAILSCALE_VERSION ? { tailscale: { version: process.env.TAILSCALE_VERSION } } : {}),
   },
   build: { date: built, go_version: goVersion, ci_run: ciRun, source_date_epoch: Number(epoch) },
   installed_size: installed,

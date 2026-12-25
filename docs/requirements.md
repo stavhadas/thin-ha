@@ -77,9 +77,9 @@ These guidelines are the project's constitution. Each one has a metric, a target
 
 | ID | Area | Guideline | Target | How measured |
 |---|---|---|---|---|
-| G-01 | Footprint | Idle memory (sum of RSS) with 50 Zigbee devices | ≤ 175 MB across all thin-HA processes (raised from 150 MB after spike S-1, [decision 0005](decisions/0005-stability-over-thinness.md)) | `smem` / `ps` on the reference rig after 1 h idle; CI benchmark |
+| G-01 | Footprint | Idle memory (sum of RSS) with 50 Zigbee devices | ≤ 175 MB across all thin-HA processes (raised from 150 MB after spike S-1, [decision 0005](decisions/0005-stability-over-thinness.md)); ≤ 250 MB while remote access is on ([decision 0017](decisions/0017-remote-access-details.md)) | `smem` / `ps` on the reference rig after 1 h idle; CI benchmark |
 | G-02 | Footprint | Idle CPU with 50 devices reporting normally | ≤ 3 % average over 10 min (one Pi 4 core = 100 %) | `pidstat 60 10` |
-| G-03 | Footprint | Installed size (excluding the OS) | ≤ 300 MB, including the bundled Node.js runtime and Zigbee2MQTT (raised from 150 MB in v0.2; confirmed by spike S-1 at about 217 MB, [S-1](spikes/S-1.md)) | `du -sh` of the install directory |
+| G-03 | Footprint | Installed size (excluding the OS) | ≤ 300 MB, including the bundled Node.js runtime, Zigbee2MQTT and Tailscale (raised from 150 MB in v0.2; confirmed by spike S-1 at about 217 MB, [S-1](spikes/S-1.md)) | `du -sh` of the install directory |
 | G-04 | Startup | Time from service start until the UI is reachable and the Zigbee network is up | ≤ 15 s | timed boot script, median of 10 runs |
 | G-05 | Latency | UI command → Zigbee frame sent to the coordinator | p95 ≤ 250 ms | automated end-to-end test, 1000 iterations |
 | G-06 | Latency | Device report received → automation actions dispatched | p95 ≤ 100 ms | internal trace timestamps, 1000 events |

@@ -97,6 +97,7 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 ReadWritePaths=/var/lib/thin-ha
+RuntimeDirectory=thin-ha                  # mode 0700, tailscaled's socket
 DevicePolicy=closed
 DeviceAllow=char-ttyUSB rw
 DeviceAllow=char-ttyACM rw

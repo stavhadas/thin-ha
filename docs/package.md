@@ -95,7 +95,8 @@ Not included: source code (linked in `THIRD_PARTY.md`), development tools, `npm`
   "components": {
     "core":  { "version": "1.4.0", "commit": "a1b2c3d4e5f6…" },
     "z2m":   { "version": "2.x.y" },
-    "node":  { "version": "2x.y.z" }
+    "node":  { "version": "2x.y.z" },
+    "tailscale": { "version": "1.x.y" }
   },
   "build": {
     "date": "2027-04-02T09:41:12Z",
@@ -126,7 +127,7 @@ Not included: source code (linked in `THIRD_PARTY.md`), development tools, `npm`
 | `min_upgrade_from` | SemVer | The installed version must be ≥ this ([versioning.md §5.2](versioning.md#52-crossing-a-major)) |
 | `released` | RFC 3339 | Shown in the UI |
 | `schema_version`, `api_version`, `rule_format`, `backup_format` | int | Internal versions ([versioning.md §4](versioning.md#4-internal-version-numbers)); shown on the system health page, used in restore compatibility checks |
-| `components` | object | Exact versions of the core, Z2M and Node.js; core commit hash |
+| `components` | object | Exact versions of the core, Z2M, Node.js and Tailscale; core commit hash |
 | `build` | object | Build provenance |
 | `installed_size` | int (bytes) | Checked against G-03 (≤ 300 MB) in CI |
 | `requirements.min_free_disk` | int (bytes) | The updater checks free space in `/opt` and `/var/lib/thin-ha` before extracting |
@@ -266,7 +267,7 @@ Runs in CI (GitHub Actions) on a **signed tag** `vX.Y.Z[-pre]`. Builds from unta
 | 4. Fetch the Node.js arm64 binary at the pinned version; check the upstream SHASUMS signature | arm64 | `node/` |
 | 5. Fetch Z2M at the pinned tag; with the pnpm version from its `packageManager` field: `pnpm install --frozen-lockfile`, `pnpm run build`, `pnpm prune --prod`, with `node-linker=hoisted` so `node_modules` has no symlinks (§3) (native addons build for arm64; [decision 0004](decisions/0004-spike-platform-findings.md)). Keep `dist/.hash` and leave out `.git`: Z2M then reads its commit as "unknown" and doesn't try to rebuild itself on the Pi. Script: `packaging/build-runtime.sh` | **arm64** | `z2m/` |
 | 6. Prune: remove docs, tests, source maps, `.d.ts` files and unneeded native build leftovers from `node_modules` | arm64 | smaller `z2m/` |
-| 6a. Fetch the Tailscale static arm64 tarball at the pinned version; check its pinned SHA-256 ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)) | any | `tailscale/` |
+| 6a. Fetch the Tailscale static arm64 tarball at the pinned version; check its pinned SHA-256 ([decision 0015](decisions/0015-remote-access-tailscale-funnel.md)). Script: `packaging/build-tailscale.sh` | any | `tailscale/` |
 | 7. Assemble the tree, write `RELEASE_NOTES.md`, `THIRD_PARTY.md`, `LICENSES/` | any | staging tree |
 | 8. Generate `manifest.json` (hash every file) | any | manifest |
 | 9. Create the tarball reproducibly: entries sorted by name, `uid/gid=0`, `uname/gname=""`, mtime = `SOURCE_DATE_EPOCH` (the tag's commit time), `gzip -n` | any | `.tar.gz` |

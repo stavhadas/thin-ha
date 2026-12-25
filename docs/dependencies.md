@@ -14,7 +14,7 @@ Every direct dependency of thin-HA is listed here. CI checks this file against `
 
 **Status:** `planned` = chosen in stack.md but not yet in the code; `in use` = present in a manifest.
 
-## Runtime (counts toward G-13): 9 of 15
+## Runtime (counts toward G-13): 10 of 15
 
 | # | Name | Layer | Licence | Why | How to remove it | Status |
 |---|---|---|---|---|---|---|
@@ -27,6 +27,7 @@ Every direct dependency of thin-HA is listed here. CI checks this file against `
 | 7 | `github.com/nathan-osman/go-sunrise` | Core | MIT | Sunrise and sunset times | Vendor or rewrite (~200 LOC) | in use (v1.1.0) |
 | 8 | `svelte` | UI | MIT | UI framework (mostly compiled away) | Not realistically | in use (5.60.0) |
 | 9 | `uplot` | UI | MIT | History charts; loaded on first use as its own chunk (FE-7) | Hand-written canvas charts | in use (1.6.32) |
+| 10 | Tailscale (`tailscaled`, `tailscale`) | Remote access | BSD-3-Clause (separate process) | Public link and private access without a router change; runs only while remote access is on ([decision 0017](decisions/0017-remote-access-details.md)) | Cloudflare Tunnel, or no remote access | in use (1.106.6, bundled) |
 
 ## Test (does not count)
 

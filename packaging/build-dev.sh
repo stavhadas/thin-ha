@@ -4,7 +4,8 @@
 # Contents: the core (UI embedded), systemd/thin-ha.service, install/ (the
 # dev installer), manifest.json, RELEASE_NOTES.md, THIRD_PARTY.md, LICENSES/,
 # and node/ + z2m/ from build/runtime when packaging/build-runtime.sh has
-# run (arm64 only; without it the package has the core alone).
+# run (arm64 only; without it the package lacks them), and tailscale/
+# (packaging/build-tailscale.sh, downloaded on first use).
 # Needs: make web-deps ci-deps tools (CI runs them first).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -37,8 +38,13 @@ if [[ -x $runtime/node/bin/node && -f $runtime/z2m/index.js ]]; then
   cp "$runtime/node/LICENSE" "$stage/LICENSES/node.txt"
   cp "$runtime/z2m/LICENSE" "$stage/LICENSES/zigbee2mqtt.txt"
 else
-  echo "note: no build/runtime (packaging/build-runtime.sh, arm64); the package has the core only" >&2
+  echo "note: no build/runtime (packaging/build-runtime.sh, arm64); the package has no Node.js/Zigbee2MQTT" >&2
 fi
+packaging/build-tailscale.sh
+TAILSCALE_VERSION=$(sed -n 's/^TAILSCALE_VERSION=//p' packaging/versions.env)
+export TAILSCALE_VERSION
+cp -r build/tailscale "$stage/tailscale"
+cp build/tailscale/LICENSE "$stage/LICENSES/tailscale.txt"
 
 # RELEASE_NOTES.md: the Unreleased changelog entry.
 {
@@ -65,6 +71,7 @@ rm -rf "$stage/LICENSES/go/github.com/stavhadas"
     echo "| Zigbee2MQTT | $Z2M_VERSION | GPL-3.0 (separate process) | https://github.com/Koenkk/zigbee2mqtt/tree/$Z2M_VERSION |"
     echo "| Node.js | $NODE_VERSION | MIT | https://nodejs.org/dist/v$NODE_VERSION/ |"
   }
+  echo "| Tailscale | $TAILSCALE_VERSION | BSD-3-Clause (separate process) | https://github.com/tailscale/tailscale/tree/v$TAILSCALE_VERSION |"
   node -e '
     const web = require("./web/package.json");
     for (const d of Object.keys(web.dependencies).sort()) {
@@ -81,6 +88,7 @@ done
 find "$stage" -type d -exec chmod 0755 {} +
 find "$stage" -type f -exec chmod 0644 {} +
 chmod 0755 "$stage/bin/thin-ha" "$stage/install/install.sh"
+chmod 0755 "$stage/tailscale/tailscaled" "$stage/tailscale/tailscale"
 [[ ! -f $stage/node/bin/node ]] || chmod 0755 "$stage/node/bin/node"
 
 node tools/ci/manifest.mjs "$stage" "$version" "$(git rev-parse HEAD)" "$SOURCE_DATE_EPOCH" \
