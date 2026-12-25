@@ -90,7 +90,7 @@ Every PR author goes through this list. A PR that touches **auth, sessions, toke
 - [ ] No secrets in logs, errors, traces or API responses
 - [ ] Secrets are compared in constant time; tokens and sessions are stored only as hashes
 - [ ] File paths from users or packages are never joined without a cleaning check (package.md §5.3 rules)
-- [ ] New endpoints appear in `bench/authscan` expectations (G-19)
+- [ ] New endpoints appear in `bench/authscan` expectations, for both listeners (G-19)
 - [ ] `gosec` findings are fixed or justified inline
 
 ## 8. Git & pull requests

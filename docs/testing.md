@@ -176,7 +176,7 @@ Frequency: **PR** = every pull request · **N** = nightly · **RC** = every rele
 | G-16 | First-run usability | §8 protocol | ≤ 15 min, ≥ 4 of 5 succeed | people | M |
 | G-17 | No-code automations | e2e: build every rule type through the editor UI | 100 % of types | CI | N |
 | G-18 | Offline | Rig with the WAN blocked (firewall): full e2e smoke + automations | All v1 features | rig | N |
-| G-19 | Security | `bench/authscan` — every route without auth → 401 (except the public list); no default credentials; TLS present; a change from a foreign origin refused. `AUTHSCAN_HOST=…` scans the Pi | 0 findings | CI + rig | PR, RC |
+| G-19 | Security | `bench/authscan` — every route without auth → 401 (except the public list); no default credentials; TLS present; a change from a foreign origin refused. The same on the remote listener (FR-67): the setup answers 404, LAN sessions are refused, guessing passwords doesn't lock logins at home. `AUTHSCAN_HOST=…` scans the Pi, `AUTHSCAN_REMOTE=…` also its public address | 0 findings | CI + rig | PR, RC |
 | G-20 | Backup → restore on a new Pi | `bench/restore` — back up, swap SD card, install, restore, devices respond | ≤ 5 min, no re-pairing | rig | RC |
 | G-21 | Update rollback | `bench/update` — install a deliberately broken signed test package; check rollback | ≤ 2 min | rig | N, RC |
 | G-22 | Scale | `bench/scale` — `load-150` + 200 automations + 5 WS clients (`tools/wsload`) for 60 s; re-check G-01 (≤ 200 MB) and G-05 (command ack p95) | Within targets | CI (`make bench-load`, core only) + rig | N |
