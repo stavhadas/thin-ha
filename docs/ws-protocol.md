@@ -112,6 +112,7 @@ Unknown types get `ok: false` with code `unknown_message_type`. The connection s
 | `device` | `device_added`, `device_updated`, `device_removed` | any |
 | `link` | `link_added`, `link_updated`, `link_removed` | any |
 | `notification` | `notification` | any |
+| `remote` | `remote` | admin |
 | `automation_run` | `automation_run` | any |
 | `operation` | `operation` | admin |
 | `system` | `system_status`, `update_available`, `clock_status` | admin |
@@ -148,6 +149,7 @@ All events have a `type`. Clients **must ignore event types they don't know**, a
 | `device_interviewed` | `device_id`, `result` (`started` \| `successful` \| `failed`), `supported` (bool, when successful) |
 | `device_left` | `device_id`, `at` |
 | `notification` | `notification` (full object, as in REST) |
+| `remote` | `remote` (full object, as in REST `Remote`), sent when the status of remote access changes |
 | `automation_run` | `automation_id`, `run_id`, `phase` (`started` \| `finished`), `result`? (when finished, [rule-format.md §6.4](rule-format.md#64-traces)) |
 | `operation` | `operation` (full object: `id`, `kind`, `status`, `progress`, `error`) |
 | `system_status` | `status` (`ok` \| `degraded` \| `down`), `problems` (list of codes) |

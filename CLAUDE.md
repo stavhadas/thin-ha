@@ -52,9 +52,9 @@ CI (`.github/workflows/_gates.yml`) runs exactly these targets; a PR needs all o
   - `internal/store` imports no other internal package
   - only `internal/broker` imports mochi-mqtt
   - only `internal/remote` knows Tailscale (CLI, flags, status format), and only `service`, `cmd/thin-ha` wiring and `internal/testkit` import it (from milestone MR); remote requests are told apart by the loopback listener they arrive on, never by a header ([decision 0015](docs/decisions/0015-remote-access-tailscale-funnel.md))
-- **Time:** `internal/automation`, `link`, `scheduler`, `history`, `auth` and `update` must use the injected `clock.Clock` (`internal/clock`, with `clock.Fake` for tests). `time.Now`, `time.After`, `time.Sleep` and similar are forbidden there by forbidigo.
+- **Time:** `internal/automation`, `link`, `scheduler`, `history`, `auth`, `update` and `remote` must use the injected `clock.Clock` (`internal/clock`, with `clock.Fake` for tests). `time.Now`, `time.After`, `time.Sleep` and similar are forbidden there by forbidigo.
 - **Logging:** `log/slog` only, lowercase constant messages, snake_case keys (sloglint). Never log secrets, tokens or network keys.
-- **Disk writes** happen only in `internal/store` and `internal/backup`, plus `internal/supervisor` writing Z2M's `configuration.yaml` before each Z2M start (arch §5.3). The child processes (Z2M, and `tailscaled` while remote access is on) write only their own state dirs under `/var/lib/thin-ha`. Logs stay in RAM (G-07 SD-wear budget).
+- **Disk writes** happen only in `internal/store` and `internal/backup`, plus `internal/supervisor` writing Z2M's `configuration.yaml` before each Z2M start (arch §5.3). The child processes (Z2M, and `tailscaled` while remote access is on) write only their own state dirs under `/var/lib/thin-ha`; `internal/remote` deletes `tailscaled`'s when the user signs out. Logs stay in RAM (G-07 SD-wear budget).
 - **Wiring:** `cmd/thin-ha/main.go` is the only place components are wired. `internal/testkit` starts the same pieces in-process for integration tests: broker on a random port, `sim`, `httpapi` on httptest, fake clock.
 - **Contracts are spec-first:**
   - `api/openapi.yaml` is the API source of truth; `web/src/api/schema.d.ts` is generated from it (`npm run gen:api`), never hand-edited, and CI checks that it matches.

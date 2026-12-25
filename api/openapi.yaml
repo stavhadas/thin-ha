@@ -36,6 +36,7 @@ tags:
   - { name: history, description: "History and logbook (FR-50–52)" }
   - { name: notifications, description: "In-app notifications (FR-26)" }
   - { name: settings, description: "System settings (FR-72)" }
+  - { name: remote, description: "Remote access through Tailscale (FR-73)" }
   - { name: backups, description: "Backup and restore (FR-80–82)" }
   - { name: updates, description: "Updates (FR-90–93)" }
   - { name: system, description: "System info, health, logs (FR-53, NFR-07)" }
@@ -1662,6 +1663,64 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  # ───────────────────────────── remote ────────────────────────────
+  /remote:
+    get:
+      tags: [remote]
+      operationId: getRemote
+      x-role: admin
+      summary: Remote access and how it is doing (FR-73)
+      responses:
+        "200":
+          description: Status. Changes also arrive on the WebSocket topic `remote`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Remote" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    patch:
+      tags: [remote]
+      operationId: updateRemote
+      x-role: admin
+      summary: Turn remote access on or off, or change who can reach the hub
+      description: Answers at once; `status` follows. `409 not_supported` while onboarding isn't done, or if Tailscale isn't installed. Turning it off through remote access ends the caller's own connection.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              additionalProperties: false
+              properties:
+                mode: { $ref: "#/components/schemas/RemoteMode" }
+      responses:
+        "200":
+          description: Accepted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Remote" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /remote/logout:
+    post:
+      tags: [remote]
+      operationId: logoutRemote
+      x-role: admin
+      summary: Turn remote access off and sign the hub out of Tailscale
+      description: The hub forgets the sign-in even if Tailscale can't be reached; the device then stays listed in the Tailscale console. Turning remote access on again needs a new sign-in and may give the hub another address.
+      responses:
+        "200":
+          description: Accepted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Remote" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   # ───────────────────────────── system ────────────────────────────
   /system/tls:
     get:
@@ -2051,6 +2110,28 @@ components:
           properties:
             secret: { type: string, description: "Shown once. Format: thha_<base64url>" }
 
+    RemoteMode:
+      type: string
+      enum: ["off", public, tailnet]
+      description: "`public`: everyone with the address gets the login page (Tailscale Funnel). `tailnet`: only devices signed in to the user's tailnet."
+    Remote:
+      type: object
+      required: [available, mode, status, signed_in]
+      properties:
+        available: { type: boolean, description: Whether Tailscale is installed on this hub. }
+        mode: { $ref: "#/components/schemas/RemoteMode" }
+        status:
+          type: string
+          enum: ["off", starting, needs_login, needs_funnel_approval, online, unreachable]
+          description: "`needs_login`: open `login_url`. `needs_funnel_approval`: allow it in Tailscale, on `approval_url`. The first time, the address answers only a few minutes after `online`."
+        reason:
+          type: string
+          description: "With `unreachable`: `no_connection`, `not_installed`, `port_in_use`, `tailscale_exited`, `tailscale_not_answering` or `tailscale_setup_failed`. More may follow."
+        url: { type: string, format: uri, description: "The hub's address from outside, once known." }
+        login_url: { type: string, format: uri, description: Connects the hub to the Tailscale account of whoever opens it. Missing until Tailscale gives one. }
+        approval_url: { type: string, format: uri }
+        signed_in: { type: boolean, description: "Whether the hub holds a Tailscale sign-in, also while remote access is off." }
+        sign_in_expires_at: { type: string, format: date-time, description: Missing if it never ends or isn't known. }
     Onboarding:
       type: object
       required: [admin_created, location_set, completed]

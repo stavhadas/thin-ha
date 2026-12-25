@@ -16,6 +16,7 @@
 1. **While remote access is on, the LAN listeners answer loopback clients only on `/health`.** Everything else gets `403`. A connection that tailscaled passes on always comes from loopback, and a real LAN client never does. This is still decided by where the connection comes from, never by a header. Scripts on the Pi itself use the hub's LAN address meanwhile.
    - SSH (port 22) is outside the core. A device in the user's own tailnet can reach it and still needs the Pi's login. The remote-access page in the docs says so.
    - The MQTT broker needs its random password, as before.
+   - Port 8443 itself can be reached the same way. That gives such a device nothing extra: it gets the remote policy, and can only forge the client address that the login limit and the login list use. The limits per account and in total still apply.
 
 2. **Memory and installed size don't decide whether remote access ships** (the owner's decision). S-7 measured 42–46 MB for tailscaled. While remote access is on, G-01 is ≤ 250 MB; G-03 stays ≤ 300 MB, with about 72 MB for the two Tailscale programs. Both are still measured. With remote access off, G-01 doesn't change.
 

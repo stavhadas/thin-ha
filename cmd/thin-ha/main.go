@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -34,6 +35,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/httpapi"
 	"github.com/stavhadas/thin-ha/internal/link"
 	"github.com/stavhadas/thin-ha/internal/registry"
+	"github.com/stavhadas/thin-ha/internal/remote"
 	"github.com/stavhadas/thin-ha/internal/scheduler"
 	"github.com/stavhadas/thin-ha/internal/service"
 	"github.com/stavhadas/thin-ha/internal/state"
@@ -45,6 +47,7 @@ import (
 	"github.com/stavhadas/thin-ha/migrations"
 	"github.com/stavhadas/thin-ha/sim"
 	sensibosim "github.com/stavhadas/thin-ha/sim/sensibo"
+	tailscalesim "github.com/stavhadas/thin-ha/sim/tailscale"
 	yeesim "github.com/stavhadas/thin-ha/sim/yeelight"
 )
 
@@ -107,6 +110,8 @@ type config struct {
 	adapter  string       // coordinator adapter type; empty detects it
 	yeelight bool         // run the Yeelight adapter (decision 0013)
 	sensibo  bool         // run the Sensibo adapter (decision 0014)
+	tsDir    string       // holds tailscaled and tailscale (decision 0015)
+	remote   string       // remote listener address (loopback only)
 }
 
 func runServe(ctx context.Context, args []string, stderr io.Writer) int {
@@ -125,7 +130,13 @@ func runServe(ctx context.Context, args []string, stderr io.Writer) int {
 	fs.StringVar(&cfg.adapter, "adapter", "", "coordinator adapter type: zstack, ember or deconz (default: detect)")
 	fs.BoolVar(&cfg.yeelight, "yeelight", true, "control Yeelight lights on the LAN (with -sim: only the scenario's simulated ones)")
 	fs.BoolVar(&cfg.sensibo, "sensibo", true, "control air conditioners through Sensibo's cloud API once an API key is set (with -sim: the scenario's simulated ones)")
+	fs.StringVar(&cfg.tsDir, "tailscale", filepath.Join(release, "tailscale"), "directory of the tailscaled and tailscale programs, for remote access (with -sim: simulated)")
+	fs.StringVar(&cfg.remote, "remote", "127.0.0.1:8443", "address for requests from remote access (loopback only); it is open only while remote access is on")
 	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if !loopbackAddr(cfg.remote) {
+		fmt.Fprintln(stderr, "thin-ha: -remote must be a loopback address such as 127.0.0.1:8443")
 		return 2
 	}
 
@@ -319,9 +330,30 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 			return err
 		}
 	}
+	// Remote access. Its listener opens only while it is on, once api exists.
+	var svc *service.Service
+	var api *httpapi.Server
+	var newServer func(h http.Handler) *http.Server
+	mode, err := service.LoadRemoteMode(ctx, db)
+	if err != nil {
+		return err
+	}
+	var away *remote.Manager
+	ropts := remote.Options{Clock: clk, Logger: logger.With("component", "remote"), Dir: cfg.tsDir, Mode: mode,
+		StateDir: filepath.Join(cfg.dataDir, "tailscale"), Socket: filepath.Join(runtimeDir(cfg.dataDir), "tailscaled.sock"),
+		OnChange: func(ctx context.Context, st remote.Status) { svc.RemoteChanged(ctx, st) },
+		Listen: func(ctx context.Context) (string, func(), error) {
+			return serveRemote(ctx, cfg.remote, newServer(httpapi.Remote(api, away.Host)))
+		}}
+	if scenario != nil {
+		fake := tailscalesim.New()
+		fake.Auto = true
+		ropts.Runner, ropts.Installed = fake, func() bool { return true }
+	}
+	away = remote.New(ropts)
 	var rec *history.Recorder
-	svc := service.New(service.Options{Registry: reg, States: states, Adapter: ad, Adapters: more,
-		Clock: clk, Logger: logger.With("component", "service"), Settings: settings, History: db, DB: db, Auth: users, Certs: certs, FlushHistory: func(ctx context.Context) { rec.Flush(ctx) }})
+	svc = service.New(service.Options{Registry: reg, States: states, Adapter: ad, Adapters: more,
+		Clock: clk, Logger: logger.With("component", "service"), Settings: settings, History: db, DB: db, Auth: users, Certs: certs, Remote: away, FlushHistory: func(ctx context.Context) { rec.Flush(ctx) }})
 	if err := svc.Load(ctx); err != nil {
 		logger.Warn("links, scenes, helpers or automations not loaded", "err", err)
 	}
@@ -357,9 +389,9 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 	}
 
 	// 4. HTTP: the UI works from here; devices are unavailable until Z2M reports.
-	api := httpapi.New(httpapi.Options{Clock: clk, Started: clk.Now(), UI: web.Handler(), Service: svc,
+	api = httpapi.New(httpapi.Options{Clock: clk, Started: clk.Now(), UI: web.Handler(), Service: svc,
 		Logger: logger.With("component", "httpapi")})
-	newServer := func(h http.Handler) *http.Server {
+	newServer = func(h http.Handler) *http.Server {
 		return &http.Server{
 			Handler:           h,
 			ReadHeaderTimeout: 10 * time.Second,
@@ -367,10 +399,12 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 			BaseContext:       func(net.Listener) context.Context { return ctx },
 		}
 	}
+	// With the simulator nothing is passed on to loopback, and local use goes on.
+	lan := httpapi.LAN(api, func() bool { return scenario == nil && away.Active() })
 	errc := make(chan error, 2)
 	var servers []*http.Server
 	if certs == nil {
-		srv := newServer(api)
+		srv := newServer(lan)
 		servers = append(servers, srv)
 		go func() { errc <- srv.Serve(ln) }()
 	} else {
@@ -378,7 +412,7 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 		if err != nil {
 			return err
 		}
-		plainSrv, srv := newServer(httpapi.PlainHTTP(api, port, plain.Load)), newServer(api)
+		plainSrv, srv := newServer(httpapi.PlainHTTP(lan, port, plain.Load)), newServer(lan)
 		srv.TLSConfig = certs.Config()
 		// Browsers that don't trust the CA yet end every handshake with an
 		// error; that is not worth a warning each.
@@ -387,6 +421,8 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 		go func() { errc <- plainSrv.Serve(ln) }()
 		go func() { errc <- srv.ServeTLS(cfg.https, "", "") }()
 	}
+
+	start("remote", away.Run)
 
 	// 5. Ready, then keep systemd's watchdog fed.
 	if err := sdNotify("READY=1"); err != nil {
@@ -432,6 +468,39 @@ func serve(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger
 		return fmt.Errorf("shutting down: %w", err)
 	}
 	return failure
+}
+
+// loopbackAddr reports whether addr is an IP address of this machine only.
+func loopbackAddr(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	return err == nil && net.ParseIP(host).IsLoopback()
+}
+
+// runtimeDir is systemd's RuntimeDirectory, or the data directory without
+// systemd.
+func runtimeDir(dataDir string) string {
+	if dir, _, _ := strings.Cut(os.Getenv("RUNTIME_DIRECTORY"), ":"); dir != "" {
+		return dir
+	}
+	return dataDir
+}
+
+// serveRemote opens the remote listener, which only tailscaled connects to.
+// It is loopback and plain HTTP; TLS ends in tailscaled.
+func serveRemote(ctx context.Context, addr string, srv *http.Server) (string, func(), error) {
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
+	if err != nil {
+		return "", nil, err
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = srv.Serve(ln) // ends with stop
+	}()
+	return ln.Addr().String(), func() {
+		_ = srv.Close() // WebSockets end with tailscaled's connections
+		<-done
+	}, nil
 }
 
 // loadPlainHTTP reads whether the UI may be used over plain HTTP. If the

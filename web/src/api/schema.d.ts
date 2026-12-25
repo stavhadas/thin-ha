@@ -1053,6 +1053,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/remote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Remote access and how it is doing (FR-73) */
+        get: operations["getRemote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Turn remote access on or off, or change who can reach the hub
+         * @description Answers at once; `status` follows. `409 not_supported` while onboarding isn't done, or if Tailscale isn't installed. Turning it off through remote access ends the caller's own connection.
+         */
+        patch: operations["updateRemote"];
+        trace?: never;
+    };
+    "/remote/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn remote access off and sign the hub out of Tailscale
+         * @description The hub forgets the sign-in even if Tailscale can't be reached; the device then stays listed in the Tailscale console. Turning remote access on again needs a new sign-in and may give the hub another address.
+         */
+        post: operations["logoutRemote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/tls": {
         parameters: {
             query?: never;
@@ -1260,6 +1301,42 @@ export interface components {
         TokenCreated: components["schemas"]["Token"] & {
             /** @description Shown once. Format: thha_<base64url> */
             secret: string;
+        };
+        /**
+         * @description `public`: everyone with the address gets the login page (Tailscale Funnel). `tailnet`: only devices signed in to the user's tailnet.
+         * @enum {string}
+         */
+        RemoteMode: "off" | "public" | "tailnet";
+        Remote: {
+            /** @description Whether Tailscale is installed on this hub. */
+            available: boolean;
+            mode: components["schemas"]["RemoteMode"];
+            /**
+             * @description `needs_login`: open `login_url`. `needs_funnel_approval`: allow it in Tailscale, on `approval_url`. The first time, the address answers only a few minutes after `online`.
+             * @enum {string}
+             */
+            status: "off" | "starting" | "needs_login" | "needs_funnel_approval" | "online" | "unreachable";
+            /** @description With `unreachable`: `no_connection`, `not_installed`, `port_in_use`, `tailscale_exited`, `tailscale_not_answering` or `tailscale_setup_failed`. More may follow. */
+            reason?: string;
+            /**
+             * Format: uri
+             * @description The hub's address from outside, once known.
+             */
+            url?: string;
+            /**
+             * Format: uri
+             * @description Connects the hub to the Tailscale account of whoever opens it. Missing until Tailscale gives one.
+             */
+            login_url?: string;
+            /** Format: uri */
+            approval_url?: string;
+            /** @description Whether the hub holds a Tailscale sign-in, also while remote access is off. */
+            signed_in: boolean;
+            /**
+             * Format: date-time
+             * @description Missing if it never ends or isn't known.
+             */
+            sign_in_expires_at?: string;
         };
         Onboarding: {
             admin_created: boolean;
@@ -4481,6 +4558,81 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getRemote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Status. Changes also arrive on the WebSocket topic `remote`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Remote"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateRemote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    mode: components["schemas"]["RemoteMode"];
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Remote"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    logoutRemote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Remote"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
         };
     };
     getTls: {

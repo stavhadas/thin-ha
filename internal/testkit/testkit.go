@@ -34,6 +34,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/httpapi"
 	"github.com/stavhadas/thin-ha/internal/link"
 	"github.com/stavhadas/thin-ha/internal/registry"
+	"github.com/stavhadas/thin-ha/internal/remote"
 	"github.com/stavhadas/thin-ha/internal/service"
 	"github.com/stavhadas/thin-ha/internal/state"
 	"github.com/stavhadas/thin-ha/internal/store"
@@ -41,6 +42,7 @@ import (
 	"github.com/stavhadas/thin-ha/migrations"
 	"github.com/stavhadas/thin-ha/sim"
 	sensibosim "github.com/stavhadas/thin-ha/sim/sensibo"
+	tailscalesim "github.com/stavhadas/thin-ha/sim/tailscale"
 	yeesim "github.com/stavhadas/thin-ha/sim/yeelight"
 )
 
@@ -104,8 +106,12 @@ type Kit struct {
 	contract *Contract
 	subID    atomic.Int64
 
-	// RemoteURL is the remote listener (FR-67), which RemoteDo uses.
+	// RemoteURL is the remote listener (FR-67), which RemoteDo uses. Unlike
+	// on a hub, it is always open.
 	RemoteURL string
+	// Remote runs remote access, with Tailscale as the fake of its programs.
+	Remote    *remote.Manager
+	Tailscale *tailscalesim.Fake
 }
 
 // subscribedBus tells when the adapter has subscribed.
@@ -225,8 +231,15 @@ func StartFresh(t testing.TB, scenario string) *Kit {
 		t.Fatal(err)
 	}
 	states := state.New(k.Clock, state.NewBus())
+	k.Tailscale = tailscalesim.New()
+	k.Remote = remote.New(remote.Options{Clock: k.Clock, Runner: k.Tailscale, StateDir: filepath.Join(t.TempDir(), "tailscale"),
+		Installed: func() bool { return true },
+		Listen: func(context.Context) (string, func(), error) {
+			return strings.TrimPrefix(k.RemoteURL, "http://"), func() {}, nil
+		},
+		OnChange: func(ctx context.Context, st remote.Status) { k.Service.RemoteChanged(ctx, st) }})
 	k.Service = service.New(service.Options{Registry: reg, States: states, Adapter: k.Adapter, Adapters: more, Clock: k.Clock,
-		Settings: settings, History: db, DB: db, Auth: k.Auth, Certs: k.Certs, FlushHistory: func(ctx context.Context) { k.History.Flush(ctx) }})
+		Settings: settings, History: db, DB: db, Auth: k.Auth, Certs: k.Certs, Remote: k.Remote, FlushHistory: func(ctx context.Context) { k.History.Flush(ctx) }})
 	if err := k.Service.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -273,10 +286,11 @@ func StartFresh(t testing.TB, scenario string) *Kit {
 	k.API = httpapi.New(httpapi.Options{Clock: k.Clock, Started: k.Clock.Now(), Service: k.Service})
 	srv := httptest.NewServer(k.API)
 	k.URL = srv.URL
-	remote := httptest.NewServer(httpapi.Remote(k.API, func() string { return RemoteHost }))
-	k.RemoteURL = remote.URL
+	away := httptest.NewServer(httpapi.Remote(k.API, func() string { return RemoteHost }))
+	k.RemoteURL = away.URL
+	run("remote", k.Remote.Run)
 	t.Cleanup(func() {
-		remote.Close()
+		away.Close()
 		srv.Close()
 		cancel()
 		wg.Wait()
@@ -330,7 +344,7 @@ func (k *Kit) DoWith(method, path, body string, header map[string]string) (int, 
 // RemoteHost is the hub's public name in the kit, and RemoteCookie the name
 // of the session cookie there.
 const (
-	RemoteHost   = "home.example.ts.net"
+	RemoteHost   = tailscalesim.Host
 	RemoteCookie = "thinha_session"
 )
 

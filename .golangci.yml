@@ -68,6 +68,18 @@ linters:
               desc: "only internal/adapter/sensibo knows Sensibo's API; use internal/adapter types (decision 0014, GO-10)"
             - pkg: github.com/stavhadas/thin-ha/sim/sensibo
               desc: "the fake Sensibo API is for the adapter's tests, the test kit and -sim wiring only"
+        only-remote-knows-tailscale:
+          files:
+            - "$all"
+            - "!**/internal/remote/**"
+            - "!**/internal/service/**"
+            - "!**/cmd/thin-ha/**"
+            - "!**/internal/testkit/**"
+          deny:
+            - pkg: github.com/stavhadas/thin-ha/internal/remote
+              desc: "only internal/remote knows Tailscale; go through service (decision 0015)"
+            - pkg: github.com/stavhadas/thin-ha/sim/tailscale
+              desc: "the fake Tailscale is for internal/remote's tests, the test kit and -sim wiring only"
         mochi-only-in-broker:
           files: ["$all", "!**/internal/broker/**"]
           deny:
@@ -104,7 +116,7 @@ linters:
     presets: [std-error-handling]
     rules:
       # GO-8 applies only to the packages that schedule or compare times.
-      - path-except: 'internal/(automation|link|scheduler|history|auth|update)/'
+      - path-except: 'internal/(automation|link|scheduler|history|auth|update|remote)/'
         linters: [forbidigo]
 
 formatters:

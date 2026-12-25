@@ -271,7 +271,7 @@ Tools such as `oasdiff`, the OpenAPI validator and the JSON Schema validator are
 | FR-67 remote policy | `Session.origin` (`lan` \| `remote`), `Token.remote_allowed`, `Settings.remote.allow_admin`; §2.8, §2.9 ([decision 0017](decisions/0017-remote-access-details.md)) |
 | FR-70 onboarding | `getOnboarding`, `onboardingCreateAdmin`, `onboardingSetLocation`, `onboardingComplete` |
 | FR-72 settings | `getSettings`, `updateSettings` |
-| FR-73 remote access | Planned for MR, added to `api/openapi.yaml` when MR starts: `getRemote` (status, mode, URL, login URL), `updateRemote` (`mode`: `off` \| `public` \| `tailnet`), `logoutRemote`; WS topic `remote` |
+| FR-73 remote access | `getRemote` (status, mode, URL, sign-in and approval links), `updateRemote` (`mode`: `off` \| `public` \| `tailnet`), `logoutRemote`; WS topic `remote`. All admin-only |
 | FR-80 backup | `createBackup`, `listBackups`, `downloadBackup`, `deleteBackup` |
 | FR-81 restore | `restoreBackup` |
 | FR-82 scheduled backups | `Settings.backup` |

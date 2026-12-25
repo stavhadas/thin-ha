@@ -211,3 +211,133 @@ func TestRemoteToken(t *testing.T) {
 		t.Fatalf("auth = %v", m)
 	}
 }
+
+// remoteUntil advances the clock until remote access has the status.
+func remoteUntil(t *testing.T, k *testkit.Kit, want string) map[string]any {
+	t.Helper()
+	var st map[string]any
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(2 * time.Millisecond) {
+		st = nil
+		if c := k.JSON(http.MethodGet, "/api/v1/remote", "", &st); c != http.StatusOK {
+			t.Fatalf("GET /remote = %d", c)
+		}
+		if st["status"] == want {
+			return st
+		}
+		k.Clock.Advance(time.Second)
+	}
+	t.Fatalf("no status %s: %v; commands %q", want, st, k.Tailscale.Commands())
+	return nil
+}
+
+// TestRemoteAccess is FR-73 through the API, with a fake Tailscale.
+func TestRemoteAccess(t *testing.T) {
+	k := testkit.Start(t)
+	if st := remoteUntil(t, k, "off"); st["mode"] != "off" || st["signed_in"] != false || st["available"] != true {
+		t.Fatalf("at first: %v", st)
+	}
+	if c, b := k.Do(http.MethodPatch, "/api/v1/remote", `{"mode":"everyone"}`); c != http.StatusBadRequest {
+		t.Errorf("a wrong mode = %d %s", c, b)
+	}
+	w := dial(t, k)
+	w.send(`{"id":1,"type":"subscribe_events","topics":["remote"]}`)
+	w.until(result(1))
+	if c, b := k.Do(http.MethodPatch, "/api/v1/remote", `{"mode":"public"}`); c != http.StatusOK {
+		t.Fatalf("turning it on = %d %s", c, b)
+	}
+	if st := remoteUntil(t, k, "needs_login"); st["login_url"] == nil {
+		t.Errorf("no sign-in link: %v", st)
+	}
+	k.Tailscale.SignIn(k.Clock.Now().AddDate(0, 0, 180))
+	if st := remoteUntil(t, k, "needs_funnel_approval"); st["approval_url"] == nil || st["login_url"] != nil {
+		t.Errorf("status = %v", st)
+	}
+	k.Tailscale.AllowFunnel(true)
+	if st := remoteUntil(t, k, "online"); st["url"] != "https://"+testkit.RemoteHost || st["sign_in_expires_at"] == nil {
+		t.Errorf("status = %v", st)
+	}
+	if mode, target := k.Tailscale.Published(); mode != "public" || target != k.RemoteURL {
+		t.Errorf("published %s to %s, want %s", mode, target, k.RemoteURL)
+	}
+	w.until(func(m map[string]any) bool {
+		ev, _ := m["event"].(map[string]any)
+		st, _ := ev["remote"].(map[string]any)
+		return ev["type"] == "remote" && st["status"] == "online"
+	})
+
+	if n := remoteNotices(k); len(n) != 0 {
+		t.Errorf("setting it up needs no notification: %v", n)
+	}
+	k.Tailscale.Expire()
+	remoteUntil(t, k, "needs_login")
+	if n := remoteNotices(k); len(n) != 1 || n[0] != "Remote access needs a new sign-in" {
+		t.Errorf("notifications = %v", n)
+	}
+
+	if c, b := k.Do(http.MethodPost, "/api/v1/remote/logout", ""); c != http.StatusOK {
+		t.Fatalf("signing out = %d %s", c, b)
+	}
+	if st := remoteUntil(t, k, "off"); st["mode"] != "off" || st["url"] != nil {
+		t.Errorf("status = %v", st)
+	}
+}
+
+func remoteNotices(k *testkit.Kit) []string {
+	var inbox struct{ Items []struct{ Title string } }
+	k.JSON(http.MethodGet, "/api/v1/notifications", "", &inbox)
+	var out []string
+	for _, n := range inbox.Items {
+		out = append(out, n.Title)
+	}
+	return out
+}
+
+func TestRemoteExpiryNotice(t *testing.T) {
+	k := testkit.Start(t)
+	k.Do(http.MethodPatch, "/api/v1/remote", `{"mode":"tailnet"}`)
+	remoteUntil(t, k, "needs_login")
+	k.Tailscale.SignIn(k.Clock.Now().AddDate(0, 0, 16))
+	remoteUntil(t, k, "online")
+	if n := remoteNotices(k); len(n) != 0 {
+		t.Fatalf("too early: %v", n)
+	}
+	// Only the time passes: nothing else changes.
+	for range 4 * 24 * 60 {
+		k.Clock.Advance(time.Minute)
+		time.Sleep(200 * time.Microsecond)
+	}
+	if n := remoteNotices(k); len(n) != 1 || n[0] != "Remote access ends soon" {
+		t.Errorf("notifications = %v", n)
+	}
+}
+
+func TestRemoteAccessRules(t *testing.T) {
+	k := testkit.Start(t)
+	secret := remoteLogin(t, k)
+	if c, b := k.Do(http.MethodPatch, "/api/v1/settings", `{"remote":{"allow_admin":false}}`); c != http.StatusOK {
+		t.Fatalf("settings = %d %s", c, b)
+	}
+	if c, _, _ := k.RemoteDo(http.MethodPatch, "/api/v1/remote", `{"mode":"off"}`, secret, nil); c != http.StatusForbidden {
+		t.Errorf("a remote admin without admin rights = %d", c)
+	}
+	w, _ := dialRemote(t, k, "https://"+testkit.RemoteHost, secret)
+	w.send(`{"id":1,"type":"subscribe_events","topics":["remote"]}`)
+	if m := w.until(func(m map[string]any) bool { return m["id"] == 1.0 }); m["ok"] != false {
+		t.Errorf("a user may see the sign-in links: %v", m)
+	}
+
+	// Before onboarding is done, whoever comes first becomes the admin.
+	fresh := testkit.StartFresh(t, testkit.Scenario)
+	code, body, h := fresh.DoWith(http.MethodPost, "/api/v1/onboarding/admin", loginAdmin, testkit.Anonymous)
+	if code != http.StatusCreated {
+		t.Fatalf("%d %s", code, body)
+	}
+	resp := http.Response{Header: h}
+	fresh.Cookie = resp.Cookies()[0].Value
+	if c, b := fresh.Do(http.MethodPatch, "/api/v1/remote", `{"mode":"public"}`); c != http.StatusConflict {
+		t.Errorf("turning it on during onboarding = %d %s", c, b)
+	}
+	if c, b := fresh.Do(http.MethodPatch, "/api/v1/remote", `{"mode":"off"}`); c != http.StatusOK {
+		t.Errorf("turning it off = %d %s", c, b)
+	}
+}

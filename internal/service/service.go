@@ -17,6 +17,7 @@ import (
 	"github.com/stavhadas/thin-ha/internal/auth"
 	"github.com/stavhadas/thin-ha/internal/clock"
 	"github.com/stavhadas/thin-ha/internal/registry"
+	"github.com/stavhadas/thin-ha/internal/remote"
 	"github.com/stavhadas/thin-ha/internal/state"
 	"github.com/stavhadas/thin-ha/internal/store"
 	"github.com/stavhadas/thin-ha/internal/system"
@@ -40,6 +41,7 @@ var Topics = map[string][]string{
 	"device":         {EventDeviceAdded, EventDeviceUpdated, EventDeviceRemoved},
 	"link":           {EventLinkAdded, EventLinkUpdated, EventLinkRemoved},
 	"notification":   {EventNotification},
+	"remote":         {EventRemote},
 	"automation_run": {EventAutomationRun},
 }
 
@@ -74,6 +76,8 @@ type Options struct {
 	Auth *auth.Manager
 	// Certs holds the HTTPS certificate; nil when HTTPS is off.
 	Certs *system.Certs
+	// Remote runs remote access; nil when it isn't wired.
+	Remote *remote.Manager
 }
 
 // Service is the core's use-case layer. It is safe for concurrent use.
@@ -91,6 +95,8 @@ type Service struct {
 	db       *store.DB
 	auth     *auth.Manager
 	certs    *system.Certs
+	remote   *remote.Manager
+	remoteMu sync.Mutex // guards the stored remoteState
 
 	linkMu sync.Mutex
 	links  map[string]*linkEntry
@@ -111,7 +117,7 @@ func New(opts Options) *Service {
 		opts.Logger = slog.New(slog.DiscardHandler)
 	}
 	s := &Service{reg: opts.Registry, states: opts.States, ad: opts.Adapter, clk: opts.Clock, log: opts.Logger,
-		settings: opts.Settings, history: opts.History, flushH: opts.FlushHistory, db: opts.DB, auth: opts.Auth, certs: opts.Certs, links: map[string]*linkEntry{},
+		settings: opts.Settings, history: opts.History, flushH: opts.FlushHistory, db: opts.DB, auth: opts.Auth, certs: opts.Certs, remote: opts.Remote, links: map[string]*linkEntry{},
 		helpers: helpers{all: map[string]*helperRun{}}, scenes: scenes{all: map[string]store.DocRow{}},
 		autos: automations{all: map[string]store.DocRow{}, traces: map[string]json.RawMessage{}},
 		known: map[string]bool{}, deviceAvail: map[string]bool{}}
@@ -559,7 +565,7 @@ func (s *Service) SubscribeEvents(ctx context.Context, size int, topics []string
 			ignored = append(ignored, t)
 			continue
 		}
-		if t == "zigbee" {
+		if t == "zigbee" || t == "remote" {
 			if err := requireAdmin(ctx); err != nil {
 				return nil, nil, err
 			}

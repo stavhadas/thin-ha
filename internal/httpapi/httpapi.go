@@ -84,6 +84,7 @@ func New(opts Options) *Server {
 	s.addScenes()
 	s.addAutomations()
 	s.addSettings()
+	s.addRemote()
 	s.addHistory()
 	s.addWS()
 	if opts.UI != nil {

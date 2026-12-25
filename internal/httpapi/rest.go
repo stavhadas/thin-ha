@@ -131,6 +131,8 @@ func EventJSON(ev state.Event) map[string]any {
 		out["link"] = linkJSON(d)
 	case service.Notification:
 		out["notification"] = notificationJSON(d)
+	case service.RemoteStatus:
+		out["remote"] = remoteJSON(d)
 	case map[string]any:
 		for k, v := range d {
 			if t, ok := v.(time.Time); ok {

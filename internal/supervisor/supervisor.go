@@ -40,9 +40,6 @@ const (
 	stopGrace             = 10 * time.Second
 )
 
-// backoff is the restart delay after consecutive failures (arch §8.7).
-var backoff = []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second, 15 * time.Second}
-
 // firmwareTooOld matches Z2M's refusal of old EmberZNet firmware (decision 0004).
 var firmwareTooOld = regexp.MustCompile(`Adapter EZSP protocol version \(\d+\) is not supported`)
 
@@ -144,8 +141,7 @@ func (s *Supervisor) status(state, reason string) {
 
 // Run keeps Z2M running until ctx is cancelled, then stops it.
 func (s *Supervisor) Run(ctx context.Context) error {
-	var failures []time.Time
-	consecutive := 0
+	var bo Backoff
 	for {
 		reason, ran, err := s.runOnce(ctx)
 		if ctx.Err() != nil {
@@ -158,16 +154,10 @@ func (s *Supervisor) Run(ctx context.Context) error {
 			s.opts.Logger.Info("z2m restarting")
 			continue
 		}
-		now := s.opts.Clock.Now()
-		if ran >= stableAfter {
-			consecutive = 0
-		}
-		failures = append(recent(failures, now), now)
-		wait := backoff[min(consecutive, len(backoff)-1)]
-		consecutive++
+		wait, degraded := bo.Next(s.opts.Clock.Now(), ran)
 		state := adapter.StatusDown
-		if len(failures) >= degradedAfter {
-			state, wait = adapter.StatusDegraded, degradedRetry
+		if degraded {
+			state = adapter.StatusDegraded
 			if reason == ReasonExited {
 				reason = ReasonTooManyFailures
 			}
@@ -180,16 +170,6 @@ func (s *Supervisor) Run(ctx context.Context) error {
 		case <-s.opts.Clock.After(wait):
 		}
 	}
-}
-
-func recent(ts []time.Time, now time.Time) []time.Time {
-	out := ts[:0]
-	for _, t := range ts {
-		if now.Sub(t) < degradedWindow {
-			out = append(out, t)
-		}
-	}
-	return out
 }
 
 // runOnce starts Z2M and waits for it to exit. It returns why Z2M isn't
